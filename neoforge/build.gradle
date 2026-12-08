@@ -43,6 +43,7 @@ loom {
 			source sourceSets.gametest
 			runDir clientGameTestDirectory.absolutePath
 			property 'hudrendererlib.clientGameTest', 'true'
+			property 'devauth.enabled', 'false'
 		}
 	}
 }
