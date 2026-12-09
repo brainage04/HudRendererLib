@@ -23,7 +23,7 @@ Top-right elements move down while the game's status effect icons are showing, s
 
 For mod developers, dependency setup and the public API examples are in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
-## Commands
+## Commands/Keybinds
 
 - `/hudelementeditor` or `Numpad Plus` - open the HUD Element Editor.
 - `/hudrendererlibconfig` or `Numpad Enter` - open the HudRendererLib Config Editor.
@@ -38,7 +38,7 @@ Show Vanilla Status Effects controls the game's status effect icons; the top-rig
 
 A mod that draws its own status effect display can hide the vanilla icons only while that display is on.
 
-## Compatibility
+## When elements are drawn
 
 An element is drawn under the same conditions as its layer on both loaders: F1 hides it with the rest of the HUD (except next to `SLEEP` and `SUBTITLES`, which the game keeps drawing), and it only appears when the game draws the layer, e.g. `HEALTH_BAR` only in survival/adventure mode and `HOTBAR` only outside spectator mode (`SPECTATOR_MENU` is the spectator hotbar).
 
