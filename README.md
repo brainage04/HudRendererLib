@@ -9,7 +9,7 @@ HudRendererLib is a client-side Fabric and NeoForge mod for Minecraft 26.3 that 
 - Shared padding, text colour, text shadows, width and backdrop settings, with per-element overrides
 - Vanilla HUD layer anchors on both loaders
 - Top-right elements move down while the game's status effect icons are showing, so the two don't overlap
-- Each element hides with F1 and shows only when the game draws its layer, e.g. `HEALTH_BAR` only in survival and adventure mode
+- Elements on a vanilla layer hide with F1 and draw only when the game draws that layer (e.g. `HEALTH_BAR` only in survival and adventure mode), except `SLEEP`, which always draws, and `SUBTITLES`, which draws under F1 while an in-game screen is open
 
 ## Requirements
 
