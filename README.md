@@ -26,7 +26,7 @@ HudRendererLib is a client-side Fabric and NeoForge mod for Minecraft 26.3 that 
 - In the element editor: click to select, drag to move, arrow keys for precise movement, `Ctrl` for x5, `Shift` for x10, and `Space` to cycle alignment
 - `Save & Close` saves positions, `Undo & Close` or `Escape` closes without saving
 
-## Configuration
+## Config
 
 The config editor controls the screen margin, element padding, maximum text width, text shadows, text colour and backdrop opacity.
 
@@ -36,7 +36,7 @@ A mod that draws its own status effect display can hide the vanilla icons only w
 
 ## Documentation
 
+- [Building and GameTests](https://github.com/brainage04/MinecraftModConventions/blob/main/docs/GRADLE_RUN_TASKS.md)
+- [Releases](https://github.com/brainage04/MinecraftModConventions/blob/main/docs/RELEASE.md)
+- [Modrinth and CurseForge publishing](https://github.com/brainage04/MinecraftModConventions/blob/main/docs/MODRINTH.md)
 - [Development and API](docs/DEVELOPMENT.md) - dependency setup, config registration, text and custom elements, bounds for the editor, layer anchors and status effect integration
-- [Publishing](docs/PUBLISHING.md) - publishing configuration
-- [Release checklist](docs/RELEASE.md) - loader artifacts and release steps
-- [Modrinth](docs/MODRINTH.md) - Modrinth publishing setup
