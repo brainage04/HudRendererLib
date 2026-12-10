@@ -14,7 +14,7 @@ repositories {
 }
 
 dependencies {
-    modImplementation "io.github.brainage04:hudrendererlib:1.1.0"
+    implementation "io.github.brainage04:hudrendererlib:1.1.0"
 }
 ```
 
@@ -32,7 +32,7 @@ dependencies {
 }
 ```
 
-For local workspace development, publish both loader artifacts to the sibling Maven repository with:
+For local workspace development, publish both loader artifacts to the sibling Maven repo with:
 
 ```bash
 heavy -- ./gradlew --no-daemon :fabric:publishAllPublicationsToLocalRepository :neoforge:publishAllPublicationsToLocalRepository
@@ -69,12 +69,17 @@ public class ExampleHudConfig implements ICoreSettingsContainer {
     public CoreSettings coreSettings;
 
     public ExampleHudConfig() {
-        this.coreSettings = new CoreSettings("Example HUD", true, 5, 5, ElementAnchor.TOP_LEFT);
+        this.coreSettings = new CoreSettings("Example HUD", true, 5, 5, EnumElementAnchor.TOP_LEFT);
     }
 
     @Override
     public CoreSettings getCoreSettings() {
         return coreSettings;
+    }
+
+    @Override
+    public void setCoreSettings(CoreSettings coreSettings) {
+        this.coreSettings = coreSettings;
     }
 }
 ```
@@ -82,7 +87,7 @@ public class ExampleHudConfig implements ICoreSettingsContainer {
 
 Once you have registered a config object, you can register a basic (text-only) HUD element like so:
 ```java
-public class ExampleHud implements BasicCoreHudElement<ExampleHudConfig> {
+public class ExampleHud implements IBasicCoreHudElement<ExampleHudConfig> {
     @Override
     public TextList getLines() {
         TextList lines = new TextList();
@@ -101,7 +106,7 @@ public class ExampleHud implements BasicCoreHudElement<ExampleHudConfig> {
 
 or a custom HUD element like so:
 ```java
-public class ExampleHud implements CoreHudElement<ExampleHudConfig> {
+public class ExampleHud implements ICoreHudElement<ExampleHudConfig> {
     @Override
     public void render(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
         CoreSettings settings = getElementConfig().getCoreSettings();
@@ -129,7 +134,7 @@ If you wish to change the layer that a given element (basic or custom) is render
 ```java
     @Override
     public LayerInfo getLayerInfo() {
-        return new LayerInfo(VanillaHudLayer.CHAT, true);
+        return new LayerInfo(EnumVanillaHudLayer.CHAT, true);
     }
 ```
 
