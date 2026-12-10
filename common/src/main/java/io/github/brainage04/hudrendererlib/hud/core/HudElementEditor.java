@@ -64,34 +64,41 @@ public class HudElementEditor extends Screen {
     }
 
     public static boolean mouseInRect(
-            int x1, int y1, int x2, int y2, double mouseX, double mouseY) {
+            final int x1,
+            final int y1,
+            final int x2,
+            final int y2,
+            final double mouseX,
+            final double mouseY) {
         return (x1 <= mouseX && mouseX <= x2 && y1 <= mouseY && mouseY <= y2);
     }
 
     public void disableBlur() {
-        OptionInstance<Integer> menuBackgroundBlurriness =
+        final OptionInstance<Integer> menuBackgroundBlurriness =
                 Minecraft.getInstance().options.menuBackgroundBlurriness();
-        if (previousMenuBackgroundBlurriness == null) {
-            previousMenuBackgroundBlurriness = menuBackgroundBlurriness.get();
+        if (this.previousMenuBackgroundBlurriness == null) {
+            this.previousMenuBackgroundBlurriness = menuBackgroundBlurriness.get();
         }
         menuBackgroundBlurriness.set(0);
     }
 
     public void revertBlur() {
-        if (previousMenuBackgroundBlurriness != null) {
+        if (this.previousMenuBackgroundBlurriness != null) {
             Minecraft.getInstance()
                     .options
                     .menuBackgroundBlurriness()
-                    .set(previousMenuBackgroundBlurriness);
-            previousMenuBackgroundBlurriness = null;
+                    .set(this.previousMenuBackgroundBlurriness);
+            this.previousMenuBackgroundBlurriness = null;
         }
     }
 
-    public int mouseInElement(double mouseX, double mouseY) {
+    public int mouseInElement(final double mouseX, final double mouseY) {
         for (int i : CORE_SETTINGS_ELEMENTS.keySet()) {
-            CoreSettingsElement element = CORE_SETTINGS_ELEMENTS.get(i);
-            if (!element.coreSettings.enabled) continue;
-            ElementCorners corners = element.corners;
+            final CoreSettingsElement element = CORE_SETTINGS_ELEMENTS.get(i);
+            if (!element.coreSettings.enabled) {
+                continue;
+            }
+            final ElementCorners corners = element.corners;
 
             if (mouseInRect(
                     corners.left, corners.top, corners.right, corners.bottom, mouseX, mouseY)) {
@@ -103,7 +110,7 @@ public class HudElementEditor extends Screen {
     }
 
     public final Button button1 =
-            Button.builder(Component.literal("Undo & Close"), button -> closeWithoutSaving())
+            Button.builder(Component.literal("Undo & Close"), button -> this.closeWithoutSaving())
                     .size(Button.BIG_WIDTH, Button.DEFAULT_HEIGHT)
                     .tooltip(
                             Tooltip.create(
@@ -119,14 +126,15 @@ public class HudElementEditor extends Screen {
                                             "Saves the current positions and closes the screen.")))
                     .build();
 
-    public void updateElementPosition(int deltaX, int deltaY) {
-        CoreSettingsElement coreSettingsElement = CORE_SETTINGS_ELEMENTS.get(selectedElementIndex);
-        ElementCorners corners = coreSettingsElement.corners;
-        CoreSettings coreSettings = coreSettingsElement.coreSettings;
-        int elementWidth = corners.right - corners.left;
-        int elementHeight = corners.bottom - corners.top;
+    public void updateElementPosition(final int deltaX, final int deltaY) {
+        final CoreSettingsElement coreSettingsElement =
+                CORE_SETTINGS_ELEMENTS.get(this.selectedElementIndex);
+        final ElementCorners corners = coreSettingsElement.corners;
+        final CoreSettings coreSettings = coreSettingsElement.coreSettings;
+        final int elementWidth = corners.right - corners.left;
+        final int elementHeight = corners.bottom - corners.top;
 
-        int minX =
+        final int minX =
                 switch (coreSettings.elementAnchor) {
                     case TOP_RIGHT, RIGHT, BOTTOM_RIGHT ->
                             getConfig().screenMargin
@@ -136,7 +144,7 @@ public class HudElementEditor extends Screen {
                                     - (HudRenderer.getScaledWidth() - elementWidth) / 2;
                     default -> getConfig().screenMargin;
                 };
-        int minY =
+        final int minY =
                 switch (coreSettings.elementAnchor) {
                     case BOTTOM_LEFT, BOTTOM, BOTTOM_RIGHT ->
                             getConfig().screenMargin
@@ -150,7 +158,7 @@ public class HudElementEditor extends Screen {
         coreSettings.x =
                 (int)
                         (Mth.clamp(
-                                selectedElementX - deltaX,
+                                this.selectedElementX - deltaX,
                                 minX,
                                 minX
                                         + HudRenderer.getScaledWidth()
@@ -159,7 +167,7 @@ public class HudElementEditor extends Screen {
         coreSettings.y =
                 (int)
                         (Mth.clamp(
-                                selectedElementY - deltaY,
+                                this.selectedElementY - deltaY,
                                 minY,
                                 minY
                                         + HudRenderer.getScaledHeight()
@@ -169,64 +177,64 @@ public class HudElementEditor extends Screen {
 
     @Override
     protected void init() {
-        disableBlur();
+        this.disableBlur();
         // init() runs again on every resize and GUI scale change, so place the buttons here.
-        int buttonWidth = Math.min(Button.BIG_WIDTH, (width - BUTTON_GAP) / 2);
-        int left = (width - (buttonWidth * 2 + BUTTON_GAP)) / 2;
-        button1.setWidth(buttonWidth);
-        button2.setWidth(buttonWidth);
-        button1.setPosition(left, height - 40);
-        button2.setPosition(left + buttonWidth + BUTTON_GAP, height - 40);
-        addRenderableWidget(button1);
-        addRenderableWidget(button2);
+        final int buttonWidth = Math.min(Button.BIG_WIDTH, (this.width - BUTTON_GAP) / 2);
+        final int left = (this.width - (buttonWidth * 2 + BUTTON_GAP)) / 2;
+        this.button1.setWidth(buttonWidth);
+        this.button2.setWidth(buttonWidth);
+        this.button1.setPosition(left, this.height - 40);
+        this.button2.setPosition(left + buttonWidth + BUTTON_GAP, this.height - 40);
+        this.addRenderableWidget(this.button1);
+        this.addRenderableWidget(this.button2);
     }
 
     @Override
     public void onClose() {
         ConfigUtils.saveConfigClasses();
-        revertBlur();
+        this.revertBlur();
         super.onClose();
     }
 
     @Override
     public void removed() {
-        revertBlur();
+        this.revertBlur();
         super.removed();
     }
 
     public void closeWithoutSaving() {
         ConfigUtils.loadConfigClasses();
-        revertBlur();
+        this.revertBlur();
         super.onClose();
     }
 
     @Override
-    public boolean keyPressed(KeyEvent event) {
-        int scancode = event.key();
+    public boolean keyPressed(final KeyEvent event) {
+        final int scancode = event.key();
 
         if (event.isEscape() && this.shouldCloseOnEsc()) {
-            closeWithoutSaving();
+            this.closeWithoutSaving();
             return true;
         }
 
-        if (selectedElementIndex != INVALID_ID) {
-            CoreSettingsElement coreSettingsElement =
-                    CORE_SETTINGS_ELEMENTS.get(selectedElementIndex);
-            CoreSettings coreSettings = coreSettingsElement.coreSettings;
+        if (this.selectedElementIndex != INVALID_ID) {
+            final CoreSettingsElement coreSettingsElement =
+                    CORE_SETTINGS_ELEMENTS.get(this.selectedElementIndex);
+            final CoreSettings coreSettings = coreSettingsElement.coreSettings;
 
             if (scancode == InputConstants.KEY_SPACE) {
-                ElementCorners corners = coreSettingsElement.corners;
+                final ElementCorners corners = coreSettingsElement.corners;
 
-                int beforeX = HudRenderer.getEditorPosX(coreSettings, corners);
-                int beforeY = HudRenderer.getEditorPosY(coreSettings, corners);
-                ElementAnchor[] anchors = ElementAnchor.values();
+                final int beforeX = HudRenderer.getEditorPosX(coreSettings, corners);
+                final int beforeY = HudRenderer.getEditorPosY(coreSettings, corners);
+                final ElementAnchor[] anchors = ElementAnchor.values();
                 coreSettings.elementAnchor =
                         anchors[(coreSettings.elementAnchor.ordinal() + 1) % anchors.length];
                 coreSettings.x += beforeX - HudRenderer.getEditorPosX(coreSettings, corners);
                 coreSettings.y += beforeY - HudRenderer.getEditorPosY(coreSettings, corners);
 
-                selectedElementX = coreSettings.x;
-                selectedElementY = coreSettings.y;
+                this.selectedElementX = coreSettings.x;
+                this.selectedElementY = coreSettings.y;
             } else {
                 int xDirection = 0;
                 int yDirection = 0;
@@ -260,10 +268,10 @@ public class HudElementEditor extends Screen {
                     yDirection *= 5;
                 }
 
-                selectedElementX = coreSettings.x;
-                selectedElementY = coreSettings.y;
+                this.selectedElementX = coreSettings.x;
+                this.selectedElementY = coreSettings.y;
 
-                updateElementPosition(xDirection, yDirection);
+                this.updateElementPosition(xDirection, yDirection);
             }
             return true;
         }
@@ -273,51 +281,56 @@ public class HudElementEditor extends Screen {
 
     @Override
     public void extractRenderState(
-            GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
-        highlightedElementIndex = mouseInElement(mouseX, mouseY);
+            final GuiGraphicsExtractor context,
+            final int mouseX,
+            final int mouseY,
+            final float delta) {
+        this.highlightedElementIndex = this.mouseInElement(mouseX, mouseY);
 
-        TextList lines = new TextList();
-        lines.addHeader(title);
+        final TextList lines = new TextList();
+        lines.addHeader(this.title);
         lines.add("Click to select, hold click and drag to move");
         lines.add("Arrow keys for precise movement, Ctrl = x5, Shift = x10");
         lines.add("Space to cycle alignment");
         lines.add("Escape to close without saving");
         lines.addEmpty();
 
-        if (highlightedElementIndex != INVALID_ID
-                && highlightedElementIndex == selectedElementIndex) {
-            ElementCorners corners = CORE_SETTINGS_ELEMENTS.get(highlightedElementIndex).corners;
+        if (this.highlightedElementIndex != INVALID_ID
+                && this.highlightedElementIndex == this.selectedElementIndex) {
+            final ElementCorners corners =
+                    CORE_SETTINGS_ELEMENTS.get(this.highlightedElementIndex).corners;
             context.fill(corners.left, corners.top, corners.right, corners.bottom, 0x7fffffff);
         } else {
-            if (highlightedElementIndex != INVALID_ID) {
-                ElementCorners corners =
-                        CORE_SETTINGS_ELEMENTS.get(highlightedElementIndex).corners;
+            if (this.highlightedElementIndex != INVALID_ID) {
+                final ElementCorners corners =
+                        CORE_SETTINGS_ELEMENTS.get(this.highlightedElementIndex).corners;
                 context.fill(corners.left, corners.top, corners.right, corners.bottom, 0x7fffffff);
             }
 
-            if (selectedElementIndex != INVALID_ID) {
-                ElementCorners corners = CORE_SETTINGS_ELEMENTS.get(selectedElementIndex).corners;
+            if (this.selectedElementIndex != INVALID_ID) {
+                final ElementCorners corners =
+                        CORE_SETTINGS_ELEMENTS.get(this.selectedElementIndex).corners;
                 context.fill(corners.left, corners.top, corners.right, corners.bottom, 0x7fffffff);
             }
         }
 
-        if (highlightedElementIndex != INVALID_ID) {
-            CoreSettingsElement coreSettingsElement =
-                    CORE_SETTINGS_ELEMENTS.get(highlightedElementIndex);
-            CoreSettings coreSettings = coreSettingsElement.coreSettings;
+        if (this.highlightedElementIndex != INVALID_ID) {
+            final CoreSettingsElement coreSettingsElement =
+                    CORE_SETTINGS_ELEMENTS.get(this.highlightedElementIndex);
+            final CoreSettings coreSettings = coreSettingsElement.coreSettings;
 
             lines.add(coreSettings.elementName);
             lines.add("X: %d Y: %d".formatted(coreSettings.x, coreSettings.y));
             lines.add("Anchor: %s".formatted(coreSettings.elementAnchor.toString()));
 
-            if (highlightedElementIndex == selectedElementIndex) {
+            if (this.highlightedElementIndex == this.selectedElementIndex) {
                 lines.add("Highlighted & Selected");
             } else {
                 lines.add("Highlighted");
             }
-        } else if (selectedElementIndex != INVALID_ID) {
-            CoreSettings coreSettings =
-                    CORE_SETTINGS_ELEMENTS.get(selectedElementIndex).coreSettings;
+        } else if (this.selectedElementIndex != INVALID_ID) {
+            final CoreSettings coreSettings =
+                    CORE_SETTINGS_ELEMENTS.get(this.selectedElementIndex).coreSettings;
 
             lines.add(coreSettings.elementName);
             lines.add("X: %d Y: %d".formatted(coreSettings.x, coreSettings.y));
@@ -327,9 +340,9 @@ public class HudElementEditor extends Screen {
 
         for (int i = 0; i < lines.size(); i++) {
             context.centeredText(
-                    font,
+                    this.font,
                     lines.get(i),
-                    width / 2,
+                    this.width / 2,
                     10 + (font.lineHeight + 2) * i,
                     0xFF_00_00_00 + getConfig().textColour);
         }
@@ -338,37 +351,39 @@ public class HudElementEditor extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+    public boolean mouseClicked(final MouseButtonEvent event, final boolean doubleClick) {
         if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
             return super.mouseClicked(event, doubleClick);
         }
 
-        double mouseX = event.x();
-        double mouseY = event.y();
+        final double mouseX = event.x();
+        final double mouseY = event.y();
 
-        selectedElementIndex = mouseInElement(mouseX, mouseY);
+        this.selectedElementIndex = this.mouseInElement(mouseX, mouseY);
 
-        if (selectedElementIndex != INVALID_ID) {
-            CoreSettings coreSettings =
-                    CORE_SETTINGS_ELEMENTS.get(selectedElementIndex).coreSettings;
+        if (this.selectedElementIndex != INVALID_ID) {
+            final CoreSettings coreSettings =
+                    CORE_SETTINGS_ELEMENTS.get(this.selectedElementIndex).coreSettings;
 
-            selectedElementX = coreSettings.x;
-            selectedElementY = coreSettings.y;
+            this.selectedElementX = coreSettings.x;
+            this.selectedElementY = coreSettings.y;
 
-            selectedMouseX = mouseX;
-            selectedMouseY = mouseY;
+            this.selectedMouseX = mouseX;
+            this.selectedMouseY = mouseY;
         }
 
         return super.mouseClicked(event, doubleClick);
     }
 
     @Override
-    public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
+    public boolean mouseDragged(
+            final MouseButtonEvent event, final double deltaX, final double deltaY) {
         if (event.button() == InputConstants.MOUSE_BUTTON_LEFT
-                && selectedElementIndex != INVALID_ID) {
-            double mouseX = event.x();
-            double mouseY = event.y();
-            updateElementPosition((int) (selectedMouseX - mouseX), (int) (selectedMouseY - mouseY));
+                && this.selectedElementIndex != INVALID_ID) {
+            final double mouseX = event.x();
+            final double mouseY = event.y();
+            this.updateElementPosition(
+                    (int) (this.selectedMouseX - mouseX), (int) (this.selectedMouseY - mouseY));
         }
 
         return super.mouseDragged(event, deltaX, deltaY);

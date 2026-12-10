@@ -19,7 +19,7 @@ public record LayerInfo(VanillaHudLayer layer, boolean before) {
      *
      * @throws IllegalArgumentException if {@code layer} names no vanilla HUD layer
      */
-    public LayerInfo(Identifier layer, boolean before) {
+    public LayerInfo(final Identifier layer, final boolean before) {
         this(VanillaHudLayer.fromId(layer), before);
     }
 }

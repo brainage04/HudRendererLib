@@ -17,14 +17,14 @@ import net.minecraft.resources.Identifier;
 
 public final class FabricHudRendererPlatform implements HudRendererPlatform {
     @Override
-    public void registerClientCommand(String literal, Consumer<Minecraft> action) {
+    public void registerClientCommand(final String literal, final Consumer<Minecraft> action) {
         ClientCommandRegistrationCallback.EVENT.register(
                 (dispatcher, registryAccess) ->
                         dispatcher.register(
                                 ClientCommands.literal(literal)
                                         .executes(
                                                 context -> {
-                                                    Minecraft client =
+                                                    final Minecraft client =
                                                             context.getSource().getClient();
                                                     client.schedule(() -> action.accept(client));
                                                     return 1;
@@ -32,26 +32,29 @@ public final class FabricHudRendererPlatform implements HudRendererPlatform {
     }
 
     @Override
-    public void registerKeyCategory(KeyMapping.Category category) {
+    public void registerKeyCategory(final KeyMapping.Category category) {
         // Fabric registers custom categories through KeyMapping.Category.register.
     }
 
     @Override
-    public void registerKeyMapping(KeyMapping keyMapping) {
+    public void registerKeyMapping(final KeyMapping keyMapping) {
         KeyMappingHelper.registerKeyMapping(keyMapping);
     }
 
     @Override
-    public void registerEndClientTick(Consumer<Minecraft> listener) {
+    public void registerEndClientTick(final Consumer<Minecraft> listener) {
         ClientTickEvents.END_CLIENT_TICK.register(listener::accept);
     }
 
     @Override
     public void registerHudElement(
-            VanillaHudLayer anchor, boolean before, Identifier id, CoreHudElement<?> element) {
+            final VanillaHudLayer anchor,
+            final boolean before,
+            final Identifier id,
+            final CoreHudElement<?> element) {
         // Attached elements are drawn where the game draws the anchor, so they share its
         // conditions.
-        HudElement hudElement = element::extractRenderState;
+        final HudElement hudElement = element::extractRenderState;
         if (before) {
             HudElementRegistry.attachElementBefore(layerId(anchor), id, hudElement);
         } else {
@@ -59,7 +62,7 @@ public final class FabricHudRendererPlatform implements HudRendererPlatform {
         }
     }
 
-    private static Identifier layerId(VanillaHudLayer layer) {
+    private static Identifier layerId(final VanillaHudLayer layer) {
         return switch (layer) {
             case CAMERA_OVERLAYS -> VanillaHudElements.MISC_OVERLAYS;
             case CROSSHAIR -> VanillaHudElements.CROSSHAIR;

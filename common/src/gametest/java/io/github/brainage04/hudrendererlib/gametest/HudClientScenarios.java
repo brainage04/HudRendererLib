@@ -53,15 +53,17 @@ public final class HudClientScenarios {
 
     private HudClientScenarios() {}
 
-    public static void run(Driver driver) {
+    public static void run(final Driver driver) {
         driver.onClient(
                 client -> {
                     check(
                             client.player != null && client.level != null,
                             "Client world and player must be available");
-                    if (client.gui.hud.isHidden()) client.gui.hud.toggle();
+                    if (client.gui.hud.isHidden()) {
+                        client.gui.hud.toggle();
+                    }
                     HudRendererLib.register(FixtureConfig.class, GsonConfigSerializer::new);
-                    var holder = AutoConfig.getConfigHolder(FixtureConfig.class);
+                    final var holder = AutoConfig.getConfigHolder(FixtureConfig.class);
                     holder.setConfig(new FixtureConfig());
                     CoreSettingsIdAssigner.assignElementIds(holder.getConfig());
                     // These deliberately register after the GUI-layer registration event on
@@ -83,7 +85,7 @@ public final class HudClientScenarios {
             driver.onClient(
                     client -> {
                         check(ORDER.size() >= 8, "Late-registered elements must actually render");
-                        List<String> expected =
+                        final List<String> expected =
                                 List.of(
                                         "before-first",
                                         "before-second",
@@ -118,9 +120,12 @@ public final class HudClientScenarios {
             driver.onClient(
                     client -> {
                         collectOrder = false;
-                        if (client.gui.hud.isHidden()) client.gui.hud.toggle();
-                        if (client.gui.screen() instanceof HudElementEditor editor)
+                        if (client.gui.hud.isHidden()) {
+                            client.gui.hud.toggle();
+                        }
+                        if (client.gui.screen() instanceof HudElementEditor editor) {
                             editor.closeWithoutSaving();
+                        }
                         for (Probe probe :
                                 List.of(BEFORE_FIRST, BEFORE_SECOND, AFTER_FIRST, AFTER_SECOND)) {
                             probe.getElementConfig().getCoreSettings().enabled = false;
@@ -132,22 +137,22 @@ public final class HudClientScenarios {
         }
     }
 
-    private static void editorDrag(Driver driver) {
+    private static void editorDrag(final Driver driver) {
         driver.onClient(client -> client.setScreenAndShow(new HudElementEditor()));
         driver.waitTicks(4);
         driver.onClient(
                 client -> {
-                    HudElementEditor editor = (HudElementEditor) client.gui.screen();
-                    CoreSettings settings = BEFORE_FIRST.getElementConfig().getCoreSettings();
-                    ElementCorners bounds =
+                    final HudElementEditor editor = (HudElementEditor) client.gui.screen();
+                    final CoreSettings settings = BEFORE_FIRST.getElementConfig().getCoreSettings();
+                    final ElementCorners bounds =
                             HudElementEditor.CORE_SETTINGS_ELEMENTS.get(settings.elementId).corners;
                     check(
                             bounds.right - bounds.left == 80 && bounds.bottom - bounds.top == 16,
                             "Custom-rendered bounds must reach the editor");
-                    double x = bounds.left + 2;
-                    double y = bounds.top + 2;
-                    int oldX = settings.x;
-                    int oldY = settings.y;
+                    final double x = bounds.left + 2;
+                    final double y = bounds.top + 2;
+                    final int oldX = settings.x;
+                    final int oldY = settings.y;
                     editor.mouseClicked(mouse(InputConstants.MOUSE_BUTTON_RIGHT, x, y), false);
                     check(
                             editor.selectedElementIndex == CoreSettingsIdAssigner.INVALID_ID,
@@ -185,59 +190,80 @@ public final class HudClientScenarios {
     }
 
     /**
-     * The editor's two buttons sit on one row: one width, one y, one gap, the pair centred, and both inside the
-     * screen. At the default width the pair keeps vanilla's 200 px button width; below that each button shrinks.
+     * The editor's two buttons sit on one row: one width, one y, one gap, the pair centred, and
+     * both inside the screen. At the default width the pair keeps vanilla's 200 px button width;
+     * below that each button shrinks.
      *
-     * <p>The 20 px gap and 200 px width are literals on purpose. Reading {@code HudElementEditor.BUTTON_GAP} makes
-     * the check compile only against the fixed editor and turns it into a tautology, so the old layout could never
-     * be shown failing; a reader who swaps these back for the constant loses the reproduction.
+     * <p>The 20 px gap and 200 px width are literals on purpose. Reading {@code
+     * HudElementEditor.BUTTON_GAP} makes the check compile only against the fixed editor and turns
+     * it into a tautology, so the old layout could never be shown failing; a reader who swaps these
+     * back for the constant loses the reproduction.
      */
-    private static void checkButtonsShareOneRow(HudElementEditor editor) {
-        int screenWidth = editor.width;
-        Button left = editor.button1;
-        Button right = editor.button2;
+    private static void checkButtonsShareOneRow(final HudElementEditor editor) {
+        final int screenWidth = editor.width;
+        final Button left = editor.button1;
+        final Button right = editor.button2;
         check(
                 editor.children().contains(left) && editor.children().contains(right),
                 "The editor buttons must be on the screen");
         check(
                 left.getWidth() == right.getWidth(),
-                "The editor buttons must be one width, found " + left.getWidth() + " and " + right.getWidth());
+                "The editor buttons must be one width, found "
+                        + left.getWidth()
+                        + " and "
+                        + right.getWidth());
         check(
                 left.getY() == right.getY(),
-                "The editor buttons must sit on one row, found y " + left.getY() + " and " + right.getY());
-        int gap = right.getX() - (left.getX() + left.getWidth());
+                "The editor buttons must sit on one row, found y "
+                        + left.getY()
+                        + " and "
+                        + right.getY());
+        final int gap = right.getX() - (left.getX() + left.getWidth());
         check(gap == 20, "The gap between the editor buttons is " + gap + " px, expected 20");
-        int pairCentre = left.getX() + (right.getX() + right.getWidth() - left.getX()) / 2;
+        final int pairCentre = left.getX() + (right.getX() + right.getWidth() - left.getX()) / 2;
         check(
                 Math.abs(pairCentre - screenWidth / 2) <= 1,
-                "The editor buttons are centred at " + pairCentre + " px, the screen at " + screenWidth / 2);
+                "The editor buttons are centred at "
+                        + pairCentre
+                        + " px, the screen at "
+                        + screenWidth / 2);
         check(
                 left.getX() >= 0 && right.getX() + right.getWidth() <= screenWidth,
-                "The editor buttons span " + left.getX() + " to " + (right.getX() + right.getWidth())
-                        + " px, the screen is " + screenWidth + " wide");
-        int expectedWidth = Math.min(200, (screenWidth - 20) / 2);
+                "The editor buttons span "
+                        + left.getX()
+                        + " to "
+                        + (right.getX() + right.getWidth())
+                        + " px, the screen is "
+                        + screenWidth
+                        + " wide");
+        final int expectedWidth = Math.min(200, (screenWidth - 20) / 2);
         check(
                 left.getWidth() == expectedWidth,
-                "The editor buttons are " + left.getWidth() + " px wide at " + screenWidth
-                        + " px, expected " + expectedWidth);
+                "The editor buttons are "
+                        + left.getWidth()
+                        + " px wide at "
+                        + screenWidth
+                        + " px, expected "
+                        + expectedWidth);
     }
 
-    private static MouseButtonEvent mouse(double x, double y) {
+    private static MouseButtonEvent mouse(final double x, final double y) {
         return mouse(InputConstants.MOUSE_BUTTON_LEFT, x, y);
     }
 
-    private static MouseButtonEvent mouse(int button, double x, double y) {
+    private static MouseButtonEvent mouse(final int button, final double x, final double y) {
         return new MouseButtonEvent(x, y, new MouseButtonInfo(button, 0));
     }
 
-    private static void assertStopped(Driver driver, Probe probe, String message) {
-        int[] before = new int[1];
+    private static void assertStopped(
+            final Driver driver, final Probe probe, final String message) {
+        final int[] before = new int[1];
         driver.onClient(client -> before[0] = probe.renders);
         driver.waitTicks(5);
         driver.onClient(client -> check(probe.renders == before[0], message));
     }
 
-    private static void commandsAndKeys(Driver driver) {
+    private static void commandsAndKeys(final Driver driver) {
         driver.onClient(client -> client.player.connection.sendCommand("hudelementeditor"));
         driver.waitTicks(4);
         driver.onClient(
@@ -275,7 +301,7 @@ public final class HudClientScenarios {
                             client.gui.screen() instanceof HudElementEditor,
                             "Editor key must open the editor");
                     ((HudElementEditor) client.gui.screen()).closeWithoutSaving();
-                    KeyMapping configKey =
+                    final KeyMapping configKey =
                             ModKeys.openConfigKeyMap.entrySet().stream()
                                     .filter(
                                             entry ->
@@ -306,10 +332,10 @@ public final class HudClientScenarios {
                 });
     }
 
-    private static void configSaveAndUndo(Driver driver) {
+    private static void configSaveAndUndo(final Driver driver) {
         driver.onClient(
                 client -> {
-                    CoreSettings settings = BEFORE_FIRST.getElementConfig().getCoreSettings();
+                    final CoreSettings settings = BEFORE_FIRST.getElementConfig().getCoreSettings();
                     settings.x = 20;
                     settings.y = 24;
                     settings.elementAnchor = ElementAnchor.TOP_LEFT;
@@ -319,13 +345,13 @@ public final class HudClientScenarios {
         driver.waitTicks(3);
         driver.onClient(
                 client -> {
-                    HudElementEditor editor = (HudElementEditor) client.gui.screen();
-                    CoreSettings settings = BEFORE_FIRST.getElementConfig().getCoreSettings();
+                    final HudElementEditor editor = (HudElementEditor) client.gui.screen();
+                    final CoreSettings settings = BEFORE_FIRST.getElementConfig().getCoreSettings();
                     editor.selectedElementIndex = settings.elementId;
                     editor.setFocused(editor.button1);
                     // SDL modifier bits: left Shift 0x1, right Shift 0x2, left Ctrl 0x40, right
                     // Ctrl 0x80.
-                    int[][] steps = {
+                    final int[][] steps = {
                         {0, 1},
                         {0x1, 10},
                         {0x2, 10},
@@ -342,8 +368,8 @@ public final class HudClientScenarios {
                                 "Right with modifiers 0x%x must move %d pixels, moved %d"
                                         .formatted(step[0], step[1], settings.x - 20));
                     }
-                    int x = HudRenderer.getPosX(settings, 80);
-                    int y = HudRenderer.getPosY(settings, 16);
+                    final int x = HudRenderer.getPosX(settings, 80);
+                    final int y = HudRenderer.getPosY(settings, 16);
                     editor.keyPressed(new KeyEvent(InputConstants.KEY_SPACE, 0, 0));
                     check(
                             settings.elementAnchor == ElementAnchor.TOP,
@@ -357,11 +383,11 @@ public final class HudClientScenarios {
                                     && BEFORE_FIRST.getElementConfig().getCoreSettings()
                                             == settings,
                             "Editing shortcuts must not activate a focused close button or reload the config");
-                    int savedX = settings.x;
+                    final int savedX = settings.x;
                     editor.onClose();
                     settings.x = -500;
                     ConfigUtils.loadConfigClasses();
-                    CoreSettings loaded = BEFORE_FIRST.getElementConfig().getCoreSettings();
+                    final CoreSettings loaded = BEFORE_FIRST.getElementConfig().getCoreSettings();
                     check(loaded.x == savedX, "Saving the editor must persist its position");
                     check(
                             loaded.elementAnchor == ElementAnchor.TOP,
@@ -380,11 +406,11 @@ public final class HudClientScenarios {
                 });
     }
 
-    private static void textWrapping(Driver driver) {
-        int[] originalHeight = new int[1];
+    private static void textWrapping(final Driver driver) {
+        final int[] originalHeight = new int[1];
         driver.onClient(
                 client -> {
-                    CoreSettings settings = TEXT.getElementConfig().getCoreSettings();
+                    final CoreSettings settings = TEXT.getElementConfig().getCoreSettings();
                     settings.elementOverrides.maxWidth.enabled = true;
                     settings.elementOverrides.maxWidth.value = 0;
                     settings.elementOverrides.padding.enabled = true;
@@ -393,8 +419,8 @@ public final class HudClientScenarios {
         driver.waitTicks(4);
         driver.onClient(
                 client -> {
-                    CoreSettings settings = TEXT.getElementConfig().getCoreSettings();
-                    ElementCorners bounds =
+                    final CoreSettings settings = TEXT.getElementConfig().getCoreSettings();
+                    final ElementCorners bounds =
                             HudElementEditor.CORE_SETTINGS_ELEMENTS.get(settings.elementId).corners;
                     originalHeight[0] = bounds.bottom - bounds.top;
                     settings.elementOverrides.maxWidth.value = 45;
@@ -402,8 +428,8 @@ public final class HudClientScenarios {
         driver.waitTicks(4);
         driver.onClient(
                 client -> {
-                    CoreSettings settings = TEXT.getElementConfig().getCoreSettings();
-                    ElementCorners bounds =
+                    final CoreSettings settings = TEXT.getElementConfig().getCoreSettings();
+                    final ElementCorners bounds =
                             HudElementEditor.CORE_SETTINGS_ELEMENTS.get(settings.elementId).corners;
                     check(
                             bounds.right - bounds.left <= 45 + 12,
@@ -414,10 +440,10 @@ public final class HudClientScenarios {
                 });
     }
 
-    private static void editorLifecycle(Driver driver) {
+    private static void editorLifecycle(final Driver driver) {
         driver.onClient(
                 client -> {
-                    int previous = client.options.menuBackgroundBlurriness().get();
+                    final int previous = client.options.menuBackgroundBlurriness().get();
                     try {
                         client.options.menuBackgroundBlurriness().set(7);
                         client.setScreenAndShow(new HudElementEditor());
@@ -437,13 +463,13 @@ public final class HudClientScenarios {
                         client.options.menuBackgroundBlurriness().set(previous);
                     }
                 });
-        int[] oldBounds = new int[2];
+        final int[] oldBounds = new int[2];
         driver.onClient(client -> client.setScreenAndShow(new HudElementEditor()));
         driver.waitTicks(4);
         driver.onClient(
                 client -> {
-                    CoreSettings settings = TEXT.getElementConfig().getCoreSettings();
-                    ElementCorners bounds =
+                    final CoreSettings settings = TEXT.getElementConfig().getCoreSettings();
+                    final ElementCorners bounds =
                             HudElementEditor.CORE_SETTINGS_ELEMENTS.get(settings.elementId).corners;
                     oldBounds[0] = bounds.left + 1;
                     oldBounds[1] = bounds.top + 1;
@@ -452,8 +478,8 @@ public final class HudClientScenarios {
         driver.waitTicks(4);
         driver.onClient(
                 client -> {
-                    HudElementEditor editor = (HudElementEditor) client.gui.screen();
-                    CoreSettings settings = TEXT.getElementConfig().getCoreSettings();
+                    final HudElementEditor editor = (HudElementEditor) client.gui.screen();
+                    final CoreSettings settings = TEXT.getElementConfig().getCoreSettings();
                     check(
                             editor.mouseInElement(oldBounds[0], oldBounds[1]) != settings.elementId,
                             "Empty text must not leave a selectable stale rectangle");
@@ -462,14 +488,15 @@ public final class HudClientScenarios {
                 });
     }
 
-    private static void anchorCycles(Driver driver) {
+    private static void anchorCycles(final Driver driver) {
         driver.onClient(client -> client.setScreenAndShow(new HudElementEditor()));
         for (CoreHudElement<Settings> element :
                 List.<CoreHudElement<Settings>>of(TEXT, BEFORE_FIRST, PADDED)) {
             for (int padding : new int[] {0, 2, 6}) {
                 driver.onClient(
                         client -> {
-                            CoreSettings settings = element.getElementConfig().getCoreSettings();
+                            final CoreSettings settings =
+                                    element.getElementConfig().getCoreSettings();
                             settings.elementAnchor = ElementAnchor.TOP_LEFT;
                             settings.x = 20;
                             settings.y = 24;
@@ -478,27 +505,28 @@ public final class HudClientScenarios {
                         });
                 driver.waitTicks(4);
                 for (int i = 0; i < ElementAnchor.values().length; i++) {
-                    int[] previous = new int[2];
+                    final int[] previous = new int[2];
                     driver.onClient(
                             client -> {
-                                CoreSettings settings =
+                                final CoreSettings settings =
                                         element.getElementConfig().getCoreSettings();
-                                ElementCorners bounds =
+                                final ElementCorners bounds =
                                         HudElementEditor.CORE_SETTINGS_ELEMENTS.get(
                                                         settings.elementId)
                                                 .corners;
                                 previous[0] = bounds.left;
                                 previous[1] = bounds.top;
-                                HudElementEditor editor = (HudElementEditor) client.gui.screen();
+                                final HudElementEditor editor =
+                                        (HudElementEditor) client.gui.screen();
                                 editor.selectedElementIndex = settings.elementId;
                                 editor.keyPressed(new KeyEvent(InputConstants.KEY_SPACE, 0, 0));
                             });
                     driver.waitTicks(3);
                     driver.onClient(
                             client -> {
-                                CoreSettings settings =
+                                final CoreSettings settings =
                                         element.getElementConfig().getCoreSettings();
-                                ElementCorners bounds =
+                                final ElementCorners bounds =
                                         HudElementEditor.CORE_SETTINGS_ELEMENTS.get(
                                                         settings.elementId)
                                                 .corners;
@@ -517,21 +545,21 @@ public final class HudClientScenarios {
         driver.onClient(client -> ((HudElementEditor) client.gui.screen()).closeWithoutSaving());
     }
 
-    private static void statusEffects(Driver driver) {
+    private static void statusEffects(final Driver driver) {
         driver.onClient(
                 client -> {
-                    var config = ConfigUtils.getConfig();
-                    boolean show = config.showVanillaStatusEffects;
-                    boolean adjust = config.adjustTopRightElementsWithStatusEffects;
-                    int amount = config.adjustTopRightElementsWithStatusEffectsAmount;
+                    final var config = ConfigUtils.getConfig();
+                    final boolean show = config.showVanillaStatusEffects;
+                    final boolean adjust = config.adjustTopRightElementsWithStatusEffects;
+                    final int amount = config.adjustTopRightElementsWithStatusEffectsAmount;
                     try {
                         config.showVanillaStatusEffects = true;
                         config.adjustTopRightElementsWithStatusEffects = true;
                         config.adjustTopRightElementsWithStatusEffectsAmount = 21;
-                        CoreSettings settings =
+                        final CoreSettings settings =
                                 new CoreSettings(
                                         "Effect offset", true, 0, 0, ElementAnchor.TOP_RIGHT);
-                        int base = HudRenderer.getPosY(settings, 16);
+                        final int base = HudRenderer.getPosY(settings, 16);
                         client.player.addEffect(
                                 new MobEffectInstance(
                                         MobEffects.SPEED, 200, 0, false, false, true));
@@ -568,15 +596,18 @@ public final class HudClientScenarios {
                 });
     }
 
-    private static void assertRendering(Driver driver, Probe probe, String message) {
-        int[] before = new int[1];
+    private static void assertRendering(
+            final Driver driver, final Probe probe, final String message) {
+        final int[] before = new int[1];
         driver.onClient(client -> before[0] = probe.renders);
         driver.waitTicks(5);
         driver.onClient(client -> check(probe.renders > before[0], message));
     }
 
-    private static void check(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
+    private static void check(final boolean condition, final String message) {
+        if (!condition) {
+            throw new AssertionError(message);
+        }
     }
 
     @Config(name = "hudrendererlib-gametest")
@@ -592,18 +623,18 @@ public final class HudClientScenarios {
     public static final class Settings implements ICoreSettingsContainer {
         private CoreSettings coreSettings;
 
-        public Settings(String name, int x, int y) {
-            coreSettings = new CoreSettings(name, true, x, y, ElementAnchor.TOP_LEFT);
+        public Settings(final String name, final int x, final int y) {
+            this.coreSettings = new CoreSettings(name, true, x, y, ElementAnchor.TOP_LEFT);
         }
 
         @Override
         public CoreSettings getCoreSettings() {
-            return coreSettings;
+            return this.coreSettings;
         }
 
         @Override
-        public void setCoreSettings(CoreSettings settings) {
-            coreSettings = settings;
+        public void setCoreSettings(final CoreSettings settings) {
+            this.coreSettings = settings;
         }
     }
 
@@ -617,8 +648,10 @@ public final class HudClientScenarios {
 
         @Override
         public TextList getLines() {
-            TextList lines = new TextList();
-            if (empty) return lines;
+            final TextList lines = new TextList();
+            if (this.empty) {
+                return lines;
+            }
             lines.add("A long HUD line wraps into several short lines");
             lines.addEmpty();
             return lines;
@@ -632,16 +665,16 @@ public final class HudClientScenarios {
         }
 
         @Override
-        public void render(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
-            CoreSettings settings = getElementConfig().getCoreSettings();
-            int padding = HudRendererLib.getPadding(settings);
-            int x = HudRenderer.getPosX(settings, 80);
+        public void render(final GuiGraphicsExtractor graphics, final DeltaTracker deltaTracker) {
+            final CoreSettings settings = this.getElementConfig().getCoreSettings();
+            final int padding = HudRendererLib.getPadding(settings);
+            final int x = HudRenderer.getPosX(settings, 80);
             int y = HudRenderer.getPosY(settings, 16);
             switch (settings.elementAnchor) {
                 case BOTTOM_LEFT, BOTTOM, BOTTOM_RIGHT -> y -= padding * 2;
                 case LEFT, CENTER, RIGHT -> y -= padding;
             }
-            ElementCorners bounds =
+            final ElementCorners bounds =
                     HudRenderer.getCornersWithPadding(x, y, x + 80, y + 16, settings);
             bounds.bottom += padding * 2;
             HudRenderer.setElementBounds(settings, bounds);
@@ -655,7 +688,7 @@ public final class HudClientScenarios {
         private final int index;
         private int renders;
 
-        private Probe(String label, boolean before, int index) {
+        private Probe(final String label, final boolean before, final int index) {
             this.label = label;
             this.before = before;
             this.index = index;
@@ -663,8 +696,9 @@ public final class HudClientScenarios {
 
         @Override
         public Settings getElementConfig() {
-            FixtureConfig config = AutoConfig.getConfigHolder(FixtureConfig.class).getConfig();
-            return switch (index) {
+            final FixtureConfig config =
+                    AutoConfig.getConfigHolder(FixtureConfig.class).getConfig();
+            return switch (this.index) {
                 case 0 -> config.first;
                 case 1 -> config.second;
                 case 2 -> config.third;
@@ -674,19 +708,21 @@ public final class HudClientScenarios {
 
         @Override
         public LayerInfo getLayerInfo() {
-            return new LayerInfo(VanillaHudLayer.CHAT, before);
+            return new LayerInfo(VanillaHudLayer.CHAT, this.before);
         }
 
         @Override
-        public void render(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
-            renders++;
-            if (collectOrder) ORDER.add(label);
-            CoreSettings settings = getElementConfig().getCoreSettings();
-            int x = HudRenderer.getPosX(settings, 80);
-            int y = HudRenderer.getPosY(settings, 16);
+        public void render(final GuiGraphicsExtractor graphics, final DeltaTracker deltaTracker) {
+            this.renders++;
+            if (collectOrder) {
+                ORDER.add(this.label);
+            }
+            final CoreSettings settings = this.getElementConfig().getCoreSettings();
+            final int x = HudRenderer.getPosX(settings, 80);
+            final int y = HudRenderer.getPosY(settings, 16);
             HudRenderer.setElementBounds(settings, x, y, x + 80, y + 16);
             graphics.fill(x, y, x + 80, y + 16, 0x80000000);
-            graphics.text(Minecraft.getInstance().font, label, x + 2, y + 2, 0xFFFFFFFF);
+            graphics.text(Minecraft.getInstance().font, this.label, x + 2, y + 2, 0xFFFFFFFF);
         }
     }
 }

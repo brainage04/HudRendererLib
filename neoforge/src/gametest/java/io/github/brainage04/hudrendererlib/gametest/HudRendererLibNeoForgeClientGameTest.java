@@ -27,14 +27,16 @@ public final class HudRendererLibNeoForgeClientGameTest {
     private HudRendererLibNeoForgeClientGameTest() {}
 
     @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) {
-        if (!Boolean.getBoolean("hudrendererlib.clientGameTest")) return;
+    public static void tick(final ClientTickEvent.Post event) {
+        if (!Boolean.getBoolean("hudrendererlib.clientGameTest")) {
+            return;
+        }
         TICKS.incrementAndGet();
-        Minecraft client = Minecraft.getInstance();
+        final Minecraft client = Minecraft.getInstance();
         try {
             if (!worldRequested && client.gui.screen() != null) {
                 worldRequested = true;
-                LevelSettings settings =
+                final LevelSettings settings =
                         new LevelSettings(
                                 "HudRendererLib GameTest",
                                 GameType.CREATIVE,
@@ -67,13 +69,13 @@ public final class HudRendererLibNeoForgeClientGameTest {
         }
     }
 
-    private static void run(Minecraft client) {
+    private static void run(final Minecraft client) {
         try {
             HudClientScenarios.run(
                     new HudClientScenarios.Driver() {
                         @Override
-                        public void onClient(Consumer<Minecraft> action) {
-                            CompletableFuture<Void> completed = new CompletableFuture<>();
+                        public void onClient(final Consumer<Minecraft> action) {
+                            final CompletableFuture<Void> completed = new CompletableFuture<>();
                             client.execute(
                                     () -> {
                                         try {
@@ -91,12 +93,13 @@ public final class HudRendererLibNeoForgeClientGameTest {
                         }
 
                         @Override
-                        public void waitTicks(int ticks) {
-                            long target = TICKS.get() + ticks;
-                            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+                        public void waitTicks(final int ticks) {
+                            final long target = TICKS.get() + ticks;
+                            final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
                             while (TICKS.get() < target) {
-                                if (System.nanoTime() >= deadline)
+                                if (System.nanoTime() >= deadline) {
                                     throw new AssertionError("Client ticks stalled");
+                                }
                                 try {
                                     Thread.sleep(5);
                                 } catch (InterruptedException failure) {
@@ -113,7 +116,7 @@ public final class HudRendererLibNeoForgeClientGameTest {
         }
     }
 
-    private static void fail(Throwable failure) {
+    private static void fail(final Throwable failure) {
         HudRendererLib.LOGGER.error("HUD_NEOFORGE_CLIENT_GAMETEST_FAIL", failure);
         System.exit(1);
     }

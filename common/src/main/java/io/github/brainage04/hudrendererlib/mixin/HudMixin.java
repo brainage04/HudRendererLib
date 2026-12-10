@@ -10,10 +10,14 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Hud.class)
-public class MixinHud {
+public class HudMixin {
     @Inject(method = "extractEffects", at = @At("HEAD"), cancellable = true)
     private void hudrendererlib$hideVanillaStatusEffects(
-            GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
-        if (HudRendererLib.shouldHideVanillaStatusEffects()) ci.cancel();
+            final GuiGraphicsExtractor graphics,
+            final DeltaTracker deltaTracker,
+            final CallbackInfo ci) {
+        if (HudRendererLib.shouldHideVanillaStatusEffects()) {
+            ci.cancel();
+        }
     }
 }

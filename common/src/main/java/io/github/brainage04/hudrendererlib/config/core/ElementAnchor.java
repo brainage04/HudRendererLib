@@ -13,7 +13,7 @@ public enum ElementAnchor {
 
     private final String name;
 
-    ElementAnchor(String name) {
+    ElementAnchor(final String name) {
         this.name = name;
     }
 

@@ -18,22 +18,22 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.ContainerEventHandler;
 
 /**
- * Writes the HUD editor's geometry and a screenshot when {@value #DIRECTORY_ENV} names a directory, so a guide-line
- * overlay can be drawn from the layout the game computed. The row itself is checked by {@code HudClientScenarios},
- * which both loaders run.
+ * Writes the HUD editor's geometry and a screenshot when {@value #DIRECTORY_ENV} names a directory,
+ * so a guide-line overlay can be drawn from the layout the game computed. The row itself is checked
+ * by {@code HudClientScenarios}, which both loaders run.
  */
 @SuppressWarnings("UnstableApiUsage")
 public final class GridlinesClientGameTest implements FabricClientGameTest {
     public static final String DIRECTORY_ENV = "HUDRENDERERLIB_GRIDLINES_DIR";
 
     @Override
-    public void runTest(ClientGameTestContext context) {
-        String directory = System.getenv(DIRECTORY_ENV);
-        String name = directory == null ? "" : directory.strip();
+    public void runTest(final ClientGameTestContext context) {
+        final String directory = System.getenv(DIRECTORY_ENV);
+        final String name = directory == null ? "" : directory.strip();
         if (name.isEmpty()) {
             return;
         }
-        Path output = Path.of(name);
+        final Path output = Path.of(name);
         ClientGameTestServers.withDedicatedServer(
                 context,
                 ClientGameTestServers.flatServerProperties(),
@@ -47,9 +47,12 @@ public final class GridlinesClientGameTest implements FabricClientGameTest {
                     try {
                         Files.createDirectories(output);
                         Files.writeString(
-                                output.resolve("geometry.json"), geometry(context), StandardCharsets.UTF_8);
+                                output.resolve("geometry.json"),
+                                geometry(context),
+                                StandardCharsets.UTF_8);
                     } catch (IOException exception) {
-                        throw new AssertionError("Could not write the gridlines geometry", exception);
+                        throw new AssertionError(
+                                "Could not write the gridlines geometry", exception);
                     }
                     context.takeScreenshot(
                             TestScreenshotOptions.of("hud-editor-screen")
@@ -58,7 +61,8 @@ public final class GridlinesClientGameTest implements FabricClientGameTest {
                 });
     }
 
-    private static void collect(ContainerEventHandler parent, List<AbstractWidget> out) {
+    private static void collect(
+            final ContainerEventHandler parent, final List<AbstractWidget> out) {
         for (var listener : parent.children()) {
             if (listener instanceof AbstractWidget widget) {
                 out.add(widget);
@@ -69,20 +73,20 @@ public final class GridlinesClientGameTest implements FabricClientGameTest {
         }
     }
 
-    private static String geometry(ClientGameTestContext context) {
+    private static String geometry(final ClientGameTestContext context) {
         return context.computeOnClient(
                 client -> {
-                    JsonObject root = new JsonObject();
+                    final JsonObject root = new JsonObject();
                     root.addProperty("guiWidth", client.gui.screen().width);
                     root.addProperty("guiHeight", client.gui.screen().height);
                     root.addProperty("guiScale", client.getWindow().getGuiScale());
                     root.addProperty("windowWidth", client.getWindow().getWidth());
                     root.addProperty("windowHeight", client.getWindow().getHeight());
-                    List<AbstractWidget> widgets = new ArrayList<>();
+                    final List<AbstractWidget> widgets = new ArrayList<>();
                     collect(client.gui.screen(), widgets);
-                    JsonArray array = new JsonArray();
+                    final JsonArray array = new JsonArray();
                     for (AbstractWidget widget : widgets) {
-                        JsonObject entry = new JsonObject();
+                        final JsonObject entry = new JsonObject();
                         entry.addProperty("type", widget.getClass().getSimpleName());
                         entry.addProperty("x", widget.getX());
                         entry.addProperty("y", widget.getY());

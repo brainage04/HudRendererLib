@@ -1,7 +1,7 @@
 package io.github.brainage04.hudrendererlib.util;
 
 public class StringUtils {
-    public static char toUpperCase(char c) {
+    public static char toUpperCase(final char c) {
         if (c >= 'a' && c <= 'z') {
             return (char) (c & ~32);
         }
@@ -9,8 +9,8 @@ public class StringUtils {
         return c;
     }
 
-    public static String pascalCaseToHumanReadable(String input) {
-        StringBuilder output = new StringBuilder(input.length());
+    public static String pascalCaseToHumanReadable(final String input) {
+        final StringBuilder output = new StringBuilder(input.length());
         output.append(toUpperCase(input.charAt(0)));
 
         for (int i = 1; i < input.length(); i++) {

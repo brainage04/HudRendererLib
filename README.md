@@ -38,5 +38,8 @@ A mod that draws its own status effect display can hide the vanilla icons only w
 
 - [Building and GameTests](https://github.com/brainage04/MinecraftModConventions/blob/main/docs/GRADLE_RUN_TASKS.md)
 - [Releases](https://github.com/brainage04/MinecraftModConventions/blob/main/docs/RELEASE.md)
-- [Modrinth and CurseForge publishing](https://github.com/brainage04/MinecraftModConventions/blob/main/docs/MODRINTH.md)
-- [Development and API](docs/DEVELOPMENT.md) - dependency setup, config registration, text and custom elements, bounds for the editor, layer anchors and status effect integration
+- [Modrinth publishing](https://github.com/brainage04/MinecraftModConventions/blob/main/docs/MODRINTH.md)
+- [CurseForge publishing](https://github.com/brainage04/MinecraftModConventions/blob/main/docs/CURSEFORGE.md)
+- [API](docs/API.md) - dependency setup, config registration, text and custom elements, bounds for the editor, layer anchors and status effect integration
+- [Development](docs/DEVELOPMENT.md) - client test suites and the release workflow
+- [Maven Central publishing](docs/PUBLISHING.md) - Central credentials, signing key and release

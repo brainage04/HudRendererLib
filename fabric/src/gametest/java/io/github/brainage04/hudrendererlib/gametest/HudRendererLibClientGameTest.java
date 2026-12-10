@@ -9,7 +9,7 @@ import net.minecraft.client.Minecraft;
 @SuppressWarnings("UnstableApiUsage")
 public final class HudRendererLibClientGameTest implements FabricClientGameTest {
     @Override
-    public void runTest(ClientGameTestContext context) {
+    public void runTest(final ClientGameTestContext context) {
         ClientGameTestServers.withDedicatedServer(
                 context,
                 ClientGameTestServers.flatServerProperties(),
@@ -19,12 +19,12 @@ public final class HudRendererLibClientGameTest implements FabricClientGameTest 
                     HudClientScenarios.run(
                             new HudClientScenarios.Driver() {
                                 @Override
-                                public void onClient(Consumer<Minecraft> action) {
+                                public void onClient(final Consumer<Minecraft> action) {
                                     context.runOnClient(action::accept);
                                 }
 
                                 @Override
-                                public void waitTicks(int ticks) {
+                                public void waitTicks(final int ticks) {
                                     context.waitTicks(ticks);
                                 }
                             });

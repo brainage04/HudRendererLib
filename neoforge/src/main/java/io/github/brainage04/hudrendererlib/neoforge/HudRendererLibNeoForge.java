@@ -11,7 +11,7 @@ import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 
 @Mod(value = HudRendererLib.MOD_ID, dist = Dist.CLIENT)
 public final class HudRendererLibNeoForge {
-    public HudRendererLibNeoForge(IEventBus modBus, ModContainer container) {
+    public HudRendererLibNeoForge(final IEventBus modBus, final ModContainer container) {
         HudRendererLib.initialize(new NeoForgeHudRendererPlatform(modBus));
         container.registerExtensionPoint(
                 IConfigScreenFactory.class,

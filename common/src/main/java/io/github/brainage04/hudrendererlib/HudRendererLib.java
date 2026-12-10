@@ -40,8 +40,8 @@ public class HudRendererLib {
             new CopyOnWriteArrayList<>();
     private static HudRendererPlatform platform;
 
-    public static synchronized void initialize(HudRendererPlatform loaderPlatform) {
-        HudRendererPlatform requestedPlatform =
+    public static synchronized void initialize(final HudRendererPlatform loaderPlatform) {
+        final HudRendererPlatform requestedPlatform =
                 Objects.requireNonNull(loaderPlatform, "loaderPlatform");
         if (platform != null) {
             if (platform.getClass() == requestedPlatform.getClass()) {
@@ -67,7 +67,7 @@ public class HudRendererLib {
     }
 
     public static HudRendererPlatform platform() {
-        HudRendererPlatform initializedPlatform = platform;
+        final HudRendererPlatform initializedPlatform = platform;
         if (initializedPlatform == null) {
             throw new IllegalStateException("HudRendererLib is not initialized");
         }
@@ -76,7 +76,7 @@ public class HudRendererLib {
 
     @SuppressWarnings("unused")
     public static <T extends ConfigData> void register(
-            Class<T> configClass, ConfigSerializer.Factory<T> serializerFactory) {
+            final Class<T> configClass, final ConfigSerializer.Factory<T> serializerFactory) {
         AutoConfig.register(configClass, serializerFactory);
         ConfigUtils.addConfigClass(configClass);
 
@@ -89,7 +89,7 @@ public class HudRendererLib {
 
     @SuppressWarnings("unused")
     public static void registerConfigCommand(
-            Class<? extends ConfigData> configClass, String modId) {
+            final Class<? extends ConfigData> configClass, final String modId) {
         platform()
                 .registerClientCommand(
                         modId + "config", client -> ScreenUtils.openConfig(client, configClass));
@@ -105,8 +105,11 @@ public class HudRendererLib {
      */
     @SuppressWarnings("unused")
     public static void registerConfigKey(
-            Class<? extends ConfigData> configClass, int keycode, String modId, String modName) {
-        KeyMapping keyMapping =
+            final Class<? extends ConfigData> configClass,
+            final int keycode,
+            final String modId,
+            final String modName) {
+        final KeyMapping keyMapping =
                 new KeyMapping(
                         "key.%s.openConfig".formatted(modId),
                         InputConstants.Type.KEYBOARD,
@@ -121,13 +124,15 @@ public class HudRendererLib {
      * config key and any keys the mod registers itself appear together in the controls screen. Its
      * title is the translation {@code key.category.<modId>.keys}.
      */
-    public static synchronized KeyMapping.Category getKeyCategory(String modId) {
-        if (modId.equals(MOD_ID)) return KEY_CATEGORY;
+    public static synchronized KeyMapping.Category getKeyCategory(final String modId) {
+        if (modId.equals(MOD_ID)) {
+            return KEY_CATEGORY;
+        }
 
         return KEY_CATEGORIES.computeIfAbsent(
                 modId,
                 id -> {
-                    KeyMapping.Category category =
+                    final KeyMapping.Category category =
                             KeyMapping.Category.register(
                                     Identifier.fromNamespaceAndPath(id, "keys"));
                     platform().registerKeyCategory(category);
@@ -143,8 +148,8 @@ public class HudRendererLib {
      */
     @SuppressWarnings("unused")
     public static void registerHudElement(
-            CoreHudElement<? extends ICoreSettingsContainer> coreHudElement) {
-        LayerInfo layerInfo;
+            final CoreHudElement<? extends ICoreSettingsContainer> coreHudElement) {
+        final LayerInfo layerInfo;
         try {
             layerInfo = coreHudElement.getLayerInfo();
         } catch (IllegalArgumentException e) {
@@ -153,7 +158,7 @@ public class HudRendererLib {
                             .formatted(coreHudElement.getClass().getName(), e.getMessage()),
                     e);
         }
-        Identifier layerId =
+        final Identifier layerId =
                 Identifier.fromNamespaceAndPath(
                         MOD_ID, "hud-layer-%d".formatted(HudRenderer.REGISTERED_ELEMENTS.size()));
 
@@ -168,7 +173,7 @@ public class HudRendererLib {
      * Top-right HUD elements are not moved down for the icons while they are hidden.
      */
     @SuppressWarnings("unused")
-    public static void registerVanillaStatusEffectsHider(BooleanSupplier hider) {
+    public static void registerVanillaStatusEffectsHider(final BooleanSupplier hider) {
         VANILLA_STATUS_EFFECTS_HIDERS.add(Objects.requireNonNull(hider, "hider"));
     }
 
@@ -177,14 +182,18 @@ public class HudRendererLib {
      * registered hider asks for it.
      */
     public static boolean shouldHideVanillaStatusEffects() {
-        if (!ConfigUtils.getConfig().showVanillaStatusEffects) return true;
+        if (!ConfigUtils.getConfig().showVanillaStatusEffects) {
+            return true;
+        }
         for (BooleanSupplier hider : VANILLA_STATUS_EFFECTS_HIDERS) {
-            if (hider.getAsBoolean()) return true;
+            if (hider.getAsBoolean()) {
+                return true;
+            }
         }
         return false;
     }
 
-    public static int getPadding(CoreSettings coreSettings) {
+    public static int getPadding(final CoreSettings coreSettings) {
         if (coreSettings.elementOverrides.padding.enabled) {
             return coreSettings.elementOverrides.padding.value;
         } else {
@@ -192,7 +201,7 @@ public class HudRendererLib {
         }
     }
 
-    public static int getMaxWidth(CoreSettings coreSettings) {
+    public static int getMaxWidth(final CoreSettings coreSettings) {
         if (coreSettings.elementOverrides.maxWidth.enabled) {
             return coreSettings.elementOverrides.maxWidth.value;
         } else {
@@ -200,7 +209,7 @@ public class HudRendererLib {
         }
     }
 
-    public static boolean getTextShadows(CoreSettings coreSettings) {
+    public static boolean getTextShadows(final CoreSettings coreSettings) {
         if (coreSettings.elementOverrides.textShadows.enabled) {
             return coreSettings.elementOverrides.textShadows.value;
         } else {
@@ -208,7 +217,7 @@ public class HudRendererLib {
         }
     }
 
-    public static int getTextColour(CoreSettings coreSettings) {
+    public static int getTextColour(final CoreSettings coreSettings) {
         if (coreSettings.elementOverrides.textColour.enabled) {
             return 0xFF_00_00_00 + coreSettings.elementOverrides.textColour.value;
         } else {
@@ -216,7 +225,7 @@ public class HudRendererLib {
         }
     }
 
-    public static int getOpacity(CoreSettings coreSettings) {
+    public static int getOpacity(final CoreSettings coreSettings) {
         if (coreSettings.elementOverrides.backdropOpacity.enabled) {
             return coreSettings.elementOverrides.backdropOpacity.value;
         } else {

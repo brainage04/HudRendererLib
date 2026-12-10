@@ -17,7 +17,11 @@ public class CoreSettings {
     public ElementOverrides elementOverrides = new ElementOverrides();
 
     public CoreSettings(
-            String elementName, boolean enabled, int x, int y, ElementAnchor elementAnchor) {
+            final String elementName,
+            final boolean enabled,
+            final int x,
+            final int y,
+            final ElementAnchor elementAnchor) {
         this.elementId = CoreSettingsIdAssigner.assignIdIfUnset(this.elementId);
         this.elementName = elementName;
 
@@ -29,8 +33,8 @@ public class CoreSettings {
 
     /**
      * Without it Gson allocates through Unsafe and skips the field initialisers above (Gson 2.14.0
-     * {@code ConstructorConstructor#newUnsafeAllocator}), so a config file that leaves
-     * {@code elementOverrides} out would load it null. The name is only ever read from the file.
+     * {@code ConstructorConstructor#newUnsafeAllocator}), so a config file that leaves {@code
+     * elementOverrides} out would load it null. The name is only ever read from the file.
      */
     private CoreSettings() {
         this.elementName = null;

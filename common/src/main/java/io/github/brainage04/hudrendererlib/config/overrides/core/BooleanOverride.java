@@ -5,7 +5,7 @@ public class BooleanOverride {
     public boolean enabled;
     public boolean value;
 
-    public BooleanOverride(boolean enabled, boolean value) {
+    public BooleanOverride(final boolean enabled, final boolean value) {
         this.enabled = enabled;
         this.value = value;
     }

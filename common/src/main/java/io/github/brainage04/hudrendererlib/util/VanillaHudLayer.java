@@ -51,7 +51,7 @@ public enum VanillaHudLayer {
 
     private final List<String> paths;
 
-    VanillaHudLayer(String... paths) {
+    VanillaHudLayer(final String... paths) {
         this.paths = List.of(paths);
     }
 
@@ -60,10 +60,12 @@ public enum VanillaHudLayer {
      *
      * @throws IllegalArgumentException if {@code id} names no vanilla HUD layer
      */
-    public static VanillaHudLayer fromId(Identifier id) {
+    public static VanillaHudLayer fromId(final Identifier id) {
         if (id.getNamespace().equals(Identifier.DEFAULT_NAMESPACE)) {
             for (VanillaHudLayer layer : values()) {
-                if (layer.paths.contains(id.getPath())) return layer;
+                if (layer.paths.contains(id.getPath())) {
+                    return layer;
+                }
             }
         }
         throw new IllegalArgumentException(

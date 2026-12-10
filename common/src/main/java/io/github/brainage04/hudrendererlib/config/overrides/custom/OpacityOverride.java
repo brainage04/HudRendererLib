@@ -9,7 +9,7 @@ public class OpacityOverride {
     @ConfigEntry.BoundedDiscrete(max = 255)
     public int value;
 
-    public OpacityOverride(boolean enabled, int value) {
+    public OpacityOverride(final boolean enabled, final int value) {
         this.enabled = enabled;
         this.value = value;
     }

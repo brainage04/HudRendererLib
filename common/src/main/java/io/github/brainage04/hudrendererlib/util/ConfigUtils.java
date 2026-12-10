@@ -13,13 +13,13 @@ import net.minecraft.world.InteractionResult;
 public class ConfigUtils {
     private static final Set<Class<? extends ConfigData>> configClasses = new HashSet<>();
 
-    public static void addConfigClass(Class<? extends ConfigData> configClass) {
+    public static void addConfigClass(final Class<? extends ConfigData> configClass) {
         configClasses.add(configClass);
     }
 
     @SuppressWarnings({"SameReturnValue", "unused"})
     public static <T extends ConfigData> InteractionResult onSave(
-            ConfigHolder<T> configHolder, T config) {
+            final ConfigHolder<T> configHolder, final T config) {
         CoreSettingsIdAssigner.assignElementIds(config);
         HudElementEditor.populateCoreSettingsElements();
 
@@ -34,7 +34,7 @@ public class ConfigUtils {
      */
     @SuppressWarnings({"SameReturnValue", "unused"})
     public static <T extends ConfigData> InteractionResult onLoad(
-            ConfigHolder<T> configHolder, T config) {
+            final ConfigHolder<T> configHolder, final T config) {
         CoreSettingsIdAssigner.assignElementIds(config);
 
         return InteractionResult.SUCCESS;

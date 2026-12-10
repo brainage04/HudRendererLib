@@ -9,8 +9,8 @@ import org.junit.jupiter.api.Test;
 class CoreSettingsIdAssignerTest {
     @Test
     void assignsIdsGloballyAcrossConfigClasses() {
-        TestConfig first = new TestConfig("first");
-        TestConfig second = new TestConfig("second");
+        final TestConfig first = new TestConfig("first");
+        final TestConfig second = new TestConfig("second");
         first.element.coreSettings.elementId = CoreSettingsIdAssigner.INVALID_ID;
         second.element.coreSettings.elementId = CoreSettingsIdAssigner.INVALID_ID;
 
@@ -23,15 +23,15 @@ class CoreSettingsIdAssignerTest {
 
     @Test
     void assignsInheritedDeserializedSettingsWithoutChangingExistingIds() {
-        ChildConfig config = new ChildConfig();
+        final ChildConfig config = new ChildConfig();
         config.inherited.coreSettings.elementId = CoreSettingsIdAssigner.INVALID_ID;
         config.child.coreSettings.elementId = CoreSettingsIdAssigner.INVALID_ID;
         CoreSettingsIdAssigner.assignElementIds(config);
         assertNotEquals(CoreSettingsIdAssigner.INVALID_ID, config.inherited.coreSettings.elementId);
         assertNotEquals(
                 config.inherited.coreSettings.elementId, config.child.coreSettings.elementId);
-        int inheritedId = config.inherited.coreSettings.elementId;
-        int childId = config.child.coreSettings.elementId;
+        final int inheritedId = config.inherited.coreSettings.elementId;
+        final int childId = config.child.coreSettings.elementId;
         CoreSettingsIdAssigner.assignElementIds(config);
         assertEquals(inheritedId, config.inherited.coreSettings.elementId);
         assertEquals(childId, config.child.coreSettings.elementId);
@@ -39,7 +39,7 @@ class CoreSettingsIdAssignerTest {
 
     @Test
     void doesNotAssignIdsToStaticConfigFields() {
-        int previous = StaticConfig.SHARED.coreSettings.elementId;
+        final int previous = StaticConfig.SHARED.coreSettings.elementId;
         try {
             StaticConfig.SHARED.coreSettings.elementId = CoreSettingsIdAssigner.INVALID_ID;
             CoreSettingsIdAssigner.assignElementIds(new StaticConfig());
@@ -65,25 +65,25 @@ class CoreSettingsIdAssignerTest {
     private static final class TestConfig implements ConfigData {
         private final TestElement element;
 
-        private TestConfig(String name) {
-            element = new TestElement(name);
+        private TestConfig(final String name) {
+            this.element = new TestElement(name);
         }
     }
 
     private static final class TestElement implements ICoreSettingsContainer {
         private CoreSettings coreSettings;
 
-        private TestElement(String name) {
-            coreSettings = new CoreSettings(name, true, 0, 0, ElementAnchor.TOP_LEFT);
+        private TestElement(final String name) {
+            this.coreSettings = new CoreSettings(name, true, 0, 0, ElementAnchor.TOP_LEFT);
         }
 
         @Override
         public CoreSettings getCoreSettings() {
-            return coreSettings;
+            return this.coreSettings;
         }
 
         @Override
-        public void setCoreSettings(CoreSettings coreSettings) {
+        public void setCoreSettings(final CoreSettings coreSettings) {
             this.coreSettings = coreSettings;
         }
     }

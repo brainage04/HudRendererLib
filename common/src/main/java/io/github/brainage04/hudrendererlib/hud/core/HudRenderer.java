@@ -24,12 +24,12 @@ public class HudRenderer {
             new ArrayList<>();
 
     public static void renderElement(
-            Font renderer,
-            GuiGraphicsExtractor drawContext,
-            TextList lines,
-            CoreSettings coreSettings) {
+            final Font renderer,
+            final GuiGraphicsExtractor drawContext,
+            final TextList lines,
+            final CoreSettings coreSettings) {
         if (lines.isEmpty()) {
-            CoreSettingsElement element =
+            final CoreSettingsElement element =
                     HudElementEditor.CORE_SETTINGS_ELEMENTS.get(coreSettings.elementId);
             if (element != null) {
                 element.corners.left = -1;
@@ -42,22 +42,22 @@ public class HudRenderer {
 
         int elementWidth = 0;
 
-        int elementPadding = HudRendererLib.getPadding(coreSettings);
-        List<WrappedLine> wrappedLines =
+        final int elementPadding = HudRendererLib.getPadding(coreSettings);
+        final List<WrappedLine> wrappedLines =
                 wrapLines(renderer, lines, HudRendererLib.getMaxWidth(coreSettings));
 
-        int lineHeight = renderer.lineHeight + elementPadding;
-        int elementHeight = lineHeight * wrappedLines.size() + elementPadding;
+        final int lineHeight = renderer.lineHeight + elementPadding;
+        final int elementHeight = lineHeight * wrappedLines.size() + elementPadding;
 
-        int posY = getPosY(coreSettings, elementHeight);
+        final int posY = getPosY(coreSettings, elementHeight);
 
         for (WrappedLine line : wrappedLines) {
             elementWidth = Math.max(elementWidth, line.width());
         }
 
-        int posX = getPosX(coreSettings, elementWidth);
+        final int posX = getPosX(coreSettings, elementWidth);
 
-        ElementCorners corners =
+        final ElementCorners corners =
                 setElementBounds(
                         coreSettings,
                         getCornersWithPadding(
@@ -69,8 +69,8 @@ public class HudRenderer {
         renderBackdrop(drawContext, corners, coreSettings);
 
         for (int i = 0; i < wrappedLines.size(); i++) {
-            WrappedLine line = wrappedLines.get(i);
-            int linePosX = getPosX(coreSettings, line.width());
+            final WrappedLine line = wrappedLines.get(i);
+            final int linePosX = getPosX(coreSettings, line.width());
 
             drawContext.text(
                     renderer,
@@ -82,12 +82,13 @@ public class HudRenderer {
         }
     }
 
-    private static List<WrappedLine> wrapLines(Font renderer, TextList lines, int maxWidth) {
-        int wrapWidth = Math.max(1, maxWidth);
-        List<WrappedLine> wrappedLines = new ArrayList<>();
+    private static List<WrappedLine> wrapLines(
+            final Font renderer, final TextList lines, final int maxWidth) {
+        final int wrapWidth = Math.max(1, maxWidth);
+        final List<WrappedLine> wrappedLines = new ArrayList<>();
 
         for (Component line : lines) {
-            List<FormattedCharSequence> splitLines =
+            final List<FormattedCharSequence> splitLines =
                     maxWidth > 0
                             ? renderer.split(line, wrapWidth)
                             : List.of(line.getVisualOrderText());
@@ -105,8 +106,8 @@ public class HudRenderer {
         return wrappedLines;
     }
 
-    public static int getXOffset(CoreSettings coreSettings, int elementWidth) {
-        int elementPadding = HudRendererLib.getPadding(coreSettings);
+    public static int getXOffset(final CoreSettings coreSettings, final int elementWidth) {
+        final int elementPadding = HudRendererLib.getPadding(coreSettings);
 
         return switch (coreSettings.elementAnchor) {
             case TOP_RIGHT, RIGHT, BOTTOM_RIGHT ->
@@ -116,7 +117,8 @@ public class HudRenderer {
         };
     }
 
-    public static int getXOffsetNoPadding(ElementAnchor elementAnchor, int elementWidth) {
+    public static int getXOffsetNoPadding(
+            final ElementAnchor elementAnchor, final int elementWidth) {
         return switch (elementAnchor) {
             case TOP_RIGHT, RIGHT, BOTTOM_RIGHT -> getScaledWidth() - elementWidth;
             case TOP, CENTER, BOTTOM -> (getScaledWidth() - elementWidth) / 2;
@@ -124,12 +126,12 @@ public class HudRenderer {
         };
     }
 
-    public static int getPosX(CoreSettings coreSettings, int elementWidth) {
+    public static int getPosX(final CoreSettings coreSettings, final int elementWidth) {
         return coreSettings.x + getXOffset(coreSettings, elementWidth);
     }
 
-    public static int getYOffset(CoreSettings coreSettings, int elementHeight) {
-        int elementPadding = HudRendererLib.getPadding(coreSettings);
+    public static int getYOffset(final CoreSettings coreSettings, final int elementHeight) {
+        final int elementPadding = HudRendererLib.getPadding(coreSettings);
 
         return switch (coreSettings.elementAnchor) {
             case BOTTOM_LEFT, BOTTOM, BOTTOM_RIGHT -> getScaledHeight() - elementHeight;
@@ -138,7 +140,8 @@ public class HudRenderer {
         };
     }
 
-    public static int getYOffsetNoPadding(ElementAnchor elementAnchor, int elementHeight) {
+    public static int getYOffsetNoPadding(
+            final ElementAnchor elementAnchor, final int elementHeight) {
         return switch (elementAnchor) {
             case BOTTOM_LEFT, BOTTOM, BOTTOM_RIGHT -> getScaledHeight() - elementHeight;
             case LEFT, CENTER, RIGHT -> (getScaledHeight() - elementHeight) / 2;
@@ -146,12 +149,12 @@ public class HudRenderer {
         };
     }
 
-    public static int getPosY(CoreSettings coreSettings, int elementHeight) {
+    public static int getPosY(final CoreSettings coreSettings, final int elementHeight) {
         int posY = coreSettings.y + getYOffset(coreSettings, elementHeight);
 
         if (coreSettings.elementAnchor == ElementAnchor.TOP_RIGHT) {
-            LocalPlayer player = Minecraft.getInstance().player;
-            boolean hasVisibleEffectIcon =
+            final LocalPlayer player = Minecraft.getInstance().player;
+            final boolean hasVisibleEffectIcon =
                     player != null
                             && player.getActiveEffects().stream()
                                     .anyMatch(effect -> effect.showIcon());
@@ -166,10 +169,12 @@ public class HudRenderer {
     }
 
     public static void render(
-            GuiGraphicsExtractor drawContext,
-            DeltaTracker tickCounter,
-            CoreHudElement<? extends ICoreSettingsContainer> coreHudElement) {
-        if (!coreHudElement.getElementConfig().getCoreSettings().enabled) return;
+            final GuiGraphicsExtractor drawContext,
+            final DeltaTracker tickCounter,
+            final CoreHudElement<? extends ICoreSettingsContainer> coreHudElement) {
+        if (!coreHudElement.getElementConfig().getCoreSettings().enabled) {
+            return;
+        }
 
         if (coreHudElement instanceof BasicCoreHudElement<?> basicHudElement) {
             renderElement(
@@ -177,11 +182,16 @@ public class HudRenderer {
                     drawContext,
                     basicHudElement.getLines(),
                     coreHudElement.getElementConfig().getCoreSettings());
-        } else coreHudElement.render(drawContext, tickCounter);
+        } else {
+            coreHudElement.render(drawContext, tickCounter);
+        }
     }
 
     public static int alignContentX(
-            CoreSettings coreSettings, int elementX, int elementWidth, int contentWidth) {
+            final CoreSettings coreSettings,
+            final int elementX,
+            final int elementWidth,
+            final int contentWidth) {
         return switch (coreSettings.elementAnchor) {
             case TOP_RIGHT, RIGHT, BOTTOM_RIGHT -> elementX + elementWidth - contentWidth;
             case TOP, CENTER, BOTTOM -> elementX + (elementWidth - contentWidth) / 2;
@@ -190,13 +200,17 @@ public class HudRenderer {
     }
 
     public static ElementCorners setElementBounds(
-            CoreSettings coreSettings, int left, int top, int right, int bottom) {
+            final CoreSettings coreSettings,
+            final int left,
+            final int top,
+            final int right,
+            final int bottom) {
         return setElementBounds(coreSettings, new ElementCorners(left, top, right, bottom));
     }
 
     public static ElementCorners setElementBounds(
-            CoreSettings coreSettings, ElementCorners corners) {
-        CoreSettingsElement coreSettingsElement =
+            final CoreSettings coreSettings, final ElementCorners corners) {
+        final CoreSettingsElement coreSettingsElement =
                 HudElementEditor.CORE_SETTINGS_ELEMENTS.get(coreSettings.elementId);
         if (coreSettingsElement == null) {
             HudRendererLib.LOGGER.error(
@@ -209,8 +223,10 @@ public class HudRenderer {
     }
 
     public static void renderBackdrop(
-            GuiGraphicsExtractor drawContext, ElementCorners corners, CoreSettings coreSettings) {
-        int backdropOpacity = HudRendererLib.getOpacity(coreSettings);
+            final GuiGraphicsExtractor drawContext,
+            final ElementCorners corners,
+            final CoreSettings coreSettings) {
+        final int backdropOpacity = HudRendererLib.getOpacity(coreSettings);
         if (backdropOpacity > 0) {
             drawContext.fill(
                     corners.left,
@@ -222,8 +238,12 @@ public class HudRenderer {
     }
 
     public static ElementCorners getCornersWithPadding(
-            int left, int top, int right, int bottom, CoreSettings coreSettings) {
-        int elementPadding = HudRendererLib.getPadding(coreSettings);
+            final int left,
+            final int top,
+            final int right,
+            final int bottom,
+            final CoreSettings coreSettings) {
+        final int elementPadding = HudRendererLib.getPadding(coreSettings);
 
         return new PaddedElementCorners(
                 left - elementPadding * 2,
@@ -232,17 +252,17 @@ public class HudRenderer {
                 bottom);
     }
 
-    static int getEditorPosX(CoreSettings settings, ElementCorners corners) {
-        int width = corners.right - corners.left;
+    static int getEditorPosX(final CoreSettings settings, final ElementCorners corners) {
+        final int width = corners.right - corners.left;
         return corners instanceof PaddedElementCorners
                 ? settings.x + getXOffsetNoPadding(settings.elementAnchor, width)
                 : getPosX(settings, width);
     }
 
-    static int getEditorPosY(CoreSettings settings, ElementCorners corners) {
+    static int getEditorPosY(final CoreSettings settings, final ElementCorners corners) {
         int y = getPosY(settings, corners.bottom - corners.top);
         if (corners instanceof PaddedElementCorners) {
-            int padding = HudRendererLib.getPadding(settings);
+            final int padding = HudRendererLib.getPadding(settings);
             y -=
                     switch (settings.elementAnchor) {
                         case TOP_LEFT, TOP, TOP_RIGHT -> padding * 2;
@@ -256,7 +276,8 @@ public class HudRenderer {
     // Keep the padding contract with the bounds, not the element interface: custom renderers can
     // use the same padded bounds as BasicCoreHudElement, and can extend them before registration.
     private static final class PaddedElementCorners extends ElementCorners {
-        private PaddedElementCorners(int left, int top, int right, int bottom) {
+        private PaddedElementCorners(
+                final int left, final int top, final int right, final int bottom) {
             super(left, top, right, bottom);
         }
     }

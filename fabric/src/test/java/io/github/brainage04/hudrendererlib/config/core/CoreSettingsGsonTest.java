@@ -15,18 +15,18 @@ class CoreSettingsGsonTest {
     void aCoreSettingsWithoutElementOverridesLoadsWithTheDefaults() {
         // A hand-edited config file can leave elementOverrides out, and HudRendererLib.getPadding
         // reads elementOverrides.padding for every element on every frame.
-        String saved =
+        final String saved =
                 """
-                {
-                  "elementName": "Fishing",
-                  "enabled": true,
-                  "x": 4,
-                  "y": 4,
-                  "elementAnchor": "TOP_LEFT"
-                }
-                """;
+                                        {
+                                          "elementName": "Fishing",
+                                          "enabled": true,
+                                          "x": 4,
+                                          "y": 4,
+                                          "elementAnchor": "TOP_LEFT"
+                                        }
+                                        """;
 
-        CoreSettings coreSettings = GSON.fromJson(saved, CoreSettings.class);
+        final CoreSettings coreSettings = GSON.fromJson(saved, CoreSettings.class);
 
         assertNotNull(coreSettings.elementOverrides);
     }

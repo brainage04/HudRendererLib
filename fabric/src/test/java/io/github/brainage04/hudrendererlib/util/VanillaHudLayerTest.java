@@ -35,7 +35,7 @@ class VanillaHudLayerTest {
 
     @Test
     void rejectsUnknownAndNonVanillaIdsNamingTheId() {
-        IllegalArgumentException unknown =
+        final IllegalArgumentException unknown =
                 assertThrows(
                         IllegalArgumentException.class,
                         () ->

@@ -7,7 +7,7 @@ public class ColourOverride {
     public boolean enabled;
     @ConfigEntry.ColorPicker public int value;
 
-    public ColourOverride(boolean enabled, int value) {
+    public ColourOverride(final boolean enabled, final int value) {
         this.enabled = enabled;
         this.value = value;
     }

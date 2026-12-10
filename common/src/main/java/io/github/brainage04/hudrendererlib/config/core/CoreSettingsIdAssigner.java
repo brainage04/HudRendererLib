@@ -9,25 +9,27 @@ public class CoreSettingsIdAssigner {
     private static final int FIRST_ID = 1;
     private static int nextId = FIRST_ID;
 
-    public static synchronized int assignIdIfUnset(int current) {
+    public static synchronized int assignIdIfUnset(final int current) {
         return current == INVALID_ID ? nextId++ : current;
     }
 
-    public static <T extends ConfigData> void assignElementIds(T config) {
+    public static <T extends ConfigData> void assignElementIds(final T config) {
         for (Class<?> type = config.getClass(); type != Object.class; type = type.getSuperclass()) {
             assignDeclaredElementIds(config, type);
         }
     }
 
-    private static void assignDeclaredElementIds(ConfigData config, Class<?> type) {
+    private static void assignDeclaredElementIds(final ConfigData config, final Class<?> type) {
         for (Field field : type.getDeclaredFields()) {
-            if (Modifier.isStatic(field.getModifiers())) continue;
+            if (Modifier.isStatic(field.getModifiers())) {
+                continue;
+            }
             field.setAccessible(true);
 
             try {
-                Object value = field.get(config);
+                final Object value = field.get(config);
                 if (value instanceof ICoreSettingsContainer coreSettingsContainer) {
-                    CoreSettings coreSettings = coreSettingsContainer.getCoreSettings();
+                    final CoreSettings coreSettings = coreSettingsContainer.getCoreSettings();
                     coreSettings.elementId =
                             assignIdIfUnset(coreSettingsContainer.getCoreSettings().elementId);
                     coreSettingsContainer.setCoreSettings(coreSettings);

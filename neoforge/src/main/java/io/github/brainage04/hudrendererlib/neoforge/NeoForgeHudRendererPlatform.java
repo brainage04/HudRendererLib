@@ -34,9 +34,9 @@ public final class NeoForgeHudRendererPlatform implements HudRendererPlatform {
     private final EnumMap<VanillaHudLayer, ElementLayers> hudElements =
             new EnumMap<>(VanillaHudLayer.class);
 
-    public NeoForgeHudRendererPlatform(IEventBus modBus) {
+    public NeoForgeHudRendererPlatform(final IEventBus modBus) {
         for (VanillaHudLayer anchor : VanillaHudLayer.values()) {
-            hudElements.put(anchor, new ElementLayers());
+            this.hudElements.put(anchor, new ElementLayers());
         }
         modBus.addListener(this::onRegisterKeyMappings);
         modBus.addListener(this::onRegisterGuiLayers);
@@ -45,44 +45,50 @@ public final class NeoForgeHudRendererPlatform implements HudRendererPlatform {
     }
 
     @Override
-    public void registerClientCommand(String literal, Consumer<Minecraft> action) {
-        clientCommands.add(new ClientCommandRegistration(literal, action));
+    public void registerClientCommand(final String literal, final Consumer<Minecraft> action) {
+        this.clientCommands.add(new ClientCommandRegistration(literal, action));
     }
 
     @Override
-    public void registerKeyCategory(KeyMapping.Category category) {
-        keyCategories.add(category);
+    public void registerKeyCategory(final KeyMapping.Category category) {
+        this.keyCategories.add(category);
     }
 
     @Override
-    public void registerKeyMapping(KeyMapping keyMapping) {
-        keyMappings.add(keyMapping);
+    public void registerKeyMapping(final KeyMapping keyMapping) {
+        this.keyMappings.add(keyMapping);
     }
 
     @Override
-    public void registerEndClientTick(Consumer<Minecraft> listener) {
-        endClientTickListeners.add(listener);
+    public void registerEndClientTick(final Consumer<Minecraft> listener) {
+        this.endClientTickListeners.add(listener);
     }
 
     @Override
     public void registerHudElement(
-            VanillaHudLayer anchor, boolean before, Identifier id, CoreHudElement<?> element) {
-        ElementLayers layers = hudElements.get(anchor);
-        if (before) layers.before.add(element);
-        else layers.after.addFirst(element);
+            final VanillaHudLayer anchor,
+            final boolean before,
+            final Identifier id,
+            final CoreHudElement<?> element) {
+        final ElementLayers layers = this.hudElements.get(anchor);
+        if (before) {
+            layers.before.add(element);
+        } else {
+            layers.after.addFirst(element);
+        }
     }
 
-    private void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
-        keyCategories.forEach(event::registerCategory);
-        keyMappings.forEach(event::register);
+    private void onRegisterKeyMappings(final RegisterKeyMappingsEvent event) {
+        this.keyCategories.forEach(event::registerCategory);
+        this.keyMappings.forEach(event::register);
     }
 
-    private void onRegisterGuiLayers(RegisterGuiLayersEvent event) {
+    private void onRegisterGuiLayers(final RegisterGuiLayersEvent event) {
         // Install both attachment points even when empty. Mods can register elements after this
         // one-shot event, just as they can with Fabric's HUD registry.
         for (VanillaHudLayer anchor : VanillaHudLayer.values()) {
-            ElementLayers layers = hudElements.get(anchor);
-            String name = anchor.name().toLowerCase(java.util.Locale.ROOT);
+            final ElementLayers layers = this.hudElements.get(anchor);
+            final String name = anchor.name().toLowerCase(java.util.Locale.ROOT);
             event.registerBelow(
                     layerId(anchor),
                     Identifier.fromNamespaceAndPath(HudRendererLib.MOD_ID, name + "-before"),
@@ -94,16 +100,19 @@ public final class NeoForgeHudRendererPlatform implements HudRendererPlatform {
         }
     }
 
-    private static GuiLayer elementLayer(VanillaHudLayer anchor, List<CoreHudElement<?>> elements) {
+    private static GuiLayer elementLayer(
+            final VanillaHudLayer anchor, final List<CoreHudElement<?>> elements) {
         return (graphics, deltaTracker) -> {
-            if (!isDrawn(anchor, Minecraft.getInstance())) return;
+            if (!isDrawn(anchor, Minecraft.getInstance())) {
+                return;
+            }
             for (int i = 0; i < elements.size(); i++) {
                 elements.get(i).extractRenderState(graphics, deltaTracker);
             }
         };
     }
 
-    private static Identifier layerId(VanillaHudLayer layer) {
+    private static Identifier layerId(final VanillaHudLayer layer) {
         return switch (layer) {
             case CAMERA_OVERLAYS -> VanillaGuiLayers.CAMERA_OVERLAYS;
             case CROSSHAIR -> VanillaGuiLayers.CROSSHAIR;
@@ -137,17 +146,22 @@ public final class NeoForgeHudRendererPlatform implements HudRendererPlatform {
      * {@code Hud.extractRenderState}/{@code extractHotbarAndDecorations}/{@code
      * extractPlayerHealth}, which is where Fabric draws the elements attached to it.
      */
-    private static boolean isDrawn(VanillaHudLayer layer, Minecraft minecraft) {
-        boolean hudHidden = minecraft.gui.hud.isHidden();
-        if (layer == VanillaHudLayer.SLEEP) return true;
+    private static boolean isDrawn(final VanillaHudLayer layer, final Minecraft minecraft) {
+        final boolean hudHidden = minecraft.gui.hud.isHidden();
+        if (layer == VanillaHudLayer.SLEEP) {
+            return true;
+        }
         if (layer == VanillaHudLayer.SUBTITLES) {
-            Screen screen = minecraft.gui.screen();
+            final Screen screen = minecraft.gui.screen();
             return !hudHidden || screen != null && screen.isInGameUi();
         }
-        if (hudHidden) return false;
+        if (hudHidden) {
+            return false;
+        }
 
-        MultiPlayerGameMode gameMode = minecraft.gameMode;
-        boolean spectatorMode = gameMode != null && gameMode.getPlayerMode() == GameType.SPECTATOR;
+        final MultiPlayerGameMode gameMode = minecraft.gameMode;
+        final boolean spectatorMode =
+                gameMode != null && gameMode.getPlayerMode() == GameType.SPECTATOR;
         return switch (layer) {
             case SPECTATOR_MENU -> spectatorMode;
             case HOTBAR, HELD_ITEM_TOOLTIP -> !spectatorMode;
@@ -164,27 +178,31 @@ public final class NeoForgeHudRendererPlatform implements HudRendererPlatform {
         };
     }
 
-    private static boolean playerHealthDrawn(Minecraft minecraft) {
+    private static boolean playerHealthDrawn(final Minecraft minecraft) {
         return minecraft.gameMode != null
                 && minecraft.gameMode.canHurtPlayer()
                 && minecraft.getCameraEntity() instanceof Player;
     }
 
-    private static int vehicleMaxHearts(Minecraft minecraft) {
-        if (!(minecraft.getCameraEntity() instanceof Player player)) return 0;
-        if (!(player.getVehicle() instanceof LivingEntity vehicle) || !vehicle.showVehicleHealth())
+    private static int vehicleMaxHearts(final Minecraft minecraft) {
+        if (!(minecraft.getCameraEntity() instanceof Player player)) {
             return 0;
+        }
+        if (!(player.getVehicle() instanceof LivingEntity vehicle)
+                || !vehicle.showVehicleHealth()) {
+            return 0;
+        }
         return Math.min((int) (vehicle.getMaxHealth() + 0.5F) / 2, 30);
     }
 
-    private void onRegisterClientCommands(RegisterClientCommandsEvent event) {
-        for (ClientCommandRegistration registration : clientCommands) {
+    private void onRegisterClientCommands(final RegisterClientCommandsEvent event) {
+        for (ClientCommandRegistration registration : this.clientCommands) {
             event.getDispatcher()
                     .register(
                             Commands.literal(registration.literal())
                                     .executes(
                                             context -> {
-                                                Minecraft client = Minecraft.getInstance();
+                                                final Minecraft client = Minecraft.getInstance();
                                                 client.schedule(
                                                         () -> registration.action().accept(client));
                                                 return 1;
@@ -192,9 +210,9 @@ public final class NeoForgeHudRendererPlatform implements HudRendererPlatform {
         }
     }
 
-    private void onEndClientTick(ClientTickEvent.Post event) {
-        Minecraft client = Minecraft.getInstance();
-        for (Consumer<Minecraft> listener : endClientTickListeners) {
+    private void onEndClientTick(final ClientTickEvent.Post event) {
+        final Minecraft client = Minecraft.getInstance();
+        for (Consumer<Minecraft> listener : this.endClientTickListeners) {
             listener.accept(client);
         }
     }
