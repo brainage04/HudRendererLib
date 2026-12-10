@@ -1,9 +1,11 @@
 package io.github.brainage04.hudrendererlib.util;
 
 public class StringUtils {
+    private static final int ASCII_CASE_BIT = 32;
+
     public static char toUpperCase(final char c) {
         if (c >= 'a' && c <= 'z') {
-            return (char) (c & ~32);
+            return (char) (c & ~ASCII_CASE_BIT);
         }
 
         return c;

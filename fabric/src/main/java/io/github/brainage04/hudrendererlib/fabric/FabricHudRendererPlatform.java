@@ -1,8 +1,8 @@
 package io.github.brainage04.hudrendererlib.fabric;
 
-import io.github.brainage04.hudrendererlib.hud.core.CoreHudElement;
-import io.github.brainage04.hudrendererlib.platform.HudRendererPlatform;
-import io.github.brainage04.hudrendererlib.util.VanillaHudLayer;
+import io.github.brainage04.hudrendererlib.hud.core.ICoreHudElement;
+import io.github.brainage04.hudrendererlib.platform.IHudRendererPlatform;
+import io.github.brainage04.hudrendererlib.util.EnumVanillaHudLayer;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
@@ -15,7 +15,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 
-public final class FabricHudRendererPlatform implements HudRendererPlatform {
+public final class FabricHudRendererPlatform implements IHudRendererPlatform {
     @Override
     public void registerClientCommand(final String literal, final Consumer<Minecraft> action) {
         ClientCommandRegistrationCallback.EVENT.register(
@@ -48,10 +48,10 @@ public final class FabricHudRendererPlatform implements HudRendererPlatform {
 
     @Override
     public void registerHudElement(
-            final VanillaHudLayer anchor,
+            final EnumVanillaHudLayer anchor,
             final boolean before,
             final Identifier id,
-            final CoreHudElement<?> element) {
+            final ICoreHudElement<?> element) {
         // Attached elements are drawn where the game draws the anchor, so they share its
         // conditions.
         final HudElement hudElement = element::extractRenderState;
@@ -62,7 +62,7 @@ public final class FabricHudRendererPlatform implements HudRendererPlatform {
         }
     }
 
-    private static Identifier layerId(final VanillaHudLayer layer) {
+    private static Identifier layerId(final EnumVanillaHudLayer layer) {
         return switch (layer) {
             case CAMERA_OVERLAYS -> VanillaHudElements.MISC_OVERLAYS;
             case CROSSHAIR -> VanillaHudElements.CROSSHAIR;

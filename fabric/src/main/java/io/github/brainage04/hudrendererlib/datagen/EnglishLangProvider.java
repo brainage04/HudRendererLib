@@ -1,7 +1,7 @@
 package io.github.brainage04.hudrendererlib.datagen;
 
 import io.github.brainage04.hudrendererlib.HudRendererLib;
-import io.github.brainage04.hudrendererlib.config.core.ElementAnchor;
+import io.github.brainage04.hudrendererlib.config.core.EnumElementAnchor;
 import io.github.brainage04.hudrendererlib.config.core.HudRendererLibConfig;
 import io.github.brainage04.hudrendererlib.util.StringUtils;
 import java.lang.reflect.Field;
@@ -89,7 +89,7 @@ public class EnglishLangProvider extends FabricLanguageProvider {
                 new String[] {
                     "Show the game's status effect icons in the top right of the screen.",
                     "Shifts elements with the \"%s\" alignment down by the specified amount of pixels below if potion effects are being overlayed in the top right. Only applies while Show Vanilla Status Effects is on."
-                            .formatted(ElementAnchor.TOP_RIGHT)
+                            .formatted(EnumElementAnchor.TOP_RIGHT)
                 },
                 translationBuilder);
     }

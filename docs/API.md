@@ -134,7 +134,7 @@ If you wish to change the layer that a given element (basic or custom) is render
 ```
 
 The first argument is the vanilla HUD layer to draw next to, and the second argument controls
-whether the element renders before or after that layer. `VanillaHudLayer` names every vanilla layer
+whether the element renders before or after that layer. `EnumVanillaHudLayer` names every vanilla layer
 the same way on both loaders. HudRendererLib maps it to Fabric's `VanillaHudElements` or NeoForge's
 `VanillaGuiLayers`. `new LayerInfo(Identifier, boolean)` also accepts either loader's identifier
 (e.g. `minecraft:scoreboard` or `minecraft:scoreboard_sidebar`). An identifier that names no vanilla
@@ -213,4 +213,4 @@ The icons are hidden while any registered supplier returns true, and top-right e
 | 1.1.x | 26.3 |
 
 - `registerConfigKey(Class, int, String, String)` takes an SDL3 scancode (`org.lwjgl.sdl.SDLScancode`) as its `int`, because Minecraft 26.3 reads keys through SDL3 and GLFW is not on the classpath
-- `VanillaHudLayer` has `INFO_BAR_FOREGROUND`, the contextual info bar drawn over `INFO_BAR`'s background
+- `EnumVanillaHudLayer` has `INFO_BAR_FOREGROUND`, the contextual info bar drawn over `INFO_BAR`'s background

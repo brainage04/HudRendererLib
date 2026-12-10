@@ -5,7 +5,7 @@ import io.github.brainage04.hudrendererlib.util.TextList;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
-public interface BasicCoreHudElement<T extends ICoreSettingsContainer> extends CoreHudElement<T> {
+public interface IBasicCoreHudElement<T extends ICoreSettingsContainer> extends ICoreHudElement<T> {
     TextList getLines();
 
     default void render(GuiGraphicsExtractor context, DeltaTracker tickCounter) {

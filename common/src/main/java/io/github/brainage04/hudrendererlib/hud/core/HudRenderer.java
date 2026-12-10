@@ -5,8 +5,8 @@ import static io.github.brainage04.hudrendererlib.util.ConfigUtils.getConfig;
 import io.github.brainage04.hudrendererlib.HudRendererLib;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettingsElement;
-import io.github.brainage04.hudrendererlib.config.core.ElementAnchor;
 import io.github.brainage04.hudrendererlib.config.core.ElementCorners;
+import io.github.brainage04.hudrendererlib.config.core.EnumElementAnchor;
 import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
 import io.github.brainage04.hudrendererlib.util.TextList;
 import java.util.ArrayList;
@@ -20,8 +20,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 
 public class HudRenderer {
-    public static final List<CoreHudElement<? extends ICoreSettingsContainer>> REGISTERED_ELEMENTS =
-            new ArrayList<>();
+    private static final int ALPHA_SHIFT = 24;
+
+    public static final List<ICoreHudElement<? extends ICoreSettingsContainer>>
+            REGISTERED_ELEMENTS = new ArrayList<>();
 
     public static void renderElement(
             final Font renderer,
@@ -118,7 +120,7 @@ public class HudRenderer {
     }
 
     public static int getXOffsetNoPadding(
-            final ElementAnchor elementAnchor, final int elementWidth) {
+            final EnumElementAnchor elementAnchor, final int elementWidth) {
         return switch (elementAnchor) {
             case TOP_RIGHT, RIGHT, BOTTOM_RIGHT -> getScaledWidth() - elementWidth;
             case TOP, CENTER, BOTTOM -> (getScaledWidth() - elementWidth) / 2;
@@ -141,7 +143,7 @@ public class HudRenderer {
     }
 
     public static int getYOffsetNoPadding(
-            final ElementAnchor elementAnchor, final int elementHeight) {
+            final EnumElementAnchor elementAnchor, final int elementHeight) {
         return switch (elementAnchor) {
             case BOTTOM_LEFT, BOTTOM, BOTTOM_RIGHT -> getScaledHeight() - elementHeight;
             case LEFT, CENTER, RIGHT -> (getScaledHeight() - elementHeight) / 2;
@@ -152,7 +154,7 @@ public class HudRenderer {
     public static int getPosY(final CoreSettings coreSettings, final int elementHeight) {
         int posY = coreSettings.y + getYOffset(coreSettings, elementHeight);
 
-        if (coreSettings.elementAnchor == ElementAnchor.TOP_RIGHT) {
+        if (coreSettings.elementAnchor == EnumElementAnchor.TOP_RIGHT) {
             final LocalPlayer player = Minecraft.getInstance().player;
             final boolean hasVisibleEffectIcon =
                     player != null
@@ -171,12 +173,12 @@ public class HudRenderer {
     public static void render(
             final GuiGraphicsExtractor drawContext,
             final DeltaTracker tickCounter,
-            final CoreHudElement<? extends ICoreSettingsContainer> coreHudElement) {
+            final ICoreHudElement<? extends ICoreSettingsContainer> coreHudElement) {
         if (!coreHudElement.getElementConfig().getCoreSettings().enabled) {
             return;
         }
 
-        if (coreHudElement instanceof BasicCoreHudElement<?> basicHudElement) {
+        if (coreHudElement instanceof IBasicCoreHudElement<?> basicHudElement) {
             renderElement(
                     Minecraft.getInstance().font,
                     drawContext,
@@ -233,7 +235,7 @@ public class HudRenderer {
                     corners.top,
                     corners.right,
                     corners.bottom,
-                    backdropOpacity << 24);
+                    backdropOpacity << ALPHA_SHIFT);
         }
     }
 
@@ -274,7 +276,7 @@ public class HudRenderer {
     }
 
     // Keep the padding contract with the bounds, not the element interface: custom renderers can
-    // use the same padded bounds as BasicCoreHudElement, and can extend them before registration.
+    // use the same padded bounds as IBasicCoreHudElement, and can extend them before registration.
     private static final class PaddedElementCorners extends ElementCorners {
         private PaddedElementCorners(
                 final int left, final int top, final int right, final int bottom) {

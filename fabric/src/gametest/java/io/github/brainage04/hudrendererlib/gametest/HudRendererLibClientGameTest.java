@@ -17,7 +17,7 @@ public final class HudRendererLibClientGameTest implements FabricClientGameTest 
                 server -> {
                     ClientGameTestServers.assertClientWorldAndPlayerAvailable(context);
                     HudClientScenarios.run(
-                            new HudClientScenarios.Driver() {
+                            new HudClientScenarios.IDriver() {
                                 @Override
                                 public void onClient(final Consumer<Minecraft> action) {
                                     context.runOnClient(action::accept);

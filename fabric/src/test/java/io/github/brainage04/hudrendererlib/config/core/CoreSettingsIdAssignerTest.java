@@ -74,7 +74,7 @@ class CoreSettingsIdAssignerTest {
         private CoreSettings coreSettings;
 
         private TestElement(final String name) {
-            this.coreSettings = new CoreSettings(name, true, 0, 0, ElementAnchor.TOP_LEFT);
+            this.coreSettings = new CoreSettings(name, true, 0, 0, EnumElementAnchor.TOP_LEFT);
         }
 
         @Override

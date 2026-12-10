@@ -1,6 +1,6 @@
 package io.github.brainage04.hudrendererlib.config.core;
 
-public enum ElementAnchor {
+public enum EnumElementAnchor {
     TOP_LEFT("Top Left"),
     TOP("Top"),
     TOP_RIGHT("Top Right"),
@@ -13,7 +13,7 @@ public enum ElementAnchor {
 
     private final String name;
 
-    ElementAnchor(final String name) {
+    EnumElementAnchor(final String name) {
         this.name = name;
     }
 

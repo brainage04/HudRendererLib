@@ -1,9 +1,9 @@
 package io.github.brainage04.hudrendererlib.neoforge;
 
 import io.github.brainage04.hudrendererlib.HudRendererLib;
-import io.github.brainage04.hudrendererlib.hud.core.CoreHudElement;
-import io.github.brainage04.hudrendererlib.platform.HudRendererPlatform;
-import io.github.brainage04.hudrendererlib.util.VanillaHudLayer;
+import io.github.brainage04.hudrendererlib.hud.core.ICoreHudElement;
+import io.github.brainage04.hudrendererlib.platform.IHudRendererPlatform;
+import io.github.brainage04.hudrendererlib.util.EnumVanillaHudLayer;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -26,16 +26,18 @@ import net.neoforged.neoforge.client.gui.GuiLayer;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.common.NeoForge;
 
-public final class NeoForgeHudRendererPlatform implements HudRendererPlatform {
+public final class NeoForgeHudRendererPlatform implements IHudRendererPlatform {
+    private static final float HALF_HEART_ROUNDING = 0.5F;
+    private static final int MAX_VEHICLE_HEARTS = 30;
     private final List<ClientCommandRegistration> clientCommands = new ArrayList<>();
     private final List<KeyMapping.Category> keyCategories = new ArrayList<>();
     private final List<KeyMapping> keyMappings = new ArrayList<>();
     private final List<Consumer<Minecraft>> endClientTickListeners = new ArrayList<>();
-    private final EnumMap<VanillaHudLayer, ElementLayers> hudElements =
-            new EnumMap<>(VanillaHudLayer.class);
+    private final EnumMap<EnumVanillaHudLayer, ElementLayers> hudElements =
+            new EnumMap<>(EnumVanillaHudLayer.class);
 
     public NeoForgeHudRendererPlatform(final IEventBus modBus) {
-        for (VanillaHudLayer anchor : VanillaHudLayer.values()) {
+        for (EnumVanillaHudLayer anchor : EnumVanillaHudLayer.values()) {
             this.hudElements.put(anchor, new ElementLayers());
         }
         modBus.addListener(this::onRegisterKeyMappings);
@@ -66,10 +68,10 @@ public final class NeoForgeHudRendererPlatform implements HudRendererPlatform {
 
     @Override
     public void registerHudElement(
-            final VanillaHudLayer anchor,
+            final EnumVanillaHudLayer anchor,
             final boolean before,
             final Identifier id,
-            final CoreHudElement<?> element) {
+            final ICoreHudElement<?> element) {
         final ElementLayers layers = this.hudElements.get(anchor);
         if (before) {
             layers.before.add(element);
@@ -86,7 +88,7 @@ public final class NeoForgeHudRendererPlatform implements HudRendererPlatform {
     private void onRegisterGuiLayers(final RegisterGuiLayersEvent event) {
         // Install both attachment points even when empty. Mods can register elements after this
         // one-shot event, just as they can with Fabric's HUD registry.
-        for (VanillaHudLayer anchor : VanillaHudLayer.values()) {
+        for (EnumVanillaHudLayer anchor : EnumVanillaHudLayer.values()) {
             final ElementLayers layers = this.hudElements.get(anchor);
             final String name = anchor.name().toLowerCase(java.util.Locale.ROOT);
             event.registerBelow(
@@ -101,7 +103,7 @@ public final class NeoForgeHudRendererPlatform implements HudRendererPlatform {
     }
 
     private static GuiLayer elementLayer(
-            final VanillaHudLayer anchor, final List<CoreHudElement<?>> elements) {
+            final EnumVanillaHudLayer anchor, final List<ICoreHudElement<?>> elements) {
         return (graphics, deltaTracker) -> {
             if (!isDrawn(anchor, Minecraft.getInstance())) {
                 return;
@@ -112,7 +114,7 @@ public final class NeoForgeHudRendererPlatform implements HudRendererPlatform {
         };
     }
 
-    private static Identifier layerId(final VanillaHudLayer layer) {
+    private static Identifier layerId(final EnumVanillaHudLayer layer) {
         return switch (layer) {
             case CAMERA_OVERLAYS -> VanillaGuiLayers.CAMERA_OVERLAYS;
             case CROSSHAIR -> VanillaGuiLayers.CROSSHAIR;
@@ -146,12 +148,12 @@ public final class NeoForgeHudRendererPlatform implements HudRendererPlatform {
      * {@code Hud.extractRenderState}/{@code extractHotbarAndDecorations}/{@code
      * extractPlayerHealth}, which is where Fabric draws the elements attached to it.
      */
-    private static boolean isDrawn(final VanillaHudLayer layer, final Minecraft minecraft) {
+    private static boolean isDrawn(final EnumVanillaHudLayer layer, final Minecraft minecraft) {
         final boolean hudHidden = minecraft.gui.hud.isHidden();
-        if (layer == VanillaHudLayer.SLEEP) {
+        if (layer == EnumVanillaHudLayer.SLEEP) {
             return true;
         }
-        if (layer == VanillaHudLayer.SUBTITLES) {
+        if (layer == EnumVanillaHudLayer.SUBTITLES) {
             final Screen screen = minecraft.gui.screen();
             return !hudHidden || screen != null && screen.isInGameUi();
         }
@@ -192,7 +194,8 @@ public final class NeoForgeHudRendererPlatform implements HudRendererPlatform {
                 || !vehicle.showVehicleHealth()) {
             return 0;
         }
-        return Math.min((int) (vehicle.getMaxHealth() + 0.5F) / 2, 30);
+        return Math.min(
+                (int) (vehicle.getMaxHealth() + HALF_HEART_ROUNDING) / 2, MAX_VEHICLE_HEARTS);
     }
 
     private void onRegisterClientCommands(final RegisterClientCommandsEvent event) {
@@ -220,7 +223,7 @@ public final class NeoForgeHudRendererPlatform implements HudRendererPlatform {
     private record ClientCommandRegistration(String literal, Consumer<Minecraft> action) {}
 
     private static final class ElementLayers {
-        private final List<CoreHudElement<?>> before = new ArrayList<>();
-        private final List<CoreHudElement<?>> after = new ArrayList<>();
+        private final List<ICoreHudElement<?>> before = new ArrayList<>();
+        private final List<ICoreHudElement<?>> after = new ArrayList<>();
     }
 }

@@ -4,18 +4,18 @@ import com.mojang.blaze3d.platform.InputConstants;
 import io.github.brainage04.hudrendererlib.HudRendererLib;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettingsIdAssigner;
-import io.github.brainage04.hudrendererlib.config.core.ElementAnchor;
 import io.github.brainage04.hudrendererlib.config.core.ElementCorners;
+import io.github.brainage04.hudrendererlib.config.core.EnumElementAnchor;
 import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
-import io.github.brainage04.hudrendererlib.hud.core.BasicCoreHudElement;
-import io.github.brainage04.hudrendererlib.hud.core.CoreHudElement;
 import io.github.brainage04.hudrendererlib.hud.core.HudElementEditor;
 import io.github.brainage04.hudrendererlib.hud.core.HudRenderer;
+import io.github.brainage04.hudrendererlib.hud.core.IBasicCoreHudElement;
+import io.github.brainage04.hudrendererlib.hud.core.ICoreHudElement;
 import io.github.brainage04.hudrendererlib.keys.ModKeys;
 import io.github.brainage04.hudrendererlib.util.ConfigUtils;
+import io.github.brainage04.hudrendererlib.util.EnumVanillaHudLayer;
 import io.github.brainage04.hudrendererlib.util.LayerInfo;
 import io.github.brainage04.hudrendererlib.util.TextList;
-import io.github.brainage04.hudrendererlib.util.VanillaHudLayer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -35,7 +35,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 
 public final class HudClientScenarios {
-    public interface Driver {
+    public interface IDriver {
         void onClient(Consumer<Minecraft> action);
 
         void waitTicks(int ticks);
@@ -53,7 +53,7 @@ public final class HudClientScenarios {
 
     private HudClientScenarios() {}
 
-    public static void run(final Driver driver) {
+    public static void run(final IDriver driver) {
         driver.onClient(
                 client -> {
                     check(
@@ -137,7 +137,7 @@ public final class HudClientScenarios {
         }
     }
 
-    private static void editorDrag(final Driver driver) {
+    private static void editorDrag(final IDriver driver) {
         driver.onClient(client -> client.setScreenAndShow(new HudElementEditor()));
         driver.waitTicks(4);
         driver.onClient(
@@ -256,14 +256,14 @@ public final class HudClientScenarios {
     }
 
     private static void assertStopped(
-            final Driver driver, final Probe probe, final String message) {
+            final IDriver driver, final Probe probe, final String message) {
         final int[] before = new int[1];
         driver.onClient(client -> before[0] = probe.renders);
         driver.waitTicks(5);
         driver.onClient(client -> check(probe.renders == before[0], message));
     }
 
-    private static void commandsAndKeys(final Driver driver) {
+    private static void commandsAndKeys(final IDriver driver) {
         driver.onClient(client -> client.player.connection.sendCommand("hudelementeditor"));
         driver.waitTicks(4);
         driver.onClient(
@@ -287,12 +287,12 @@ public final class HudClientScenarios {
                             "/hudrendererlibconfig must open Cloth Config");
                     client.gui.screen().onClose();
                     check(
-                            ModKeys.openElementEditor
+                            ModKeys.OPEN_ELEMENT_EDITOR
                                     .getDefaultKey()
                                     .getName()
                                     .equals("key.keyboard.keypad.add"),
                             "Editor key must default to Numpad Plus");
-                    KeyMapping.click(ModKeys.openElementEditor.getDefaultKey());
+                    KeyMapping.click(ModKeys.OPEN_ELEMENT_EDITOR.getDefaultKey());
                 });
         driver.waitTicks(4);
         driver.onClient(
@@ -302,7 +302,7 @@ public final class HudClientScenarios {
                             "Editor key must open the editor");
                     ((HudElementEditor) client.gui.screen()).closeWithoutSaving();
                     final KeyMapping configKey =
-                            ModKeys.openConfigKeyMap.entrySet().stream()
+                            ModKeys.OPEN_CONFIG_KEY_MAP.entrySet().stream()
                                     .filter(
                                             entry ->
                                                     entry.getValue()
@@ -332,13 +332,13 @@ public final class HudClientScenarios {
                 });
     }
 
-    private static void configSaveAndUndo(final Driver driver) {
+    private static void configSaveAndUndo(final IDriver driver) {
         driver.onClient(
                 client -> {
                     final CoreSettings settings = BEFORE_FIRST.getElementConfig().getCoreSettings();
                     settings.x = 20;
                     settings.y = 24;
-                    settings.elementAnchor = ElementAnchor.TOP_LEFT;
+                    settings.elementAnchor = EnumElementAnchor.TOP_LEFT;
                     ConfigUtils.saveConfigClasses();
                     client.setScreenAndShow(new HudElementEditor());
                 });
@@ -372,7 +372,7 @@ public final class HudClientScenarios {
                     final int y = HudRenderer.getPosY(settings, 16);
                     editor.keyPressed(new KeyEvent(InputConstants.KEY_SPACE, 0, 0));
                     check(
-                            settings.elementAnchor == ElementAnchor.TOP,
+                            settings.elementAnchor == EnumElementAnchor.TOP,
                             "Space must cycle the anchor");
                     check(
                             HudRenderer.getPosX(settings, 80) == x
@@ -390,7 +390,7 @@ public final class HudClientScenarios {
                     final CoreSettings loaded = BEFORE_FIRST.getElementConfig().getCoreSettings();
                     check(loaded.x == savedX, "Saving the editor must persist its position");
                     check(
-                            loaded.elementAnchor == ElementAnchor.TOP,
+                            loaded.elementAnchor == EnumElementAnchor.TOP,
                             "Saving must persist its anchor");
                     check(
                             HudElementEditor.CORE_SETTINGS_ELEMENTS.get(loaded.elementId)
@@ -406,7 +406,7 @@ public final class HudClientScenarios {
                 });
     }
 
-    private static void textWrapping(final Driver driver) {
+    private static void textWrapping(final IDriver driver) {
         final int[] originalHeight = new int[1];
         driver.onClient(
                 client -> {
@@ -440,7 +440,7 @@ public final class HudClientScenarios {
                 });
     }
 
-    private static void editorLifecycle(final Driver driver) {
+    private static void editorLifecycle(final IDriver driver) {
         driver.onClient(
                 client -> {
                     final int previous = client.options.menuBackgroundBlurriness().get();
@@ -488,23 +488,23 @@ public final class HudClientScenarios {
                 });
     }
 
-    private static void anchorCycles(final Driver driver) {
+    private static void anchorCycles(final IDriver driver) {
         driver.onClient(client -> client.setScreenAndShow(new HudElementEditor()));
-        for (CoreHudElement<Settings> element :
-                List.<CoreHudElement<Settings>>of(TEXT, BEFORE_FIRST, PADDED)) {
+        for (ICoreHudElement<Settings> element :
+                List.<ICoreHudElement<Settings>>of(TEXT, BEFORE_FIRST, PADDED)) {
             for (int padding : new int[] {0, 2, 6}) {
                 driver.onClient(
                         client -> {
                             final CoreSettings settings =
                                     element.getElementConfig().getCoreSettings();
-                            settings.elementAnchor = ElementAnchor.TOP_LEFT;
+                            settings.elementAnchor = EnumElementAnchor.TOP_LEFT;
                             settings.x = 20;
                             settings.y = 24;
                             settings.elementOverrides.padding.enabled = true;
                             settings.elementOverrides.padding.value = padding;
                         });
                 driver.waitTicks(4);
-                for (int i = 0; i < ElementAnchor.values().length; i++) {
+                for (int i = 0; i < EnumElementAnchor.values().length; i++) {
                     final int[] previous = new int[2];
                     driver.onClient(
                             client -> {
@@ -545,7 +545,7 @@ public final class HudClientScenarios {
         driver.onClient(client -> ((HudElementEditor) client.gui.screen()).closeWithoutSaving());
     }
 
-    private static void statusEffects(final Driver driver) {
+    private static void statusEffects(final IDriver driver) {
         driver.onClient(
                 client -> {
                     final var config = ConfigUtils.getConfig();
@@ -558,7 +558,7 @@ public final class HudClientScenarios {
                         config.adjustTopRightElementsWithStatusEffectsAmount = 21;
                         final CoreSettings settings =
                                 new CoreSettings(
-                                        "Effect offset", true, 0, 0, ElementAnchor.TOP_RIGHT);
+                                        "Effect offset", true, 0, 0, EnumElementAnchor.TOP_RIGHT);
                         final int base = HudRenderer.getPosY(settings, 16);
                         client.player.addEffect(
                                 new MobEffectInstance(
@@ -597,7 +597,7 @@ public final class HudClientScenarios {
     }
 
     private static void assertRendering(
-            final Driver driver, final Probe probe, final String message) {
+            final IDriver driver, final Probe probe, final String message) {
         final int[] before = new int[1];
         driver.onClient(client -> before[0] = probe.renders);
         driver.waitTicks(5);
@@ -624,7 +624,7 @@ public final class HudClientScenarios {
         private CoreSettings coreSettings;
 
         public Settings(final String name, final int x, final int y) {
-            this.coreSettings = new CoreSettings(name, true, x, y, ElementAnchor.TOP_LEFT);
+            this.coreSettings = new CoreSettings(name, true, x, y, EnumElementAnchor.TOP_LEFT);
         }
 
         @Override
@@ -638,7 +638,7 @@ public final class HudClientScenarios {
         }
     }
 
-    private static final class TextProbe implements BasicCoreHudElement<Settings> {
+    private static final class TextProbe implements IBasicCoreHudElement<Settings> {
         private boolean empty;
 
         @Override
@@ -658,7 +658,7 @@ public final class HudClientScenarios {
         }
     }
 
-    private static final class PaddedProbe implements CoreHudElement<Settings> {
+    private static final class PaddedProbe implements ICoreHudElement<Settings> {
         @Override
         public Settings getElementConfig() {
             return AutoConfig.getConfigHolder(FixtureConfig.class).getConfig().padded;
@@ -682,7 +682,7 @@ public final class HudClientScenarios {
         }
     }
 
-    private static final class Probe implements CoreHudElement<Settings> {
+    private static final class Probe implements ICoreHudElement<Settings> {
         private final String label;
         private final boolean before;
         private final int index;
@@ -708,7 +708,7 @@ public final class HudClientScenarios {
 
         @Override
         public LayerInfo getLayerInfo() {
-            return new LayerInfo(VanillaHudLayer.CHAT, this.before);
+            return new LayerInfo(EnumVanillaHudLayer.CHAT, this.before);
         }
 
         @Override

@@ -11,7 +11,7 @@ public class CoreSettings {
     public boolean enabled;
     public int x;
     public int y;
-    public ElementAnchor elementAnchor;
+    public EnumElementAnchor elementAnchor;
 
     @ConfigEntry.Gui.CollapsibleObject
     public ElementOverrides elementOverrides = new ElementOverrides();
@@ -21,7 +21,7 @@ public class CoreSettings {
             final boolean enabled,
             final int x,
             final int y,
-            final ElementAnchor elementAnchor) {
+            final EnumElementAnchor elementAnchor) {
         this.elementId = CoreSettingsIdAssigner.assignIdIfUnset(this.elementId);
         this.elementName = elementName;
 

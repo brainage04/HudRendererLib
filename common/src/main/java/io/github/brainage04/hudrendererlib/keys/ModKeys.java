@@ -10,9 +10,9 @@ import net.minecraft.client.KeyMapping;
 import org.lwjgl.sdl.SDLScancode;
 
 public class ModKeys {
-    public static final Map<KeyMapping, Class<? extends ConfigData>> openConfigKeyMap =
+    public static final Map<KeyMapping, Class<? extends ConfigData>> OPEN_CONFIG_KEY_MAP =
             new HashMap<>();
-    public static final KeyMapping openElementEditor =
+    public static final KeyMapping OPEN_ELEMENT_EDITOR =
             new KeyMapping(
                     "key.%s.openElementEditor".formatted(HudRendererLib.MOD_ID),
                     InputConstants.Type.KEYBOARD,
@@ -21,17 +21,17 @@ public class ModKeys {
 
     public static void initialize() {
         HudRendererLib.platform().registerKeyCategory(HudRendererLib.KEY_CATEGORY);
-        HudRendererLib.platform().registerKeyMapping(openElementEditor);
+        HudRendererLib.platform().registerKeyMapping(OPEN_ELEMENT_EDITOR);
         HudRendererLib.platform()
                 .registerEndClientTick(
                         client -> {
-                            for (KeyMapping key : openConfigKeyMap.keySet()) {
+                            for (KeyMapping key : OPEN_CONFIG_KEY_MAP.keySet()) {
                                 if (key.consumeClick()) {
-                                    ScreenUtils.openConfig(client, openConfigKeyMap.get(key));
+                                    ScreenUtils.openConfig(client, OPEN_CONFIG_KEY_MAP.get(key));
                                 }
                             }
 
-                            if (openElementEditor.consumeClick()) {
+                            if (OPEN_ELEMENT_EDITOR.consumeClick()) {
                                 ScreenUtils.openElementEditor(client);
                             }
                         });

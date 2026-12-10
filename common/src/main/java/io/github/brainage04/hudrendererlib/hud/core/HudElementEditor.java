@@ -4,10 +4,11 @@ import static io.github.brainage04.hudrendererlib.config.core.CoreSettingsIdAssi
 import static io.github.brainage04.hudrendererlib.util.ConfigUtils.getConfig;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import io.github.brainage04.hudrendererlib.HudRendererLib;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettingsElement;
-import io.github.brainage04.hudrendererlib.config.core.ElementAnchor;
 import io.github.brainage04.hudrendererlib.config.core.ElementCorners;
+import io.github.brainage04.hudrendererlib.config.core.EnumElementAnchor;
 import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
 import io.github.brainage04.hudrendererlib.util.ConfigUtils;
 import io.github.brainage04.hudrendererlib.util.TextList;
@@ -26,6 +27,11 @@ import net.minecraft.util.Mth;
 
 public class HudElementEditor extends Screen {
     private static final int BUTTON_GAP = 20;
+    private static final int BUTTON_BOTTOM_OFFSET = 40;
+    private static final int SHIFT_STEP_MULTIPLIER = 10;
+    private static final int CONTROL_STEP_MULTIPLIER = 5;
+    private static final int HIGHLIGHT_COLOUR = 0x7fffffff;
+    private static final int LINES_TOP_MARGIN = 10;
     public static final Map<Integer, CoreSettingsElement> CORE_SETTINGS_ELEMENTS = new HashMap<>();
 
     static {
@@ -53,7 +59,7 @@ public class HudElementEditor extends Screen {
     public static void populateCoreSettingsElements() {
         CORE_SETTINGS_ELEMENTS.clear();
 
-        for (CoreHudElement<? extends ICoreSettingsContainer> coreHudElement :
+        for (ICoreHudElement<? extends ICoreSettingsContainer> coreHudElement :
                 HudRenderer.REGISTERED_ELEMENTS) {
             CORE_SETTINGS_ELEMENTS.put(
                     coreHudElement.getElementConfig().getCoreSettings().elementId,
@@ -183,8 +189,9 @@ public class HudElementEditor extends Screen {
         final int left = (this.width - (buttonWidth * 2 + BUTTON_GAP)) / 2;
         this.button1.setWidth(buttonWidth);
         this.button2.setWidth(buttonWidth);
-        this.button1.setPosition(left, this.height - 40);
-        this.button2.setPosition(left + buttonWidth + BUTTON_GAP, this.height - 40);
+        this.button1.setPosition(left, this.height - BUTTON_BOTTOM_OFFSET);
+        this.button2.setPosition(
+                left + buttonWidth + BUTTON_GAP, this.height - BUTTON_BOTTOM_OFFSET);
         this.addRenderableWidget(this.button1);
         this.addRenderableWidget(this.button2);
     }
@@ -227,7 +234,7 @@ public class HudElementEditor extends Screen {
 
                 final int beforeX = HudRenderer.getEditorPosX(coreSettings, corners);
                 final int beforeY = HudRenderer.getEditorPosY(coreSettings, corners);
-                final ElementAnchor[] anchors = ElementAnchor.values();
+                final EnumElementAnchor[] anchors = EnumElementAnchor.values();
                 coreSettings.elementAnchor =
                         anchors[(coreSettings.elementAnchor.ordinal() + 1) % anchors.length];
                 coreSettings.x += beforeX - HudRenderer.getEditorPosX(coreSettings, corners);
@@ -260,12 +267,12 @@ public class HudElementEditor extends Screen {
 
                 // shift moves 10 times as far, control 5 times (both: 50)
                 if (event.hasShiftDown()) {
-                    xDirection *= 10;
-                    yDirection *= 10;
+                    xDirection *= SHIFT_STEP_MULTIPLIER;
+                    yDirection *= SHIFT_STEP_MULTIPLIER;
                 }
                 if (event.hasControlDown()) {
-                    xDirection *= 5;
-                    yDirection *= 5;
+                    xDirection *= CONTROL_STEP_MULTIPLIER;
+                    yDirection *= CONTROL_STEP_MULTIPLIER;
                 }
 
                 this.selectedElementX = coreSettings.x;
@@ -299,18 +306,21 @@ public class HudElementEditor extends Screen {
                 && this.highlightedElementIndex == this.selectedElementIndex) {
             final ElementCorners corners =
                     CORE_SETTINGS_ELEMENTS.get(this.highlightedElementIndex).corners;
-            context.fill(corners.left, corners.top, corners.right, corners.bottom, 0x7fffffff);
+            context.fill(
+                    corners.left, corners.top, corners.right, corners.bottom, HIGHLIGHT_COLOUR);
         } else {
             if (this.highlightedElementIndex != INVALID_ID) {
                 final ElementCorners corners =
                         CORE_SETTINGS_ELEMENTS.get(this.highlightedElementIndex).corners;
-                context.fill(corners.left, corners.top, corners.right, corners.bottom, 0x7fffffff);
+                context.fill(
+                        corners.left, corners.top, corners.right, corners.bottom, HIGHLIGHT_COLOUR);
             }
 
             if (this.selectedElementIndex != INVALID_ID) {
                 final ElementCorners corners =
                         CORE_SETTINGS_ELEMENTS.get(this.selectedElementIndex).corners;
-                context.fill(corners.left, corners.top, corners.right, corners.bottom, 0x7fffffff);
+                context.fill(
+                        corners.left, corners.top, corners.right, corners.bottom, HIGHLIGHT_COLOUR);
             }
         }
 
@@ -343,8 +353,8 @@ public class HudElementEditor extends Screen {
                     this.font,
                     lines.get(i),
                     this.width / 2,
-                    10 + (font.lineHeight + 2) * i,
-                    0xFF_00_00_00 + getConfig().textColour);
+                    LINES_TOP_MARGIN + (font.lineHeight + 2) * i,
+                    HudRendererLib.OPAQUE_ALPHA + getConfig().textColour);
         }
 
         super.extractRenderState(context, mouseX, mouseY, delta);

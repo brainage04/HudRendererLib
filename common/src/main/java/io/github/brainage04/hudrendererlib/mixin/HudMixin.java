@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Hud.class)
 public class HudMixin {
     @Inject(method = "extractEffects", at = @At("HEAD"), cancellable = true)
-    private void hudrendererlib$hideVanillaStatusEffects(
+    private void extractEffects$head(
             final GuiGraphicsExtractor graphics,
             final DeltaTracker deltaTracker,
             final CallbackInfo ci) {

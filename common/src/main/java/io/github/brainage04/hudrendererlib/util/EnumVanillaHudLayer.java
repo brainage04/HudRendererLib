@@ -17,7 +17,7 @@ import net.minecraft.resources.Identifier;
  * while an in-game screen is open), and only when the game draws the layer itself, e.g. {@link
  * #HEALTH_BAR} only in survival/adventure and {@link #HOTBAR} only outside spectator mode.
  */
-public enum VanillaHudLayer {
+public enum EnumVanillaHudLayer {
     CAMERA_OVERLAYS("misc_overlays", "camera_overlays"),
     CROSSHAIR("crosshair"),
     /** The spectator mode hotbar; drawn instead of {@link #HOTBAR} in spectator mode. */
@@ -51,7 +51,7 @@ public enum VanillaHudLayer {
 
     private final List<String> paths;
 
-    VanillaHudLayer(final String... paths) {
+    EnumVanillaHudLayer(final String... paths) {
         this.paths = List.of(paths);
     }
 
@@ -60,9 +60,9 @@ public enum VanillaHudLayer {
      *
      * @throws IllegalArgumentException if {@code id} names no vanilla HUD layer
      */
-    public static VanillaHudLayer fromId(final Identifier id) {
+    public static EnumVanillaHudLayer fromId(final Identifier id) {
         if (id.getNamespace().equals(Identifier.DEFAULT_NAMESPACE)) {
-            for (VanillaHudLayer layer : values()) {
+            for (EnumVanillaHudLayer layer : values()) {
                 if (layer.paths.contains(id.getPath())) {
                     return layer;
                 }

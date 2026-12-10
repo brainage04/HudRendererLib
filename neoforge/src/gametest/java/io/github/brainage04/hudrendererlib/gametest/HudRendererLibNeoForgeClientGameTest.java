@@ -72,7 +72,7 @@ public final class HudRendererLibNeoForgeClientGameTest {
     private static void run(final Minecraft client) {
         try {
             HudClientScenarios.run(
-                    new HudClientScenarios.Driver() {
+                    new HudClientScenarios.IDriver() {
                         @Override
                         public void onClient(final Consumer<Minecraft> action) {
                             final CompletableFuture<Void> completed = new CompletableFuture<>();

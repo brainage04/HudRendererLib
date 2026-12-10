@@ -1,14 +1,14 @@
 package io.github.brainage04.hudrendererlib.platform;
 
-import io.github.brainage04.hudrendererlib.hud.core.CoreHudElement;
-import io.github.brainage04.hudrendererlib.util.VanillaHudLayer;
+import io.github.brainage04.hudrendererlib.hud.core.ICoreHudElement;
+import io.github.brainage04.hudrendererlib.util.EnumVanillaHudLayer;
 import java.util.function.Consumer;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 
 /** Loader-specific registrations required by HudRendererLib's shared client implementation. */
-public interface HudRendererPlatform {
+public interface IHudRendererPlatform {
     void registerClientCommand(String literal, Consumer<Minecraft> action);
 
     void registerKeyCategory(KeyMapping.Category category);
@@ -22,5 +22,5 @@ public interface HudRendererPlatform {
      * draws {@code anchor} itself (F1, game mode, ...).
      */
     void registerHudElement(
-            VanillaHudLayer anchor, boolean before, Identifier id, CoreHudElement<?> element);
+            EnumVanillaHudLayer anchor, boolean before, Identifier id, ICoreHudElement<?> element);
 }

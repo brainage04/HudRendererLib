@@ -6,10 +6,10 @@ import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettingsIdAssigner;
 import io.github.brainage04.hudrendererlib.config.core.HudRendererLibConfig;
 import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
-import io.github.brainage04.hudrendererlib.hud.core.CoreHudElement;
 import io.github.brainage04.hudrendererlib.hud.core.HudRenderer;
+import io.github.brainage04.hudrendererlib.hud.core.ICoreHudElement;
 import io.github.brainage04.hudrendererlib.keys.ModKeys;
-import io.github.brainage04.hudrendererlib.platform.HudRendererPlatform;
+import io.github.brainage04.hudrendererlib.platform.IHudRendererPlatform;
 import io.github.brainage04.hudrendererlib.util.ConfigUtils;
 import io.github.brainage04.hudrendererlib.util.LayerInfo;
 import io.github.brainage04.hudrendererlib.util.ScreenUtils;
@@ -32,16 +32,21 @@ import org.slf4j.LoggerFactory;
 public class HudRendererLib {
     public static final String MOD_ID = "hudrendererlib";
     public static final String MOD_NAME = "HudRendererLib";
+    public static final int OPAQUE_ALPHA = 0xFF_00_00_00;
+    public static final int DEFAULT_TEXT_COLOUR = 0xffffff;
+    public static final int DEFAULT_BACKDROP_OPACITY = 100;
+    public static final int DEFAULT_SCREEN_MARGIN = 5;
+    public static final int DEFAULT_STATUS_EFFECT_ADJUSTMENT = 21;
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
     public static final KeyMapping.Category KEY_CATEGORY =
             KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "keys"));
     private static final Map<String, KeyMapping.Category> KEY_CATEGORIES = new HashMap<>();
     private static final List<BooleanSupplier> VANILLA_STATUS_EFFECTS_HIDERS =
             new CopyOnWriteArrayList<>();
-    private static HudRendererPlatform platform;
+    private static IHudRendererPlatform platform;
 
-    public static synchronized void initialize(final HudRendererPlatform loaderPlatform) {
-        final HudRendererPlatform requestedPlatform =
+    public static synchronized void initialize(final IHudRendererPlatform loaderPlatform) {
+        final IHudRendererPlatform requestedPlatform =
                 Objects.requireNonNull(loaderPlatform, "loaderPlatform");
         if (platform != null) {
             if (platform.getClass() == requestedPlatform.getClass()) {
@@ -66,8 +71,8 @@ public class HudRendererLib {
         LOGGER.info(MOD_NAME + " initialized.");
     }
 
-    public static HudRendererPlatform platform() {
-        final HudRendererPlatform initializedPlatform = platform;
+    public static IHudRendererPlatform platform() {
+        final IHudRendererPlatform initializedPlatform = platform;
         if (initializedPlatform == null) {
             throw new IllegalStateException("HudRendererLib is not initialized");
         }
@@ -116,7 +121,7 @@ public class HudRendererLib {
                         keycode,
                         getKeyCategory(modId));
         platform().registerKeyMapping(keyMapping);
-        ModKeys.openConfigKeyMap.put(keyMapping, configClass);
+        ModKeys.OPEN_CONFIG_KEY_MAP.put(keyMapping, configClass);
     }
 
     /**
@@ -142,13 +147,13 @@ public class HudRendererLib {
 
     /**
      * Registers {@code coreHudElement}, drawn next to the vanilla layer named by its {@link
-     * CoreHudElement#getLayerInfo()}.
+     * ICoreHudElement#getLayerInfo()}.
      *
      * @throws IllegalArgumentException if the element's layer info names no vanilla HUD layer
      */
     @SuppressWarnings("unused")
     public static void registerHudElement(
-            final CoreHudElement<? extends ICoreSettingsContainer> coreHudElement) {
+            final ICoreHudElement<? extends ICoreSettingsContainer> coreHudElement) {
         final LayerInfo layerInfo;
         try {
             layerInfo = coreHudElement.getLayerInfo();
@@ -219,9 +224,9 @@ public class HudRendererLib {
 
     public static int getTextColour(final CoreSettings coreSettings) {
         if (coreSettings.elementOverrides.textColour.enabled) {
-            return 0xFF_00_00_00 + coreSettings.elementOverrides.textColour.value;
+            return OPAQUE_ALPHA + coreSettings.elementOverrides.textColour.value;
         } else {
-            return 0xFF_00_00_00 + ConfigUtils.getConfig().textColour;
+            return OPAQUE_ALPHA + ConfigUtils.getConfig().textColour;
         }
     }
 

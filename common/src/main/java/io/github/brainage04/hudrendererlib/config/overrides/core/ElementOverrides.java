@@ -1,5 +1,6 @@
 package io.github.brainage04.hudrendererlib.config.overrides.core;
 
+import io.github.brainage04.hudrendererlib.HudRendererLib;
 import io.github.brainage04.hudrendererlib.config.overrides.custom.ColourOverride;
 import io.github.brainage04.hudrendererlib.config.overrides.custom.OpacityOverride;
 import me.shedaniel.autoconfig.annotation.ConfigEntry;
@@ -17,8 +18,10 @@ public class ElementOverrides {
     public BooleanOverride textShadows = new BooleanOverride(false, true);
 
     @ConfigEntry.Gui.CollapsibleObject
-    public ColourOverride textColour = new ColourOverride(false, 0xffffff);
+    public ColourOverride textColour =
+            new ColourOverride(false, HudRendererLib.DEFAULT_TEXT_COLOUR);
 
     @ConfigEntry.Gui.CollapsibleObject
-    public OpacityOverride backdropOpacity = new OpacityOverride(false, 100);
+    public OpacityOverride backdropOpacity =
+            new OpacityOverride(false, HudRendererLib.DEFAULT_BACKDROP_OPACITY);
 }
