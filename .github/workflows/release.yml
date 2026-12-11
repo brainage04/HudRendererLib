@@ -142,7 +142,7 @@ jobs:
       gradle_task: :fabric:publishCurseforge
       release_body: ${{ needs.prepare.outputs.release_body }}
       project_id: ${{ vars.CURSEFORGE_PROJECT_ID }}
-      project_slug: hudrendererlib
+      project_slug: hud-renderer-lib
     secrets:
       curseforge_token: ${{ secrets.CURSEFORGE_TOKEN }}
 
@@ -156,6 +156,6 @@ jobs:
       gradle_task: :neoforge:publishCurseforge
       release_body: ${{ needs.prepare.outputs.release_body }}
       project_id: ${{ vars.CURSEFORGE_PROJECT_ID }}
-      project_slug: hudrendererlib
+      project_slug: hud-renderer-lib
     secrets:
       curseforge_token: ${{ secrets.CURSEFORGE_TOKEN }}
