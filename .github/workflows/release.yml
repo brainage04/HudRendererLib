@@ -144,7 +144,7 @@ jobs:
       project_id: ${{ vars.CURSEFORGE_PROJECT_ID }}
       project_slug: hudrendererlib
     secrets:
-      curseforge_token: ${{ secrets.CURSEFORGE_TOKEN }}
+      curseforge_token: ${{ secrets.CURSEFORGE_API_KEY }}
 
   curseforge-neoforge:
     needs: prepare
@@ -158,4 +158,4 @@ jobs:
       project_id: ${{ vars.CURSEFORGE_PROJECT_ID }}
       project_slug: hudrendererlib
     secrets:
-      curseforge_token: ${{ secrets.CURSEFORGE_TOKEN }}
+      curseforge_token: ${{ secrets.CURSEFORGE_API_KEY }}
