@@ -1,0 +1,7 @@
+name: Check gallery approval
+description: Compare every file in gallery/ with the approved gallery.sha256 in the checked-out mod.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: bash "$GITHUB_ACTION_PATH/gallery.sh" check

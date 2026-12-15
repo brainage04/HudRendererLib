@@ -9,7 +9,14 @@ permissions:
   contents: read
 
 jobs:
+  gallery:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/gallery
+
   prepare:
+    needs: gallery
     permissions:
       contents: write
     uses: brainage04/MinecraftModConventions/.github/workflows/reusable-release-prepare.yml@v3.8.5
