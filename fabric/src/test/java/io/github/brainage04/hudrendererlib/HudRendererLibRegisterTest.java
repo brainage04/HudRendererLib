@@ -21,6 +21,8 @@ import io.github.brainage04.hudrendererlib.hud.core.HudElementEditor;
 import io.github.brainage04.hudrendererlib.hud.core.HudRenderer;
 import io.github.brainage04.hudrendererlib.hud.core.ICoreHudElement;
 import io.github.brainage04.hudrendererlib.util.ConfigUtils;
+import java.io.IOException;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -209,6 +211,63 @@ class HudRendererLibRegisterTest {
     }
 
     @Test
+    void anEmptyModuleBesideAnUnreadableOneDoesNotStopTheGame() {
+        HudRendererLib.register(
+                HalfEmptyConfig.class,
+                (definition, configClass) ->
+                        new MemorySerializer<>(new HalfEmptyConfig(null), HalfEmptyConfig::new));
+        assertEquals(
+                DEFAULT_LIMIT,
+                AutoConfig.getConfigHolder(HalfEmptyConfig.class).getConfig().module.limits.length);
+    }
+
+    @Test
+    void aFiniteNumberTooLargeForADoubleIsKept() {
+        final BigDecimal large = new BigDecimal("1e400");
+        final BigConfig loaded = new BigConfig();
+        loaded.large = large;
+        loaded.scale = Double.NaN;
+        HudRendererLib.register(
+                BigConfig.class,
+                (definition, configClass) -> new MemorySerializer<>(loaded, BigConfig::new));
+        final BigConfig config = AutoConfig.getConfigHolder(BigConfig.class).getConfig();
+        assertEquals(large, config.large);
+        assertEquals(1, config.scale);
+    }
+
+    @Test
+    void aConfigThatRefersToItselfLoadsAndSaves() {
+        final CyclicConfig loaded = new CyclicConfig();
+        loaded.child.parent = loaded;
+        final MemorySerializer<CyclicConfig> serializer =
+                new MemorySerializer<>(loaded, CyclicConfig::new);
+        HudRendererLib.register(CyclicConfig.class, (definition, configClass) -> serializer);
+        final var holder = AutoConfig.getConfigHolder(CyclicConfig.class);
+        assertSame(loaded, holder.getConfig());
+        serializer.written.set(null);
+        holder.save();
+        assertSame(loaded, serializer.written.get());
+    }
+
+    @Test
+    void aSaveTheSerializerRefusesNamesTheConfig() {
+        final List<String> errors = new ArrayList<>();
+        final AbstractAppender appender = collectLog(errors);
+        try {
+            HudRendererLib.register(
+                    RefusedConfig.class, (definition, configClass) -> new RefusingSerializer());
+        } finally {
+            LOGGER.removeAppender(appender);
+        }
+        assertTrue(
+                errors.stream()
+                        .anyMatch(
+                                error ->
+                                        error.startsWith("Could not save")
+                                                && error.contains("hudrendererlib-refused-test")));
+    }
+
+    @Test
     void aRepairThatWouldDropSettingsKeepsTheLoadedConfig() {
         final SubclassConfig loaded = new SubclassConfig();
         loaded.scale = Double.NaN;
@@ -216,7 +275,8 @@ class HudRendererLibRegisterTest {
         settings.extra = 5;
         loaded.settings = settings;
         HudRendererLib.register(
-                SubclassConfig.class, (definition, configClass) -> new SubclassSerializer(loaded));
+                SubclassConfig.class,
+                (definition, configClass) -> new MemorySerializer<>(loaded, SubclassConfig::new));
         assertSame(settings, AutoConfig.getConfigHolder(SubclassConfig.class).getConfig().settings);
     }
 
@@ -505,19 +565,43 @@ class HudRendererLibRegisterTest {
         }
     }
 
-    private record SubclassSerializer(SubclassConfig config)
-            implements ConfigSerializer<SubclassConfig> {
-        @Override
-        public void serialize(final SubclassConfig config) {}
-
-        @Override
-        public SubclassConfig deserialize() {
-            return this.config;
+    private record MemorySerializer<T extends ConfigData>(
+            T loaded, Supplier<T> defaults, AtomicReference<T> written)
+            implements ConfigSerializer<T> {
+        MemorySerializer(final T loaded, final Supplier<T> defaults) {
+            this(loaded, defaults, new AtomicReference<>());
         }
 
         @Override
-        public SubclassConfig createDefault() {
-            return new SubclassConfig();
+        public void serialize(final T config) {
+            this.written.set(config);
+        }
+
+        @Override
+        public T deserialize() {
+            return this.loaded;
+        }
+
+        @Override
+        public T createDefault() {
+            return this.defaults.get();
+        }
+    }
+
+    private static final class RefusingSerializer implements ConfigSerializer<RefusedConfig> {
+        @Override
+        public void serialize(final RefusedConfig config) throws SerializationException {
+            throw new SerializationException(new IOException("Disk full"));
+        }
+
+        @Override
+        public RefusedConfig deserialize() {
+            return new RefusedConfig();
+        }
+
+        @Override
+        public RefusedConfig createDefault() {
+            return new RefusedConfig();
         }
     }
 
@@ -657,6 +741,44 @@ class HudRendererLibRegisterTest {
             super("Extra", true, 0, 0, EnumElementAnchor.TOP_LEFT);
         }
     }
+
+    @Config(name = "hudrendererlib-half-empty-test")
+    static final class HalfEmptyConfig implements ConfigData {
+        private final Pattern hidden = Pattern.compile("");
+        private final Module module;
+
+        HalfEmptyConfig() {
+            this(new Module());
+        }
+
+        HalfEmptyConfig(final Module module) {
+            this.module = module;
+        }
+
+        /** Like the GlobalData of a partitioned config. */
+        @Override
+        public void validatePostLoad() {
+            this.module.validatePostLoad();
+        }
+    }
+
+    @Config(name = "hudrendererlib-big-test")
+    static final class BigConfig implements ConfigData {
+        private BigDecimal large = BigDecimal.ONE;
+        private double scale = 1;
+    }
+
+    @Config(name = "hudrendererlib-cyclic-test")
+    static final class CyclicConfig implements ConfigData {
+        private final Child child = new Child();
+    }
+
+    static final class Child {
+        private CyclicConfig parent;
+    }
+
+    @Config(name = "hudrendererlib-refused-test")
+    static final class RefusedConfig implements ConfigData {}
 
     @Config(name = "hudrendererlib-subclass-test")
     static final class SubclassConfig implements ConfigData {

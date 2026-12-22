@@ -54,17 +54,16 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
     @Override
     public void serialize(final T config) throws SerializationException {
         try {
-            final T repaired = this.repair(config);
-            // Fails here on a NaN, because Gson would fail only after the file is emptied.
-            FINITE.toJsonTree(repaired);
-            this.serializer.serialize(repaired);
-        } catch (RuntimeException exception) {
+            this.serializer.serialize(this.repairForSave(config));
+        } catch (RuntimeException | SerializationException exception) {
             HudRendererLib.LOGGER.error(
                     "Could not save config file {} of {}",
                     this.configName,
                     this.configClass.getName(),
                     exception);
-            throw new SerializationException(exception);
+            throw exception instanceof SerializationException failure
+                    ? failure
+                    : new SerializationException(exception);
         }
     }
 
@@ -73,7 +72,7 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
         try {
             final T config = this.serializer.deserialize();
             if (config != null) {
-                return this.repair(config);
+                return this.repairLoaded(config);
             }
         } catch (RuntimeException exception) {
             // Gson throws IllegalArgumentException for a null in a primitive array, and AutoConfig
@@ -89,30 +88,62 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
         return this.serializer.createDefault();
     }
 
-    private T repair(final T config) {
+    private T repairLoaded(final T config) throws SerializationException {
         try {
-            final JsonElement settings = TREES.toJsonTree(config);
-            if (!isBroken(settings)) {
-                return config;
-            }
-            final JsonElement repaired = repair(settings, this.defaults(), this.configName, false);
-            if (repaired.equals(settings)) {
-                return config;
-            }
-            final T rebuilt = TREES.fromJson(repaired, this.configClass);
-            if (!TREES.toJsonTree(rebuilt).equals(repaired)) {
-                throw new IllegalStateException("Plain Gson drops some of the settings");
-            }
-            return rebuilt;
-        } catch (RuntimeException exception) {
-            // The mod's own serializer can handle a type that plain Gson cannot.
-            HudRendererLib.LOGGER.warn(
-                    "Config file {} of {} has a type that plain Gson cannot read, so broken values in it are not repaired. HUD elements without complete settings are not drawn",
-                    this.configName,
-                    this.configClass.getName(),
-                    exception);
+            return this.repair(config);
+        } catch (RuntimeException | StackOverflowError cause) {
+            // The mod's own serializer can handle a type or a cycle that plain Gson cannot.
+            this.warnUnrepaired(cause);
+        }
+        try {
+            // A partitioned config throws a NullPointerException here for a module left null, which
+            // AutoConfig does not catch.
+            config.validatePostLoad();
+        } catch (ConfigData.ValidationException exception) {
+            throw new SerializationException(exception);
+        }
+        return config;
+    }
+
+    /** Throws for a NaN, because Gson would fail only after the file is emptied. */
+    private T repairForSave(final T config) {
+        T repaired = config;
+        try {
+            repaired = this.repair(config);
+        } catch (RuntimeException | StackOverflowError cause) {
+            this.warnUnrepaired(cause);
+        }
+        try {
+            FINITE.toJsonTree(repaired);
+        } catch (StackOverflowError error) {
+            HudRendererLib.LOGGER.debug(
+                    "Config {} refers to itself, so its numbers are not checked", this.configName);
+        }
+        return repaired;
+    }
+
+    private T repair(final T config) {
+        final JsonElement settings = TREES.toJsonTree(config);
+        if (!isBroken(settings)) {
             return config;
         }
+        final JsonElement repaired = repair(settings, this.defaults(), this.configName, false);
+        if (repaired.equals(settings)) {
+            return config;
+        }
+        final T rebuilt = TREES.fromJson(repaired, this.configClass);
+        if (!TREES.toJsonTree(rebuilt).equals(repaired)) {
+            throw new IllegalStateException("Plain Gson drops some of the settings");
+        }
+        return rebuilt;
+    }
+
+    private void warnUnrepaired(final Throwable cause) {
+        HudRendererLib.LOGGER.warn(
+                "Config file {} of {} has settings that plain Gson cannot read back, so broken values in it are not repaired. HUD elements without complete settings are not drawn",
+                this.configName,
+                this.configClass.getName(),
+                cause);
     }
 
     private JsonElement defaults() {
@@ -139,6 +170,8 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
     private static boolean isNotFinite(final JsonElement value) {
         return value instanceof JsonPrimitive primitive
                 && primitive.isNumber()
+                && (primitive.getAsNumber() instanceof Double
+                        || primitive.getAsNumber() instanceof Float)
                 && !Double.isFinite(primitive.getAsDouble());
     }
 

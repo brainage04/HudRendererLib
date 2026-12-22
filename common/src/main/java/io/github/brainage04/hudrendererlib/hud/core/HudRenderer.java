@@ -172,7 +172,6 @@ public class HudRenderer {
         return posY;
     }
 
-    /** Null when something is missing. The element is not drawn then. */
     static CoreSettings usableSettings(
             final ICoreHudElement<? extends ICoreSettingsContainer> coreHudElement) {
         final ICoreSettingsContainer config = coreHudElement.getElementConfig();
