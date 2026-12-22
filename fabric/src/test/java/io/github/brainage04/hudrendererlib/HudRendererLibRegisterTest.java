@@ -11,6 +11,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonDeserializer;
+import com.google.gson.JsonPrimitive;
+import com.google.gson.JsonSerializer;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettingsIdAssigner;
 import io.github.brainage04.hudrendererlib.config.core.EnumElementAnchor;
@@ -150,6 +152,39 @@ class HudRendererLibRegisterTest {
         final NullableConfig config = AutoConfig.getConfigHolder(NullableConfig.class).getConfig();
         assertNull(config.name);
         assertEquals(2, config.limits.length);
+    }
+
+    @Test
+    void aNumberNoGsonWritesDoesNotEmptyAFilePlainGsonCannotRead() {
+        final Gson gson =
+                new GsonBuilder()
+                        .registerTypeAdapter(
+                                Pattern.class,
+                                (JsonSerializer<Pattern>)
+                                        (pattern, type, context) ->
+                                                new JsonPrimitive(pattern.pattern()))
+                        .registerTypeAdapter(
+                                Pattern.class,
+                                (JsonDeserializer<Pattern>)
+                                        (json, type, context) ->
+                                                Pattern.compile(json.getAsString()))
+                        .create();
+        final String broken = "{ \"hidden\": \"zombie\", \"limit\": 4, \"scale\": NaN }";
+        final AtomicReference<String> onDisk = new AtomicReference<>(broken);
+        HudRendererLib.register(
+                NumberConfig.class,
+                (definition, configClass) -> new EmptyingSerializer(onDisk, gson));
+        final var holder = AutoConfig.getConfigHolder(NumberConfig.class);
+        assertEquals("zombie", holder.getConfig().hidden.pattern());
+        holder.save();
+        assertEquals(broken, onDisk.get());
+
+        holder.getConfig().scale = 2;
+        holder.save();
+        final NumberConfig saved = gson.fromJson(onDisk.get(), NumberConfig.class);
+        assertEquals("zombie", saved.hidden.pattern());
+        assertEquals(4, saved.limit);
+        assertEquals(2, saved.scale);
     }
 
     @Test
@@ -413,6 +448,26 @@ class HudRendererLibRegisterTest {
         }
     }
 
+    /** Empties the file before writing it, as Cloth Config's GsonConfigSerializer does. */
+    private record EmptyingSerializer(AtomicReference<String> onDisk, Gson gson)
+            implements ConfigSerializer<NumberConfig> {
+        @Override
+        public void serialize(final NumberConfig config) {
+            this.onDisk.set("");
+            this.onDisk.set(this.gson.toJson(config));
+        }
+
+        @Override
+        public NumberConfig deserialize() {
+            return this.gson.fromJson(this.onDisk.get(), NumberConfig.class);
+        }
+
+        @Override
+        public NumberConfig createDefault() {
+            return new NumberConfig();
+        }
+    }
+
     private record FixedSerializer(OneWayConfig config) implements ConfigSerializer<OneWayConfig> {
         @Override
         public void serialize(final OneWayConfig config) {}
@@ -540,6 +595,13 @@ class HudRendererLibRegisterTest {
         private IShape shape;
         private String name = "default";
         private int kept;
+    }
+
+    @Config(name = "hudrendererlib-number-test")
+    static final class NumberConfig implements ConfigData {
+        private Pattern hidden = Pattern.compile("");
+        private int limit;
+        private double scale = 1;
     }
 
     @Config(name = "hudrendererlib-pattern-test")

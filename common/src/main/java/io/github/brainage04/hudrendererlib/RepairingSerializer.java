@@ -7,6 +7,12 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
+import com.google.gson.TypeAdapter;
+import com.google.gson.TypeAdapterFactory;
+import com.google.gson.reflect.TypeToken;
+import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonWriter;
+import java.io.IOException;
 import me.shedaniel.autoconfig.ConfigData;
 import me.shedaniel.autoconfig.serializer.ConfigSerializer;
 
@@ -20,6 +26,10 @@ import me.shedaniel.autoconfig.serializer.ConfigSerializer;
 final class RepairingSerializer<T extends ConfigData> implements ConfigSerializer<T> {
     private static final Gson TREES =
             new GsonBuilder().serializeNulls().serializeSpecialFloatingPointValues().create();
+
+    /** Throws IllegalArgumentException for a NaN or an infinite number. */
+    private static final Gson FINITE =
+            new GsonBuilder().registerTypeAdapterFactory(new UnreadableTypes()).create();
 
     private final ConfigSerializer<T> serializer;
     private final Class<T> configClass;
@@ -44,7 +54,9 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
     @Override
     public void serialize(final T config) throws SerializationException {
         try {
-            this.serializer.serialize(this.repair(config));
+            final T repaired = this.repair(config);
+            requireFinite(repaired);
+            this.serializer.serialize(repaired);
         } catch (RuntimeException exception) {
             throw new SerializationException(exception);
         }
@@ -87,6 +99,15 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
                     this.configClass.getName(),
                     exception);
             return config;
+        }
+    }
+
+    /** Fails before the file is opened, because Gson fails only after the file is emptied. */
+    private static void requireFinite(final Object config) {
+        try {
+            FINITE.toJsonTree(config);
+        } catch (UnsupportedOperationException exception) {
+            HudRendererLib.LOGGER.debug("Plain Gson cannot write {}", config, exception);
         }
     }
 
@@ -163,5 +184,27 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
             return defaultValue;
         }
         return value;
+    }
+
+    /** Writes null for the types that only the mod's own serializer can handle. */
+    private static final class UnreadableTypes implements TypeAdapterFactory {
+        @Override
+        public <V> TypeAdapter<V> create(final Gson gson, final TypeToken<V> type) {
+            try {
+                return gson.getDelegateAdapter(this, type);
+            } catch (RuntimeException exception) {
+                return new TypeAdapter<>() {
+                    @Override
+                    public void write(final JsonWriter out, final V value) throws IOException {
+                        out.nullValue();
+                    }
+
+                    @Override
+                    public V read(final JsonReader in) {
+                        throw new UnsupportedOperationException();
+                    }
+                };
+            }
+        }
     }
 }
