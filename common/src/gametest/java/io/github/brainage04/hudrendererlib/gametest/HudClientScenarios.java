@@ -49,6 +49,10 @@ public final class HudClientScenarios {
     private static boolean collectOrder;
     private static final TextProbe TEXT = new TextProbe();
     private static final PaddedProbe PADDED = new PaddedProbe();
+    private static final int PROBE_WIDTH = 80;
+    private static final int PROBE_HEIGHT = 16;
+    private static int probeWidth = PROBE_WIDTH;
+    private static int probeHeight = PROBE_HEIGHT;
     private static final boolean[] HIDE_EFFECTS = {false};
 
     private HudClientScenarios() {}
@@ -563,60 +567,85 @@ public final class HudClientScenarios {
     }
 
     private static void oversizedDrags(final IDriver driver) {
-        driver.onClient(client -> client.setScreenAndShow(new HudElementEditor()));
-        driver.waitTicks(4);
         driver.onClient(
                 client -> {
-                    final HudElementEditor editor = (HudElementEditor) client.gui.screen();
-                    final CoreSettings settings = PADDED.getElementConfig().getCoreSettings();
-                    final int margin = ConfigUtils.getConfig().screenMargin;
-                    editor.selectedElementIndex = settings.elementId;
-                    for (EnumElementAnchor anchor : EnumElementAnchor.values()) {
-                        settings.elementAnchor = anchor;
-                        for (int overflow = -12; overflow <= 12; overflow++) {
-                            final int width = HudRenderer.getScaledWidth() + overflow;
-                            final int height = HudRenderer.getScaledHeight() + overflow;
-                            final ElementCorners before = paddedBounds(settings, width, height);
-                            HudRenderer.setElementBounds(settings, before);
-                            editor.selectedElementX = settings.x;
-                            editor.selectedElementY = settings.y;
-                            editor.updateElementPosition(500, 500);
-                            final ElementCorners after = paddedBounds(settings, width, height);
-                            final String where = anchor + " with overflow " + overflow;
-                            check(
-                                    after.right - after.left
-                                                    <= HudRenderer.getScaledWidth() - margin * 2
-                                            || after.left == margin
-                                            || after.right == HudRenderer.getScaledWidth() - margin,
-                                    "An element wider than the screen must keep an edge on the margin: "
-                                            + where);
-                            check(
-                                    after.bottom - after.top
-                                                    <= HudRenderer.getScaledHeight() - margin * 2
-                                            || after.top == margin
-                                            || after.bottom
-                                                    == HudRenderer.getScaledHeight() - margin,
-                                    "An element taller than the screen must keep an edge on the margin: "
-                                            + where);
-                        }
-                    }
-                    editor.closeWithoutSaving();
+                    ConfigUtils.saveConfigClasses();
+                    client.setScreenAndShow(new HudElementEditor());
+                });
+        for (ICoreHudElement<Settings> element :
+                List.<ICoreHudElement<Settings>>of(PADDED, BEFORE_FIRST)) {
+            for (EnumElementAnchor anchor : EnumElementAnchor.values()) {
+                for (int overflow : new int[] {-3, -1, 0, 7}) {
+                    oversizedDrag(driver, element, anchor, overflow);
+                }
+            }
+        }
+        driver.onClient(
+                client -> {
+                    probeWidth = PROBE_WIDTH;
+                    probeHeight = PROBE_HEIGHT;
+                    ((HudElementEditor) client.gui.screen()).closeWithoutSaving();
                 });
     }
 
-    private static ElementCorners paddedBounds(
-            final CoreSettings settings, final int width, final int height) {
-        final int padding = HudRendererLib.getPadding(settings);
-        final int x = HudRenderer.getPosX(settings, width);
-        int y = HudRenderer.getPosY(settings, height);
-        switch (settings.elementAnchor) {
-            case BOTTOM_LEFT, BOTTOM, BOTTOM_RIGHT -> y -= padding * 2;
-            case LEFT, CENTER, RIGHT -> y -= padding;
-        }
-        final ElementCorners bounds =
-                HudRenderer.getCornersWithPadding(x, y, x + width, y + height, settings);
-        bounds.bottom += padding * 2;
-        return bounds;
+    private static void oversizedDrag(
+            final IDriver driver,
+            final ICoreHudElement<Settings> element,
+            final EnumElementAnchor anchor,
+            final int overflow) {
+        driver.onClient(
+                client -> {
+                    for (ICoreHudElement<? extends ICoreSettingsContainer> other :
+                            HudRenderer.REGISTERED_ELEMENTS) {
+                        other.getElementConfig().getCoreSettings().enabled = other == element;
+                    }
+                    probeWidth = HudRenderer.getScaledWidth() + overflow;
+                    probeHeight = HudRenderer.getScaledHeight() + overflow;
+                    final CoreSettings settings = element.getElementConfig().getCoreSettings();
+                    settings.elementAnchor = anchor;
+                    settings.x = 0;
+                    settings.y = 0;
+                });
+        driver.waitTicks(2);
+        driver.onClient(
+                client -> {
+                    final HudElementEditor editor = (HudElementEditor) client.gui.screen();
+                    final int x = editor.width / 2;
+                    final int y = editor.height / 2;
+                    editor.mouseClicked(mouse(x, y), false);
+                    check(
+                            editor.selectedElementIndex
+                                    == element.getElementConfig().getCoreSettings().elementId,
+                            "Clicking an element larger than the screen must select it");
+                    editor.mouseDragged(mouse(x + 100, y + 100), 100, 100);
+                });
+        driver.waitTicks(2);
+        driver.onClient(
+                client -> {
+                    final CoreSettings settings = element.getElementConfig().getCoreSettings();
+                    final ElementCorners bounds =
+                            HudElementEditor.CORE_SETTINGS_ELEMENTS.get(settings.elementId).corners;
+                    final int margin = ConfigUtils.getConfig().screenMargin;
+                    final int right = HudRenderer.getScaledWidth() - margin;
+                    final int bottom = HudRenderer.getScaledHeight() - margin;
+                    check(
+                            (bounds.left == margin || bounds.right == right)
+                                    && (bounds.top == margin || bounds.bottom == bottom),
+                            "An element larger than the screen must keep an edge on the margin: "
+                                    + settings.elementName
+                                    + ", "
+                                    + anchor
+                                    + ", overflow "
+                                    + overflow
+                                    + ", "
+                                    + bounds.left
+                                    + " "
+                                    + bounds.top
+                                    + " "
+                                    + bounds.right
+                                    + " "
+                                    + bounds.bottom);
+                });
     }
 
     private static void anchorCycles(final IDriver driver) {
@@ -803,7 +832,17 @@ public final class HudClientScenarios {
         @Override
         public void render(final GuiGraphicsExtractor graphics, final DeltaTracker deltaTracker) {
             final CoreSettings settings = this.getElementConfig().getCoreSettings();
-            final ElementCorners bounds = paddedBounds(settings, 80, 16);
+            final int padding = HudRendererLib.getPadding(settings);
+            final int x = HudRenderer.getPosX(settings, probeWidth);
+            int y = HudRenderer.getPosY(settings, probeHeight);
+            switch (settings.elementAnchor) {
+                case BOTTOM_LEFT, BOTTOM, BOTTOM_RIGHT -> y -= padding * 2;
+                case LEFT, CENTER, RIGHT -> y -= padding;
+            }
+            final ElementCorners bounds =
+                    HudRenderer.getCornersWithPadding(
+                            x, y, x + probeWidth, y + probeHeight, settings);
+            bounds.bottom += padding * 2;
             HudRenderer.setElementBounds(settings, bounds);
             graphics.fill(bounds.left, bounds.top, bounds.right, bounds.bottom, 0x80000000);
         }
@@ -845,10 +884,10 @@ public final class HudClientScenarios {
                 ORDER.add(this.label);
             }
             final CoreSettings settings = this.getElementConfig().getCoreSettings();
-            final int x = HudRenderer.getPosX(settings, 80);
-            final int y = HudRenderer.getPosY(settings, 16);
-            HudRenderer.setElementBounds(settings, x, y, x + 80, y + 16);
-            graphics.fill(x, y, x + 80, y + 16, 0x80000000);
+            final int x = HudRenderer.getPosX(settings, probeWidth);
+            final int y = HudRenderer.getPosY(settings, probeHeight);
+            HudRenderer.setElementBounds(settings, x, y, x + probeWidth, y + probeHeight);
+            graphics.fill(x, y, x + probeWidth, y + probeHeight, 0x80000000);
             graphics.text(Minecraft.getInstance().font, this.label, x + 2, y + 2, 0xFFFFFFFF);
         }
     }

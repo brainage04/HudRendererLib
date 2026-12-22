@@ -153,22 +153,25 @@ public class HudRenderer {
     }
 
     public static int getPosY(final CoreSettings coreSettings, final int elementHeight) {
-        int posY = coreSettings.y + getYOffset(coreSettings, elementHeight);
+        return coreSettings.y
+                + getYOffset(coreSettings, elementHeight)
+                + getEffectIconShift(coreSettings);
+    }
 
-        if (coreSettings.elementAnchor == EnumElementAnchor.TOP_RIGHT) {
-            final LocalPlayer player = Minecraft.getInstance().player;
-            final boolean hasVisibleEffectIcon =
-                    player != null
-                            && player.getActiveEffects().stream()
-                                    .anyMatch(effect -> effect.showIcon());
-            if (hasVisibleEffectIcon
-                    && !HudRendererLib.shouldHideVanillaStatusEffects()
-                    && getConfig().adjustTopRightElementsWithStatusEffects) {
-                posY += Math.max(0, getConfig().adjustTopRightElementsWithStatusEffectsAmount);
-            }
+    static int getEffectIconShift(final CoreSettings coreSettings) {
+        if (coreSettings.elementAnchor != EnumElementAnchor.TOP_RIGHT
+                || !getConfig().adjustTopRightElementsWithStatusEffects
+                || HudRendererLib.shouldHideVanillaStatusEffects()) {
+            return 0;
         }
 
-        return posY;
+        final LocalPlayer player = Minecraft.getInstance().player;
+        final boolean hasVisibleEffectIcon =
+                player != null
+                        && player.getActiveEffects().stream().anyMatch(effect -> effect.showIcon());
+        return hasVisibleEffectIcon
+                ? Math.max(0, getConfig().adjustTopRightElementsWithStatusEffectsAmount)
+                : 0;
     }
 
     public static void render(
