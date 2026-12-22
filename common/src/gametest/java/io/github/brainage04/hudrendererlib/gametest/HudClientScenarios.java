@@ -21,10 +21,10 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 import me.shedaniel.autoconfig.AutoConfig;
 import me.shedaniel.autoconfig.ConfigData;
 import me.shedaniel.autoconfig.annotation.Config;
@@ -996,7 +996,7 @@ public final class HudClientScenarios {
 
     @Config(name = "hudrendererlib-unrepaired-fixture")
     public static final class UnrepairedConfig implements ConfigData {
-        private final Instant created = Instant.EPOCH;
+        private final Pattern hidden = Pattern.compile("");
         private Settings hud;
     }
 
