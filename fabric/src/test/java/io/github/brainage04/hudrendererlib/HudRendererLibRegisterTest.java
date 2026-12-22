@@ -196,7 +196,8 @@ class HudRendererLibRegisterTest {
                     List.of(
                             "null",
                             "{ \"coreSettings\": null }",
-                            "{ \"coreSettings\": { \"enabled\": true } }",
+                            "{ \"coreSettings\": { \"elementName\": \"Pattern\", \"enabled\":"
+                                    + " true } }",
                             "{ \"coreSettings\": { \"enabled\": true, \"elementAnchor\":"
                                 + " \"TOP_LEFT\" } }",
                             withOverrides("null"),
