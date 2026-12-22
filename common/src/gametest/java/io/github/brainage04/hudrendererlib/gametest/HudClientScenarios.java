@@ -145,7 +145,8 @@ public final class HudClientScenarios {
                     final HudElementEditor editor = (HudElementEditor) client.gui.screen();
                     final CoreSettings settings = BEFORE_FIRST.getElementConfig().getCoreSettings();
                     final ElementCorners bounds =
-                            HudElementEditor.CORE_SETTINGS_ELEMENTS.get(settings.elementId()).corners;
+                            HudElementEditor.CORE_SETTINGS_ELEMENTS.get(settings.elementId())
+                                    .corners;
                     check(
                             bounds.right - bounds.left == 80 && bounds.bottom - bounds.top == 16,
                             "Custom-rendered bounds must reach the editor");
@@ -421,7 +422,8 @@ public final class HudClientScenarios {
                 client -> {
                     final CoreSettings settings = TEXT.getElementConfig().getCoreSettings();
                     final ElementCorners bounds =
-                            HudElementEditor.CORE_SETTINGS_ELEMENTS.get(settings.elementId()).corners;
+                            HudElementEditor.CORE_SETTINGS_ELEMENTS.get(settings.elementId())
+                                    .corners;
                     originalHeight[0] = bounds.bottom - bounds.top;
                     settings.elementOverrides.maxWidth.value = 45;
                 });
@@ -430,7 +432,8 @@ public final class HudClientScenarios {
                 client -> {
                     final CoreSettings settings = TEXT.getElementConfig().getCoreSettings();
                     final ElementCorners bounds =
-                            HudElementEditor.CORE_SETTINGS_ELEMENTS.get(settings.elementId()).corners;
+                            HudElementEditor.CORE_SETTINGS_ELEMENTS.get(settings.elementId())
+                                    .corners;
                     check(
                             bounds.right - bounds.left <= 45 + 12,
                             "Wrapped text must respect maximum width plus padding");
@@ -470,7 +473,8 @@ public final class HudClientScenarios {
                 client -> {
                     final CoreSettings settings = TEXT.getElementConfig().getCoreSettings();
                     final ElementCorners bounds =
-                            HudElementEditor.CORE_SETTINGS_ELEMENTS.get(settings.elementId()).corners;
+                            HudElementEditor.CORE_SETTINGS_ELEMENTS.get(settings.elementId())
+                                    .corners;
                     oldBounds[0] = bounds.left + 1;
                     oldBounds[1] = bounds.top + 1;
                     TEXT.empty = true;
@@ -481,7 +485,8 @@ public final class HudClientScenarios {
                     final HudElementEditor editor = (HudElementEditor) client.gui.screen();
                     final CoreSettings settings = TEXT.getElementConfig().getCoreSettings();
                     check(
-                            editor.mouseInElement(oldBounds[0], oldBounds[1]) != settings.elementId(),
+                            editor.mouseInElement(oldBounds[0], oldBounds[1])
+                                    != settings.elementId(),
                             "Empty text must not leave a selectable stale rectangle");
                     editor.closeWithoutSaving();
                     TEXT.empty = false;

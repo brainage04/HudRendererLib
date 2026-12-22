@@ -6,8 +6,7 @@ import me.shedaniel.autoconfig.annotation.ConfigEntry;
 @SuppressWarnings("CanBeFinal")
 public class CoreSettings {
     /** Read it through {@link #elementId()}, which also covers settings Gson built. */
-    @ConfigEntry.Gui.Excluded
-    public transient int elementId = CoreSettingsIdAssigner.nextId();
+    @ConfigEntry.Gui.Excluded public transient int elementId = CoreSettingsIdAssigner.nextId();
 
     public final String elementName;
 
