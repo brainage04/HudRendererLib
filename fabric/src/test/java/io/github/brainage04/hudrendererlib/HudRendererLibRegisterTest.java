@@ -41,6 +41,11 @@ class HudRendererLibRegisterTest {
     }
 
     @Test
+    void aFileTheSerializerCannotReadLoadsTheDefaults() {
+        assertDefaults(load("{ \"limits\": [null] }"));
+    }
+
+    @Test
     void unknownEnumNamesLoadTheDefaultsAndKeepTheOtherValues() {
         final HudConfig config =
                 load(
@@ -121,7 +126,7 @@ class HudRendererLibRegisterTest {
 
     @Config(name = "hudrendererlib-register-test")
     static final class HudConfig implements ConfigData {
-        private final int limit;
+        private int limit;
         private final int[] limits;
         private final Element keys = new Element();
 
@@ -132,9 +137,7 @@ class HudRendererLibRegisterTest {
 
         @Override
         public void validatePostLoad() {
-            if (this.limits.length == 0) {
-                throw new IllegalStateException("No limits");
-            }
+            this.limit = Math.max(this.limit, this.limits.length);
         }
     }
 

@@ -37,7 +37,14 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
 
     @Override
     public T deserialize() throws SerializationException {
-        final T config = this.serializer.deserialize();
+        final T config;
+        try {
+            config = this.serializer.deserialize();
+        } catch (RuntimeException exception) {
+            // Gson throws IllegalArgumentException for a null in a primitive array, and AutoConfig
+            // falls back to the defaults only on a SerializationException.
+            throw new SerializationException(exception);
+        }
         final T defaults = this.serializer.createDefault();
         if (config == null) {
             HudRendererLib.LOGGER.warn(
