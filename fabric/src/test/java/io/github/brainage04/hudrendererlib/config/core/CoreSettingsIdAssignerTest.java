@@ -37,6 +37,7 @@ class CoreSettingsIdAssignerTest {
         assertEquals(settings.size(), Set.copyOf(ids).size());
         assertFalse(ids.contains(CoreSettingsIdAssigner.INVALID_ID));
         assertEquals(List.of(createdId, reloadedId), ids.subList(0, 2));
+        assertEquals(ids, settings.stream().map(loaded -> loaded.elementId).toList());
         assertEquals(ids, settings.stream().map(CoreSettings::elementId).toList());
     }
 
