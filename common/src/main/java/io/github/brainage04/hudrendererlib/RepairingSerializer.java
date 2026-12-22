@@ -85,7 +85,7 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
         if (!isBroken(settings)) {
             return config;
         }
-        final JsonElement repaired = repair(settings, this.defaults(), this.configName);
+        final JsonElement repaired = repair(settings, this.defaults(), this.configName, false);
         return repaired.equals(settings) ? config : TREES.fromJson(repaired, this.configClass);
     }
 
@@ -116,8 +116,12 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
                 && !Double.isFinite(primitive.getAsDouble());
     }
 
+    /** Entries of a list move, so a null in one is kept instead of taking another entry's value. */
     private static JsonElement repair(
-            final JsonElement value, final JsonElement defaultValue, final String name) {
+            final JsonElement value,
+            final JsonElement defaultValue,
+            final String name,
+            final boolean inList) {
         if (value instanceof JsonObject object) {
             final JsonObject repaired = new JsonObject();
             for (var entry : object.entrySet()) {
@@ -127,21 +131,22 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
                                 : JsonNull.INSTANCE;
                 repaired.add(
                         entry.getKey(),
-                        repair(entry.getValue(), memberDefault, name + "." + entry.getKey()));
+                        repair(
+                                entry.getValue(),
+                                memberDefault,
+                                name + "." + entry.getKey(),
+                                inList));
             }
             return repaired;
         }
         if (value instanceof JsonArray array) {
             final JsonArray repaired = new JsonArray();
             for (int i = 0; i < array.size(); i++) {
-                // List entries move, so only a plain number has a default at its position.
                 final JsonElement itemDefault =
-                        array.get(i).isJsonPrimitive()
-                                        && defaultValue instanceof JsonArray defaults
-                                        && i < defaults.size()
+                        defaultValue instanceof JsonArray defaults && i < defaults.size()
                                 ? defaults.get(i)
                                 : JsonNull.INSTANCE;
-                repaired.add(repair(array.get(i), itemDefault, name + "[" + i + "]"));
+                repaired.add(repair(array.get(i), itemDefault, name + "[" + i + "]", true));
             }
             return repaired;
         }
@@ -151,7 +156,7 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
                     ? defaultValue
                     : new JsonPrimitive(0);
         }
-        if (value.isJsonNull() && !defaultValue.isJsonNull()) {
+        if (value.isJsonNull() && !defaultValue.isJsonNull() && !inList) {
             HudRendererLib.LOGGER.warn(
                     "Config value {} is missing or unknown, using the default", name);
             return defaultValue;

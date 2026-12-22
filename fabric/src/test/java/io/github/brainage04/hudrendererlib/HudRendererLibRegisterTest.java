@@ -70,7 +70,7 @@ class HudRendererLibRegisterTest {
                             """
                             { "scale": %1$s, "limit": 9, "limits": [1, 2], "scales": [9, %1$s, %1$s],
                               "named": { "kept": 4, "broken": %1$s },
-                              "entries": [{ "size": %1$s }, null] }
+                              "entries": [{ "size": %1$s }, null], "nested": [[3, %1$s]] }
                             """
                                     .formatted(number));
             saved = "";
@@ -84,7 +84,8 @@ class HudRendererLibRegisterTest {
                 assertEquals(Map.of("kept", 4.0, "broken", 0.0), each.named);
                 assertEquals(2, each.entries.size());
                 assertNull(each.entries.getFirst().name());
-                assertEquals(0, each.entries.getFirst().size());
+                assertEquals(1, each.entries.getFirst().size());
+                assertArrayEquals(new double[] {3, 6}, each.nested[0]);
                 assertNull(each.entries.getLast());
             }
         }
@@ -266,6 +267,7 @@ class HudRendererLibRegisterTest {
         private double scale = DEFAULT_SCALE;
         private double[] scales = {1, 2};
         private Map<String, Double> named = new HashMap<>();
+        private double[][] nested = {{5, 6}};
         private List<Entry> entries = List.of(new Entry("default", 1));
         private final int[] limits;
         private final Element keys = new Element();
