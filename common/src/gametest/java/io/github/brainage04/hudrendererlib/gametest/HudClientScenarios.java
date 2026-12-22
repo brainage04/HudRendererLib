@@ -630,13 +630,15 @@ public final class HudClientScenarios {
             final int overflow) {
         driver.onClient(
                 client -> {
-                    for (ICoreHudElement<? extends ICoreSettingsContainer> other :
-                            HudRenderer.REGISTERED_ELEMENTS) {
-                        other.getElementConfig().getCoreSettings().enabled = other == element;
-                    }
                     probeWidth = HudRenderer.getScaledWidth() + overflow;
                     probeHeight = HudRenderer.getScaledHeight() + overflow;
                     final CoreSettings settings = element.getElementConfig().getCoreSettings();
+                    HudElementEditor.CORE_SETTINGS_ELEMENTS
+                            .values()
+                            .forEach(
+                                    other ->
+                                            other.coreSettings.enabled =
+                                                    other.coreSettings == settings);
                     settings.elementAnchor = anchor;
                     settings.x = 0;
                     settings.y = 0;

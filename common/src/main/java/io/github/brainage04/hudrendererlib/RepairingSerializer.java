@@ -146,12 +146,13 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
     }
 
     private void warnUnrepaired(final Throwable cause) {
-        ConfigUtils.addUnrepairedConfig(this.configName, this.configClass);
-        HudRendererLib.LOGGER.warn(
-                "Config file {} of {} has settings that plain Gson cannot read back, so broken values in it are not repaired. HUD elements without complete settings are not drawn",
-                this.configName,
-                this.configClass.getName(),
-                cause);
+        if (ConfigUtils.addUnrepairedConfig(this.configName, this.configClass)) {
+            HudRendererLib.LOGGER.warn(
+                    "Config file {} of {} has settings that plain Gson cannot read back, so broken values in it are not repaired. HUD elements without complete settings are not drawn",
+                    this.configName,
+                    this.configClass.getName(),
+                    cause);
+        }
     }
 
     private JsonElement defaults() {

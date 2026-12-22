@@ -26,9 +26,10 @@ public class ConfigUtils {
         return InteractionResult.SUCCESS;
     }
 
-    public static void addUnrepairedConfig(
+    /** Returns whether it is new, so it is logged once instead of on every save. */
+    public static boolean addUnrepairedConfig(
             final String configName, final Class<? extends ConfigData> configClass) {
-        unrepairedConfigs.add(configName + " of " + configClass.getName());
+        return unrepairedConfigs.add(configName + " of " + configClass.getName());
     }
 
     public static Set<String> unrepairedConfigs() {
