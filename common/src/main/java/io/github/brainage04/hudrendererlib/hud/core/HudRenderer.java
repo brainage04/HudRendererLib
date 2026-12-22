@@ -166,8 +166,7 @@ public class HudRenderer {
         final LocalPlayer player = Minecraft.getInstance().player;
         final boolean hasVisibleEffectIcon =
                 player != null
-                        && player.getActiveEffects().stream()
-                                .anyMatch(effect -> effect.showIcon());
+                        && player.getActiveEffects().stream().anyMatch(effect -> effect.showIcon());
         if (hasVisibleEffectIcon
                 && !HudRendererLib.shouldHideVanillaStatusEffects()
                 && getConfig().adjustTopRightElementsWithStatusEffects) {
