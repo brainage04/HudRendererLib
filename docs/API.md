@@ -195,7 +195,6 @@ The HudRendererLib Config Editor can be accessed with `/hudrendererlibconfig`, o
 
 For more examples, please see my mods that use this library:
 - [BrainageHUD](https://github.com/brainage04/BrainageHUD/tree/master/src/main/java/com/github/brainage04/brainagehud)
-- [TwitchPlaysMinecraft](https://github.com/brainage04/TwitchPlaysMinecraft/tree/master/src/main/java/io/github/brainage04/twitchplaysminecraft)
 
 ## Vanilla status effect icons
 

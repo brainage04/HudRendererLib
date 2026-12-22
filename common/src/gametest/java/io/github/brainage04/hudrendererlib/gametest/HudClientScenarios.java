@@ -1,6 +1,7 @@
 package io.github.brainage04.hudrendererlib.gametest;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.Window;
 import io.github.brainage04.hudrendererlib.HudRendererLib;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettingsIdAssigner;
@@ -623,12 +624,14 @@ public final class HudClientScenarios {
                     final HudElementEditor editor = (HudElementEditor) client.gui.screen();
                     final int x = editor.width / 2;
                     final int y = editor.height / 2;
-                    editor.mouseClicked(mouse(x, y), false);
+                    moveMouse(client, x, y);
+                    pressMouse(client, InputConstants.PRESS);
                     check(
                             editor.selectedElementIndex
                                     == element.getElementConfig().getCoreSettings().elementId,
                             "Clicking an element larger than the screen must select it");
-                    editor.mouseDragged(mouse(x + 100, y + 100), 100, 100);
+                    moveMouse(client, x + 100, y + 100);
+                    pressMouse(client, InputConstants.RELEASE);
                     if (client.player.hasEffect(MobEffects.SPEED)) {
                         final CoreSettings settings = element.getElementConfig().getCoreSettings();
                         final int shownY = HudRenderer.getPosY(settings, probeHeight);
@@ -665,6 +668,21 @@ public final class HudClientScenarios {
                                     + " "
                                     + bounds.bottom);
                 });
+    }
+
+    private static void moveMouse(final Minecraft client, final int x, final int y) {
+        final Window window = client.getWindow();
+        final double windowX = (double) x * window.getScreenWidth() / window.getGuiScaledWidth();
+        final double windowY = (double) y * window.getScreenHeight() / window.getGuiScaledHeight();
+        client.mouseHandler.onMove(window.handle(), windowX, windowY, 0, 0);
+        client.mouseHandler.handleAccumulatedMovement();
+    }
+
+    private static void pressMouse(final Minecraft client, final int action) {
+        client.mouseHandler.onButton(
+                client.getWindow().handle(),
+                new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0),
+                action);
     }
 
     private static void anchorCycles(final IDriver driver) {
