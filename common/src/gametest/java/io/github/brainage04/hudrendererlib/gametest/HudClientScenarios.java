@@ -574,10 +574,7 @@ public final class HudClientScenarios {
                     ConfigUtils.saveConfigClasses();
                     client.setScreenAndShow(new HudElementEditor());
                 });
-        for (ICoreHudElement<Settings> element :
-                List.<ICoreHudElement<Settings>>of(PADDED, BEFORE_FIRST)) {
-            oversizedDrags(driver, element);
-        }
+        oversizedDrags(driver, PADDED);
         driver.onClient(client -> probeIgnoresPadding = true);
         oversizedDrags(driver, BEFORE_FIRST);
         driver.onClient(
