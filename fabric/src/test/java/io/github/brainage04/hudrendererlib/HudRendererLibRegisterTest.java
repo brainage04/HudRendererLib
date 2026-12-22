@@ -248,13 +248,15 @@ class HudRendererLibRegisterTest {
     }
 
     @Test
-    void anUnreadableConfigIsValidatedOnce() {
+    void anUnreadableConfigIsValidatedOnceAfterOneTryOnACopy() {
+        CountingConfig.allValidations = 0;
         HudRendererLib.register(
                 CountingConfig.class,
                 (definition, configClass) ->
                         new MemorySerializer<>(
                                 CountingConfig::new, CountingConfig::new, new AtomicReference<>()));
         assertEquals(1, AutoConfig.getConfigHolder(CountingConfig.class).getConfig().validations);
+        assertEquals(2, CountingConfig.allValidations);
     }
 
     @Test
@@ -809,11 +811,13 @@ class HudRendererLibRegisterTest {
     @Config(name = "hudrendererlib-counting-test")
     static final class CountingConfig implements ConfigData {
         private final Pattern hidden = Pattern.compile("");
+        private static int allValidations;
         private int validations;
 
         @Override
         public void validatePostLoad() {
             this.validations++;
+            allValidations++;
         }
     }
 
