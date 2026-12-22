@@ -28,7 +28,7 @@ public final class HudRendererLibNeoForgeClientGameTest {
 
     @SubscribeEvent
     public static void tick(final ClientTickEvent.Post event) {
-        if (!Boolean.getBoolean("hudrendererlib.clientGameTest")) {
+        if (!Boolean.getBoolean("minecraftmodconventions.neoForgeClientGameTest")) {
             return;
         }
         TICKS.incrementAndGet();
@@ -109,7 +109,7 @@ public final class HudRendererLibNeoForgeClientGameTest {
                             }
                         }
                     });
-            HudRendererLib.LOGGER.info("HUD_NEOFORGE_CLIENT_GAMETEST_PASS");
+            HudRendererLib.LOGGER.info("NEOFORGE_CLIENT_GAMETEST_PASS");
             client.execute(client::stop);
         } catch (Throwable failure) {
             fail(failure);
