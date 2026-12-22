@@ -5,10 +5,7 @@ import me.shedaniel.autoconfig.annotation.ConfigEntry;
 
 @SuppressWarnings("CanBeFinal")
 public class CoreSettings {
-    /** Unique to this instance, so reloading a config gives its elements new IDs. */
-    @ConfigEntry.Gui.Excluded
-    public final transient int elementId = CoreSettingsIdAssigner.nextId();
-
+    @ConfigEntry.Gui.Excluded private transient int elementId;
     public final String elementName;
 
     public boolean enabled;
@@ -40,5 +37,16 @@ public class CoreSettings {
      */
     private CoreSettings() {
         this.elementName = null;
+    }
+
+    /**
+     * Unique to this instance. Assigned on first use, because Gson skips the constructors of a
+     * subclass that has no no-argument one.
+     */
+    public int elementId() {
+        if (this.elementId == CoreSettingsIdAssigner.INVALID_ID) {
+            this.elementId = CoreSettingsIdAssigner.nextId();
+        }
+        return this.elementId;
     }
 }

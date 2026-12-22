@@ -1,8 +1,10 @@
 package io.github.brainage04.hudrendererlib.config.core;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import com.google.gson.Gson;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -10,19 +12,34 @@ import org.junit.jupiter.api.Test;
 
 class CoreSettingsIdAssignerTest {
     @Test
-    void everySettingsInstanceHasItsOwnValidId() {
-        final CoreSettings created =
-                new CoreSettings("created", true, 0, 0, EnumElementAnchor.TOP_LEFT);
-        final CoreSettings loaded = new Gson().fromJson("{}", CoreSettings.class);
-        final CoreSettings reloaded =
-                new Gson().fromJson(new Gson().toJson(loaded), CoreSettings.class);
+    void loadedSettingsHaveTheirOwnIdsAndKeepThem() {
+        final List<CoreSettings> settings =
+                Stream.of(load(), load())
+                        .flatMap(config -> Stream.of(config.inherited, config.child))
+                        .toList();
+        final List<Integer> ids = settings.stream().map(CoreSettings::elementId).toList();
 
-        final Set<Integer> ids =
-                Stream.of(created, loaded, reloaded)
-                        .map(settings -> settings.elementId)
-                        .filter(id -> id != CoreSettingsIdAssigner.INVALID_ID)
-                        .collect(Collectors.toSet());
+        assertEquals(settings.size(), Set.copyOf(ids).size());
+        assertFalse(ids.contains(CoreSettingsIdAssigner.INVALID_ID));
+        assertEquals(
+                ids, settings.stream().map(CoreSettings::elementId).collect(Collectors.toList()));
+    }
 
-        assertEquals(3, ids.size());
+    private static ChildConfig load() {
+        return new Gson().fromJson("{ \"inherited\": {}, \"child\": {} }", ChildConfig.class);
+    }
+
+    private static class ParentConfig {
+        NamedSettings inherited;
+    }
+
+    private static final class ChildConfig extends ParentConfig {
+        NamedSettings child;
+    }
+
+    private static final class NamedSettings extends CoreSettings {
+        private NamedSettings(final String name) {
+            super(name, true, 0, 0, EnumElementAnchor.TOP_LEFT);
+        }
     }
 }

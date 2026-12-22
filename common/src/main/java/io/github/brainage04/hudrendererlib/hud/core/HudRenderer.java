@@ -32,7 +32,7 @@ public class HudRenderer {
             final CoreSettings coreSettings) {
         if (lines.isEmpty()) {
             final CoreSettingsElement element =
-                    HudElementEditor.CORE_SETTINGS_ELEMENTS.get(coreSettings.elementId);
+                    HudElementEditor.CORE_SETTINGS_ELEMENTS.get(coreSettings.elementId());
             if (element != null) {
                 element.corners.left = -1;
                 element.corners.top = -1;
@@ -213,11 +213,11 @@ public class HudRenderer {
     public static ElementCorners setElementBounds(
             final CoreSettings coreSettings, final ElementCorners corners) {
         final CoreSettingsElement coreSettingsElement =
-                HudElementEditor.CORE_SETTINGS_ELEMENTS.get(coreSettings.elementId);
+                HudElementEditor.CORE_SETTINGS_ELEMENTS.get(coreSettings.elementId());
         if (coreSettingsElement == null) {
             HudRendererLib.LOGGER.error(
                     "Core settings element with element ID {} in HudElementEditor.CORE_SETTINGS_ELEMENTS does not exist - this shouldn't happen!",
-                    coreSettings.elementId);
+                    coreSettings.elementId());
         } else {
             coreSettingsElement.corners = corners;
         }
