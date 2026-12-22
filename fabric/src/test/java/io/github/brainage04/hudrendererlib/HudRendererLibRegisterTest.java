@@ -2,9 +2,11 @@ package io.github.brainage04.hudrendererlib;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 import com.google.gson.Gson;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
+import io.github.brainage04.hudrendererlib.config.core.CoreSettingsIdAssigner;
 import io.github.brainage04.hudrendererlib.config.core.EnumElementAnchor;
 import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
 import java.util.function.Supplier;
@@ -90,6 +92,31 @@ class HudRendererLibRegisterTest {
         file = "{ \"limits\": null }";
         AutoConfig.getConfigHolder(PartitionedConfig.class).load();
         assertEquals(DEFAULT_LIMIT, partitionedLimits());
+    }
+
+    @Test
+    void loadedSettingsHaveTheirOwnIdsAndSavingKeepsThem() {
+        HudRendererLib.register(
+                ChildConfig.class,
+                (definition, configClass) -> new FileSerializer<>(configClass, ChildConfig::new));
+        file = "{ \"inherited\": { \"coreSettings\": {} }, \"child\": { \"coreSettings\": {} } }";
+        final int shared = CoreSettingsIdAssigner.INVALID_ID;
+        ParentConfig.SHARED.coreSettings.elementId = shared;
+        final var holder = AutoConfig.getConfigHolder(ChildConfig.class);
+        holder.load();
+
+        final CoreSettings inherited = holder.getConfig().inherited.coreSettings;
+        final CoreSettings child = holder.getConfig().child.coreSettings;
+        final int inheritedId = inherited.elementId;
+        final int childId = child.elementId;
+        assertNotEquals(CoreSettingsIdAssigner.INVALID_ID, inheritedId);
+        assertNotEquals(CoreSettingsIdAssigner.INVALID_ID, childId);
+        assertNotEquals(inheritedId, childId);
+        assertEquals(shared, ParentConfig.SHARED.coreSettings.elementId);
+
+        holder.save();
+        assertEquals(inheritedId, inherited.elementId);
+        assertEquals(childId, child.elementId);
     }
 
     private static int partitionedLimits() {
@@ -178,6 +205,36 @@ class HudRendererLibRegisterTest {
         @Override
         public void setCoreSettings(final CoreSettings coreSettings) {
             this.coreSettings = coreSettings;
+        }
+    }
+
+    static class ParentConfig implements ConfigData {
+        static final NamedElement SHARED = new NamedElement();
+        final NamedElement inherited = new NamedElement();
+    }
+
+    @Config(name = "hudrendererlib-id-test")
+    static final class ChildConfig extends ParentConfig {
+        final NamedElement child = new NamedElement();
+    }
+
+    static final class NamedElement implements ICoreSettingsContainer {
+        NamedSettings coreSettings = new NamedSettings("Named");
+
+        @Override
+        public CoreSettings getCoreSettings() {
+            return this.coreSettings;
+        }
+
+        @Override
+        public void setCoreSettings(final CoreSettings coreSettings) {
+            this.coreSettings = (NamedSettings) coreSettings;
+        }
+    }
+
+    static final class NamedSettings extends CoreSettings {
+        NamedSettings(final String name) {
+            super(name, true, 0, 0, EnumElementAnchor.TOP_LEFT);
         }
     }
 }

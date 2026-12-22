@@ -145,8 +145,7 @@ public final class HudClientScenarios {
                     final HudElementEditor editor = (HudElementEditor) client.gui.screen();
                     final CoreSettings settings = BEFORE_FIRST.getElementConfig().getCoreSettings();
                     final ElementCorners bounds =
-                            HudElementEditor.CORE_SETTINGS_ELEMENTS.get(settings.elementId())
-                                    .corners;
+                            HudElementEditor.CORE_SETTINGS_ELEMENTS.get(settings.elementId).corners;
                     check(
                             bounds.right - bounds.left == 80 && bounds.bottom - bounds.top == 16,
                             "Custom-rendered bounds must reach the editor");
@@ -160,7 +159,7 @@ public final class HudClientScenarios {
                             "A right click must not select an element");
                     editor.mouseClicked(mouse(x, y), false);
                     check(
-                            editor.selectedElementIndex == settings.elementId(),
+                            editor.selectedElementIndex == settings.elementId,
                             "Click must select the custom HUD element");
                     editor.mouseDragged(
                             mouse(InputConstants.MOUSE_BUTTON_RIGHT, x + 12, y + 9), 12, 9);
@@ -173,7 +172,7 @@ public final class HudClientScenarios {
                             "Dragging must move the selected element");
                     BEFORE_FIRST.getElementConfig().getCoreSettings().enabled = false;
                     check(
-                            editor.mouseInElement(x, y) != settings.elementId(),
+                            editor.mouseInElement(x, y) != settings.elementId,
                             "Disabled elements must not remain selectable");
                     BEFORE_FIRST.getElementConfig().getCoreSettings().enabled = true;
                     editor.resize(600, 400);
@@ -348,7 +347,7 @@ public final class HudClientScenarios {
                 client -> {
                     final HudElementEditor editor = (HudElementEditor) client.gui.screen();
                     final CoreSettings settings = BEFORE_FIRST.getElementConfig().getCoreSettings();
-                    editor.selectedElementIndex = settings.elementId();
+                    editor.selectedElementIndex = settings.elementId;
                     editor.setFocused(editor.button1);
                     // SDL modifier bits: left Shift 0x1, right Shift 0x2, left Ctrl 0x40, right
                     // Ctrl 0x80.
@@ -394,7 +393,7 @@ public final class HudClientScenarios {
                             loaded.elementAnchor == EnumElementAnchor.TOP,
                             "Saving must persist its anchor");
                     check(
-                            HudElementEditor.CORE_SETTINGS_ELEMENTS.get(loaded.elementId())
+                            HudElementEditor.CORE_SETTINGS_ELEMENTS.get(loaded.elementId)
                                             .coreSettings
                                     == loaded,
                             "Reload must rebuild the editor map with the new settings objects");
@@ -422,8 +421,7 @@ public final class HudClientScenarios {
                 client -> {
                     final CoreSettings settings = TEXT.getElementConfig().getCoreSettings();
                     final ElementCorners bounds =
-                            HudElementEditor.CORE_SETTINGS_ELEMENTS.get(settings.elementId())
-                                    .corners;
+                            HudElementEditor.CORE_SETTINGS_ELEMENTS.get(settings.elementId).corners;
                     originalHeight[0] = bounds.bottom - bounds.top;
                     settings.elementOverrides.maxWidth.value = 45;
                 });
@@ -432,8 +430,7 @@ public final class HudClientScenarios {
                 client -> {
                     final CoreSettings settings = TEXT.getElementConfig().getCoreSettings();
                     final ElementCorners bounds =
-                            HudElementEditor.CORE_SETTINGS_ELEMENTS.get(settings.elementId())
-                                    .corners;
+                            HudElementEditor.CORE_SETTINGS_ELEMENTS.get(settings.elementId).corners;
                     check(
                             bounds.right - bounds.left <= 45 + 12,
                             "Wrapped text must respect maximum width plus padding");
@@ -473,8 +470,7 @@ public final class HudClientScenarios {
                 client -> {
                     final CoreSettings settings = TEXT.getElementConfig().getCoreSettings();
                     final ElementCorners bounds =
-                            HudElementEditor.CORE_SETTINGS_ELEMENTS.get(settings.elementId())
-                                    .corners;
+                            HudElementEditor.CORE_SETTINGS_ELEMENTS.get(settings.elementId).corners;
                     oldBounds[0] = bounds.left + 1;
                     oldBounds[1] = bounds.top + 1;
                     TEXT.empty = true;
@@ -485,8 +481,7 @@ public final class HudClientScenarios {
                     final HudElementEditor editor = (HudElementEditor) client.gui.screen();
                     final CoreSettings settings = TEXT.getElementConfig().getCoreSettings();
                     check(
-                            editor.mouseInElement(oldBounds[0], oldBounds[1])
-                                    != settings.elementId(),
+                            editor.mouseInElement(oldBounds[0], oldBounds[1]) != settings.elementId,
                             "Empty text must not leave a selectable stale rectangle");
                     editor.closeWithoutSaving();
                     TEXT.empty = false;
@@ -558,7 +553,7 @@ public final class HudClientScenarios {
     private static void nudgeFirstElement(final HudElementEditor editor) {
         final CoreSettings settings = BEFORE_FIRST.getElementConfig().getCoreSettings();
         final ElementCorners bounds =
-                HudElementEditor.CORE_SETTINGS_ELEMENTS.get(settings.elementId()).corners;
+                HudElementEditor.CORE_SETTINGS_ELEMENTS.get(settings.elementId).corners;
         final int oldX = settings.x;
         editor.mouseClicked(mouse(bounds.left + 1, bounds.top + 1), false);
         editor.keyPressed(new KeyEvent(InputConstants.KEY_RIGHT, 0, 0));
@@ -589,13 +584,13 @@ public final class HudClientScenarios {
                                         element.getElementConfig().getCoreSettings();
                                 final ElementCorners bounds =
                                         HudElementEditor.CORE_SETTINGS_ELEMENTS.get(
-                                                        settings.elementId())
+                                                        settings.elementId)
                                                 .corners;
                                 previous[0] = bounds.left;
                                 previous[1] = bounds.top;
                                 final HudElementEditor editor =
                                         (HudElementEditor) client.gui.screen();
-                                editor.selectedElementIndex = settings.elementId();
+                                editor.selectedElementIndex = settings.elementId;
                                 editor.keyPressed(new KeyEvent(InputConstants.KEY_SPACE, 0, 0));
                             });
                     driver.waitTicks(3);
@@ -605,7 +600,7 @@ public final class HudClientScenarios {
                                         element.getElementConfig().getCoreSettings();
                                 final ElementCorners bounds =
                                         HudElementEditor.CORE_SETTINGS_ELEMENTS.get(
-                                                        settings.elementId())
+                                                        settings.elementId)
                                                 .corners;
                                 check(
                                         bounds.left == previous[0] && bounds.top == previous[1],

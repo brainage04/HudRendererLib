@@ -64,7 +64,7 @@ public class HudElementEditor extends Screen {
         for (ICoreHudElement<? extends ICoreSettingsContainer> coreHudElement :
                 HudRenderer.REGISTERED_ELEMENTS) {
             CORE_SETTINGS_ELEMENTS.put(
-                    coreHudElement.getElementConfig().getCoreSettings().elementId(),
+                    coreHudElement.getElementConfig().getCoreSettings().elementId,
                     new CoreSettingsElement(
                             new ElementCorners(),
                             coreHudElement.getElementConfig().getCoreSettings()));

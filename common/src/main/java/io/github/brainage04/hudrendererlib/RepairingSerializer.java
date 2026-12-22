@@ -1,6 +1,7 @@
 package io.github.brainage04.hudrendererlib;
 
 import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
+import io.github.brainage04.hudrendererlib.config.core.CoreSettingsIdAssigner;
 import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
 import io.github.brainage04.hudrendererlib.config.overrides.core.ElementOverrides;
 import java.lang.reflect.Field;
@@ -47,7 +48,7 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
         try {
             final T config = this.serializer.deserialize();
             if (config != null) {
-                fillNulls(config, defaults, this.configName);
+                repair(config, defaults, this.configName);
                 return config;
             }
         } catch (RuntimeException exception) {
@@ -64,8 +65,11 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
         return this.serializer.createDefault();
     }
 
-    private static void fillNulls(
+    private static void repair(
             final Object settings, final Object defaults, final String settingsName) {
+        if (settings instanceof CoreSettings coreSettings) {
+            CoreSettingsIdAssigner.assignIdIfUnset(coreSettings);
+        }
         for (Class<?> type = defaults.getClass();
                 type != Object.class;
                 type = type.getSuperclass()) {
@@ -86,7 +90,7 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
                             "Config value {} is missing or unknown, using the default", name);
                     Utils.setUnsafely(field, settings, defaultValue);
                 } else if (value.getClass() == defaultValue.getClass() && isSettings(value)) {
-                    fillNulls(value, defaultValue, name);
+                    repair(value, defaultValue, name);
                 }
             }
         }
