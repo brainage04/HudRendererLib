@@ -8,7 +8,10 @@ import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettingsIdAssigner;
 import io.github.brainage04.hudrendererlib.config.core.EnumElementAnchor;
 import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
-import java.util.ArrayList;
+import io.github.brainage04.hudrendererlib.hud.core.HudRenderer;
+import io.github.brainage04.hudrendererlib.hud.core.ICoreHudElement;
+import io.github.brainage04.hudrendererlib.util.ConfigUtils;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -97,31 +100,38 @@ class HudRendererLibRegisterTest {
     }
 
     @Test
-    void loadedSettingsHaveTheirOwnIdsAndSavingKeepsThem() {
+    void registeredElementsHaveTheirOwnIdsAndSavingKeepsThem() {
         HudRendererLib.register(
                 ChildConfig.class,
                 (definition, configClass) -> new FileSerializer<>(configClass, ChildConfig::new));
-        file =
-                """
-                { "inherited": { "coreSettings": {} }, "child": { "coreSettings": {} },
-                  "withoutDefault": { "coreSettings": {} } }
-                """;
-        final int shared = CoreSettingsIdAssigner.INVALID_ID;
-        ParentConfig.SHARED.coreSettings.elementId = shared;
         final var holder = AutoConfig.getConfigHolder(ChildConfig.class);
-        holder.load();
+        final List<ICoreHudElement<NamedElement>> elements =
+                List.of(() -> holder.getConfig().inherited, () -> holder.getConfig().child);
+        HudRenderer.REGISTERED_ELEMENTS.addAll(elements);
+        ParentConfig.SHARED.coreSettings.elementId = CoreSettingsIdAssigner.INVALID_ID;
+        file = "{ \"inherited\": { \"coreSettings\": {} }, \"child\": { \"coreSettings\": {} } }";
+        try {
+            ConfigUtils.loadConfigClasses();
+            final List<Integer> first = ids(elements);
+            ConfigUtils.saveConfigClasses();
+            assertEquals(first, ids(elements));
 
-        final List<CoreSettings> settings = new ArrayList<>(holder.getConfig().settings());
-        holder.load();
-        settings.addAll(holder.getConfig().settings());
-        settings.add(new CoreSettings("created", true, 0, 0, EnumElementAnchor.TOP_LEFT));
-        final List<Integer> ids = settings.stream().map(each -> each.elementId).toList();
-        assertEquals(settings.size(), Set.copyOf(ids).size());
-        assertFalse(ids.contains(CoreSettingsIdAssigner.INVALID_ID));
-        assertEquals(shared, ParentConfig.SHARED.coreSettings.elementId);
+            ConfigUtils.loadConfigClasses();
+            final Set<Integer> all = new HashSet<>(first);
+            all.addAll(ids(elements));
+            assertEquals(2 * elements.size(), all.size());
+            assertFalse(all.contains(CoreSettingsIdAssigner.INVALID_ID));
+            assertEquals(
+                    CoreSettingsIdAssigner.INVALID_ID, ParentConfig.SHARED.coreSettings.elementId);
+        } finally {
+            HudRenderer.REGISTERED_ELEMENTS.removeAll(elements);
+        }
+    }
 
-        holder.save();
-        assertEquals(ids, settings.stream().map(each -> each.elementId).toList());
+    private static List<Integer> ids(final List<ICoreHudElement<NamedElement>> elements) {
+        return elements.stream()
+                .map(element -> element.getElementConfig().getCoreSettings().elementId)
+                .toList();
     }
 
     private static int partitionedLimits() {
@@ -221,14 +231,6 @@ class HudRendererLibRegisterTest {
     @Config(name = "hudrendererlib-id-test")
     static final class ChildConfig extends ParentConfig {
         final NamedElement child = new NamedElement();
-        NamedElement withoutDefault;
-
-        private List<CoreSettings> settings() {
-            return List.of(
-                    this.inherited.coreSettings,
-                    this.child.coreSettings,
-                    this.withoutDefault.coreSettings);
-        }
     }
 
     static final class NamedElement implements ICoreSettingsContainer {

@@ -1,7 +1,6 @@
 package io.github.brainage04.hudrendererlib;
 
 import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
-import io.github.brainage04.hudrendererlib.config.core.CoreSettingsIdAssigner;
 import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
 import io.github.brainage04.hudrendererlib.config.overrides.core.ElementOverrides;
 import java.lang.reflect.Field;
@@ -48,7 +47,7 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
         try {
             final T config = this.serializer.deserialize();
             if (config != null) {
-                repair(config, defaults, this.configName);
+                fillNulls(config, defaults, this.configName);
                 return config;
             }
         } catch (RuntimeException exception) {
@@ -65,11 +64,8 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
         return this.serializer.createDefault();
     }
 
-    private static void repair(
+    private static void fillNulls(
             final Object settings, final Object defaults, final String settingsName) {
-        if (settings instanceof CoreSettings coreSettings) {
-            CoreSettingsIdAssigner.assignIdIfUnset(coreSettings);
-        }
         for (Class<?> type = defaults.getClass();
                 type != Object.class;
                 type = type.getSuperclass()) {
@@ -78,23 +74,19 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
                         || Modifier.isTransient(field.getModifiers())) {
                     continue;
                 }
-                final Object value = Utils.getUnsafely(field, settings);
-                if (value instanceof ICoreSettingsContainer container
-                        && container.getCoreSettings() != null) {
-                    CoreSettingsIdAssigner.assignIdIfUnset(container.getCoreSettings());
-                }
                 final Object defaultValue = Utils.getUnsafely(field, defaults);
                 if (defaultValue == null) {
                     continue;
                 }
 
                 final String name = settingsName + "." + field.getName();
+                final Object value = Utils.getUnsafely(field, settings);
                 if (value == null) {
                     HudRendererLib.LOGGER.warn(
                             "Config value {} is missing or unknown, using the default", name);
                     Utils.setUnsafely(field, settings, defaultValue);
                 } else if (value.getClass() == defaultValue.getClass() && isSettings(value)) {
-                    repair(value, defaultValue, name);
+                    fillNulls(value, defaultValue, name);
                 }
             }
         }
