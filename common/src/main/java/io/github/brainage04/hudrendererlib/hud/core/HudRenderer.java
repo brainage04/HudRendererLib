@@ -159,19 +159,21 @@ public class HudRenderer {
     }
 
     static int getEffectIconShift(final CoreSettings coreSettings) {
-        if (coreSettings.elementAnchor != EnumElementAnchor.TOP_RIGHT
-                || !getConfig().adjustTopRightElementsWithStatusEffects
-                || HudRendererLib.shouldHideVanillaStatusEffects()) {
+        if (coreSettings.elementAnchor != EnumElementAnchor.TOP_RIGHT) {
             return 0;
         }
 
         final LocalPlayer player = Minecraft.getInstance().player;
         final boolean hasVisibleEffectIcon =
                 player != null
-                        && player.getActiveEffects().stream().anyMatch(effect -> effect.showIcon());
-        return hasVisibleEffectIcon
-                ? Math.max(0, getConfig().adjustTopRightElementsWithStatusEffectsAmount)
-                : 0;
+                        && player.getActiveEffects().stream()
+                                .anyMatch(effect -> effect.showIcon());
+        if (hasVisibleEffectIcon
+                && !HudRendererLib.shouldHideVanillaStatusEffects()
+                && getConfig().adjustTopRightElementsWithStatusEffects) {
+            return Math.max(0, getConfig().adjustTopRightElementsWithStatusEffectsAmount);
+        }
+        return 0;
     }
 
     public static void render(
