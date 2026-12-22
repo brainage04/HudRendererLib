@@ -92,6 +92,20 @@ class HudRendererLibRegisterTest {
     }
 
     @Test
+    void aNumberThatBreaksAfterLoadingIsSavedAsItsDefault() {
+        for (double number :
+                new double[] {Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY}) {
+            final HudConfig config = load("{ \"scale\": 3, \"limit\": 9 }");
+            config.scale = number;
+            saved = "";
+            AutoConfig.getConfigHolder(HudConfig.class).save();
+            final HudConfig written = new Gson().fromJson(saved, HudConfig.class);
+            assertEquals(DEFAULT_SCALE, written.scale);
+            assertEquals(9, written.limit);
+        }
+    }
+
+    @Test
     void aValidFileLoadsWithoutCreatingTheDefaults() {
         final AtomicInteger defaultsCreated = new AtomicInteger();
         file = "{ \"limits\": [1, 2] }";
@@ -131,6 +145,7 @@ class HudRendererLibRegisterTest {
         final ICoreSettingsContainer container = new Element();
         container.setCoreSettings(settings);
         final ICoreHudElement<ICoreSettingsContainer> element = () -> container;
+        HudElementEditor.populateCoreSettingsElements();
         HudRenderer.REGISTERED_ELEMENTS.add(element);
         try {
             final IllegalStateException error =
@@ -140,6 +155,7 @@ class HudRendererLibRegisterTest {
             assertTrue(error.getMessage().contains(UnconstructableSettings.class.getName()));
         } finally {
             HudRenderer.REGISTERED_ELEMENTS.remove(element);
+            HudElementEditor.populateCoreSettingsElements();
         }
     }
 

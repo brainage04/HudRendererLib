@@ -45,7 +45,7 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
     @Override
     public void serialize(final T config) throws SerializationException {
         try {
-            this.serializer.serialize(config);
+            this.serializer.serialize(this.repair(config));
         } catch (RuntimeException exception) {
             throw new SerializationException(exception);
         }
