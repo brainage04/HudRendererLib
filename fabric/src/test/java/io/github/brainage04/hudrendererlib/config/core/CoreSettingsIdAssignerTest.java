@@ -2,6 +2,7 @@ package io.github.brainage04.hudrendererlib.config.core;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 import com.google.gson.Gson;
 import java.util.List;
@@ -15,6 +16,12 @@ class CoreSettingsIdAssignerTest {
                 new CoreSettings("created", true, 0, 0, EnumElementAnchor.TOP_LEFT);
         final CoreSettings reloaded =
                 new Gson().fromJson(new Gson().toJson(created), CoreSettings.class);
+        final int createdId = created.elementId;
+        final int reloadedId = reloaded.elementId;
+        assertNotEquals(CoreSettingsIdAssigner.INVALID_ID, createdId);
+        assertNotEquals(CoreSettingsIdAssigner.INVALID_ID, reloadedId);
+        assertNotEquals(createdId, reloadedId);
+
         final ChildConfig first = load();
         final ChildConfig second = load();
         final List<CoreSettings> settings =
@@ -29,7 +36,7 @@ class CoreSettingsIdAssignerTest {
 
         assertEquals(settings.size(), Set.copyOf(ids).size());
         assertFalse(ids.contains(CoreSettingsIdAssigner.INVALID_ID));
-        assertEquals(ids, settings.stream().map(settingsOf -> settingsOf.elementId).toList());
+        assertEquals(List.of(createdId, reloadedId), ids.subList(0, 2));
         assertEquals(ids, settings.stream().map(CoreSettings::elementId).toList());
     }
 
