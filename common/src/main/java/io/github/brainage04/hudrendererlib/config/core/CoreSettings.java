@@ -5,7 +5,10 @@ import me.shedaniel.autoconfig.annotation.ConfigEntry;
 
 @SuppressWarnings("CanBeFinal")
 public class CoreSettings {
-    @ConfigEntry.Gui.Excluded public transient int elementId;
+    /** Unique to this instance, so reloading a config gives its elements new IDs. */
+    @ConfigEntry.Gui.Excluded
+    public final transient int elementId = CoreSettingsIdAssigner.nextId();
+
     public final String elementName;
 
     public boolean enabled;
@@ -22,7 +25,6 @@ public class CoreSettings {
             final int x,
             final int y,
             final EnumElementAnchor elementAnchor) {
-        this.elementId = CoreSettingsIdAssigner.assignIdIfUnset(this.elementId);
         this.elementName = elementName;
 
         this.enabled = enabled;

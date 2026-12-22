@@ -65,7 +65,6 @@ public final class HudClientScenarios {
                     HudRendererLib.register(FixtureConfig.class, GsonConfigSerializer::new);
                     final var holder = AutoConfig.getConfigHolder(FixtureConfig.class);
                     holder.setConfig(new FixtureConfig());
-                    CoreSettingsIdAssigner.assignElementIds(holder.getConfig());
                     // These deliberately register after the GUI-layer registration event on
                     // NeoForge.
                     HudRendererLib.registerHudElement(BEFORE_FIRST);

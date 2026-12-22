@@ -1,6 +1,5 @@
 package io.github.brainage04.hudrendererlib.util;
 
-import io.github.brainage04.hudrendererlib.config.core.CoreSettingsIdAssigner;
 import io.github.brainage04.hudrendererlib.config.core.HudRendererLibConfig;
 import io.github.brainage04.hudrendererlib.hud.core.HudElementEditor;
 import java.util.HashSet;
@@ -20,22 +19,7 @@ public class ConfigUtils {
     @SuppressWarnings({"SameReturnValue", "unused"})
     public static <T extends ConfigData> InteractionResult onSave(
             final ConfigHolder<T> configHolder, final T config) {
-        CoreSettingsIdAssigner.assignElementIds(config);
         HudElementEditor.populateCoreSettingsElements();
-
-        return InteractionResult.SUCCESS;
-    }
-
-    /**
-     * Gives the freshly loaded config's elements their IDs. The editor's element map is not rebuilt
-     * here: AutoConfig calls load listeners before it replaces the holder's config, so the
-     * registered elements would still report the old config's settings. Callers of {@code load()}
-     * rebuild the map afterwards (see {@link #loadConfigClasses()}).
-     */
-    @SuppressWarnings({"SameReturnValue", "unused"})
-    public static <T extends ConfigData> InteractionResult onLoad(
-            final ConfigHolder<T> configHolder, final T config) {
-        CoreSettingsIdAssigner.assignElementIds(config);
 
         return InteractionResult.SUCCESS;
     }
@@ -50,6 +34,11 @@ public class ConfigUtils {
         }
     }
 
+    /**
+     * The editor's element map is rebuilt here instead of in a load listener: AutoConfig calls load
+     * listeners before it replaces the holder's config, so the registered elements would still
+     * report the old config's settings.
+     */
     public static void loadConfigClasses() {
         for (Class<? extends ConfigData> configClass : configClasses) {
             AutoConfig.getConfigHolder(configClass).load();

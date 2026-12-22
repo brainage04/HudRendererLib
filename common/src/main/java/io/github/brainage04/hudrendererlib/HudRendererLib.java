@@ -3,7 +3,6 @@ package io.github.brainage04.hudrendererlib;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.brainage04.hudrendererlib.command.ModCommands;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
-import io.github.brainage04.hudrendererlib.config.core.CoreSettingsIdAssigner;
 import io.github.brainage04.hudrendererlib.config.core.HudRendererLibConfig;
 import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
 import io.github.brainage04.hudrendererlib.hud.core.HudRenderer;
@@ -86,11 +85,7 @@ public class HudRendererLib {
         AutoConfig.register(configClass, RepairingSerializer.wrap(serializerFactory));
         ConfigUtils.addConfigClass(configClass);
 
-        CoreSettingsIdAssigner.assignElementIds(
-                AutoConfig.getConfigHolder(configClass).getConfig());
-
         AutoConfig.getConfigHolder(configClass).registerSaveListener(ConfigUtils::onSave);
-        AutoConfig.getConfigHolder(configClass).registerLoadListener(ConfigUtils::onLoad);
     }
 
     @SuppressWarnings("unused")
