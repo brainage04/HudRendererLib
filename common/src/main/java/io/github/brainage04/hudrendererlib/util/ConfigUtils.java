@@ -1,6 +1,5 @@
 package io.github.brainage04.hudrendererlib.util;
 
-import io.github.brainage04.hudrendererlib.HudRendererLib;
 import io.github.brainage04.hudrendererlib.config.core.HudRendererLibConfig;
 import io.github.brainage04.hudrendererlib.hud.core.HudElementEditor;
 import java.util.HashSet;
@@ -42,17 +41,7 @@ public class ConfigUtils {
      */
     public static void loadConfigClasses() {
         for (Class<? extends ConfigData> configClass : configClasses) {
-            final ConfigHolder<? extends ConfigData> holder =
-                    AutoConfig.getConfigHolder(configClass);
-            try {
-                holder.load();
-            } catch (RuntimeException exception) {
-                HudRendererLib.LOGGER.error(
-                        "Could not load the config of {}, using the defaults",
-                        configClass.getName(),
-                        exception);
-                holder.resetToDefault();
-            }
+            AutoConfig.getConfigHolder(configClass).load();
         }
         HudElementEditor.populateCoreSettingsElements();
     }

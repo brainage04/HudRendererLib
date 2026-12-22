@@ -14,7 +14,6 @@ import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonWriter;
 import java.io.IOException;
 import java.util.function.Predicate;
-import me.shedaniel.autoconfig.AutoConfig;
 import me.shedaniel.autoconfig.ConfigData;
 import me.shedaniel.autoconfig.serializer.ConfigSerializer;
 
@@ -39,7 +38,6 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
     private final ConfigSerializer<T> serializer;
     private final Class<T> configClass;
     private final String configName;
-    private boolean skipFile;
 
     private RepairingSerializer(
             final ConfigSerializer<T> serializer,
@@ -50,34 +48,11 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
         this.configName = configName;
     }
 
-    /**
-     * AutoConfig lets an exception from the mod's validatePostLoad through, which would stop the
-     * game. A value that could not be repaired causes one, so the defaults are used instead.
-     */
-    static <T extends ConfigData> void register(
-            final Class<T> configClass, final ConfigSerializer.Factory<T> factory) {
-        try {
-            AutoConfig.register(configClass, wrap(factory, false));
-        } catch (RuntimeException exception) {
-            HudRendererLib.LOGGER.error(
-                    "Could not load the config of {}, using the defaults",
-                    configClass.getName(),
-                    exception);
-            AutoConfig.register(configClass, wrap(factory, true));
-        }
-    }
-
-    private static <T extends ConfigData> ConfigSerializer.Factory<T> wrap(
-            final ConfigSerializer.Factory<T> factory, final boolean skipFile) {
-        return (definition, configClass) -> {
-            final RepairingSerializer<T> serializer =
-                    new RepairingSerializer<>(
-                            factory.create(definition, configClass),
-                            configClass,
-                            definition.name());
-            serializer.skipFile = skipFile;
-            return serializer;
-        };
+    static <T extends ConfigData> ConfigSerializer.Factory<T> wrap(
+            final ConfigSerializer.Factory<T> factory) {
+        return (definition, configClass) ->
+                new RepairingSerializer<>(
+                        factory.create(definition, configClass), configClass, definition.name());
     }
 
     @Override
@@ -98,11 +73,6 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
 
     @Override
     public T deserialize() throws SerializationException {
-        if (this.skipFile) {
-            this.skipFile = false;
-            throw new SerializationException(
-                    new IllegalStateException("The mod rejected its config file"));
-        }
         try {
             final T config = this.serializer.deserialize();
             if (config != null) {
@@ -122,12 +92,19 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
         return this.serializer.createDefault();
     }
 
-    private T repairLoaded(final T config) {
+    private T repairLoaded(final T config) throws SerializationException {
         try {
             return this.repair(config);
         } catch (RuntimeException | StackOverflowError cause) {
             // The mod's own serializer can handle a type or a cycle that plain Gson cannot.
             this.warnUnrepaired(cause);
+        }
+        // AutoConfig does not catch what a mod's validatePostLoad throws for a missing value. It
+        // runs the hook on the returned config itself, so this tries the hook on another copy.
+        try {
+            this.serializer.deserialize().validatePostLoad();
+        } catch (ConfigData.ValidationException exception) {
+            throw new SerializationException(exception);
         }
         return config;
     }

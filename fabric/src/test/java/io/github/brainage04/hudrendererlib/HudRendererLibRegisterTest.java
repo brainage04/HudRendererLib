@@ -227,16 +227,23 @@ class HudRendererLibRegisterTest {
 
     @Test
     void aMissingSettingTheModValidatesLoadsTheDefaults() {
-        final ValidatedConfig broken = new ValidatedConfig();
-        broken.module = null;
-        final MemorySerializer<ValidatedConfig> serializer =
-                new MemorySerializer<>(broken, ValidatedConfig::new);
-        HudRendererLib.register(ValidatedConfig.class, (definition, configClass) -> serializer);
+        final AtomicReference<ValidatedConfig> written = new AtomicReference<>();
+        HudRendererLib.register(
+                ValidatedConfig.class,
+                (definition, configClass) ->
+                        new MemorySerializer<>(
+                                () -> {
+                                    final ValidatedConfig broken = new ValidatedConfig();
+                                    broken.module = null;
+                                    return broken;
+                                },
+                                ValidatedConfig::new,
+                                written));
         final var holder = AutoConfig.getConfigHolder(ValidatedConfig.class);
         assertEquals(DEFAULT_LIMIT, holder.getConfig().module.limits.length);
-        assertNull(serializer.written.get());
+        assertNull(written.get());
 
-        ConfigUtils.loadConfigClasses();
+        holder.load();
         assertEquals(DEFAULT_LIMIT, holder.getConfig().module.limits.length);
     }
 
@@ -245,7 +252,8 @@ class HudRendererLibRegisterTest {
         HudRendererLib.register(
                 CountingConfig.class,
                 (definition, configClass) ->
-                        new MemorySerializer<>(new CountingConfig(), CountingConfig::new));
+                        new MemorySerializer<>(
+                                CountingConfig::new, CountingConfig::new, new AtomicReference<>()));
         assertEquals(1, AutoConfig.getConfigHolder(CountingConfig.class).getConfig().validations);
     }
 
@@ -594,10 +602,10 @@ class HudRendererLibRegisterTest {
     }
 
     private record MemorySerializer<T extends ConfigData>(
-            T loaded, Supplier<T> defaults, AtomicReference<T> written)
+            Supplier<T> loaded, Supplier<T> defaults, AtomicReference<T> written)
             implements ConfigSerializer<T> {
         MemorySerializer(final T loaded, final Supplier<T> defaults) {
-            this(loaded, defaults, new AtomicReference<>());
+            this(() -> loaded, defaults, new AtomicReference<>());
         }
 
         @Override
@@ -607,7 +615,7 @@ class HudRendererLibRegisterTest {
 
         @Override
         public T deserialize() {
-            return this.loaded;
+            return this.loaded.get();
         }
 
         @Override

@@ -58,7 +58,8 @@ public class HudRendererLib {
 
         LOGGER.info(MOD_NAME + " initialising...");
 
-        RepairingSerializer.register(HudRendererLibConfig.class, GsonConfigSerializer::new);
+        AutoConfig.register(
+                HudRendererLibConfig.class, RepairingSerializer.wrap(GsonConfigSerializer::new));
 
         ModCommands.initialize();
         registerConfigCommand(HudRendererLibConfig.class, MOD_ID);
@@ -81,7 +82,7 @@ public class HudRendererLib {
     @SuppressWarnings("unused")
     public static <T extends ConfigData> void register(
             final Class<T> configClass, final ConfigSerializer.Factory<T> serializerFactory) {
-        RepairingSerializer.register(configClass, serializerFactory);
+        AutoConfig.register(configClass, RepairingSerializer.wrap(serializerFactory));
         ConfigUtils.addConfigClass(configClass);
 
         AutoConfig.getConfigHolder(configClass).registerSaveListener(ConfigUtils::onSave);
