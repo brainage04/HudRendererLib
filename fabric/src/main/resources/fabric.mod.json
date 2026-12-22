@@ -3,7 +3,7 @@
 	"id": "${mod_id}",
 	"version": "${mod_version}",
 	"name": "${mod_name}",
-	"description": "A library for rendering HUD elements.",
+	"description": "Library for adding HUD elements that players can move and configure in game",
 	"authors": [
 		"brainage04"
 	],

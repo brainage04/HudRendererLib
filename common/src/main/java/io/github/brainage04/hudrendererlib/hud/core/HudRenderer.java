@@ -114,7 +114,7 @@ public class HudRenderer {
         return switch (coreSettings.elementAnchor) {
             case TOP_RIGHT, RIGHT, BOTTOM_RIGHT ->
                     getScaledWidth() - elementWidth - elementPadding * 2;
-            case TOP, CENTER, BOTTOM -> (getScaledWidth() - elementWidth) / 2;
+            case TOP, CENTER, BOTTOM -> Math.floorDiv(getScaledWidth() - elementWidth, 2);
             default -> elementPadding * 2;
         };
     }
@@ -123,7 +123,7 @@ public class HudRenderer {
             final EnumElementAnchor elementAnchor, final int elementWidth) {
         return switch (elementAnchor) {
             case TOP_RIGHT, RIGHT, BOTTOM_RIGHT -> getScaledWidth() - elementWidth;
-            case TOP, CENTER, BOTTOM -> (getScaledWidth() - elementWidth) / 2;
+            case TOP, CENTER, BOTTOM -> Math.floorDiv(getScaledWidth() - elementWidth, 2);
             default -> 0;
         };
     }
@@ -137,7 +137,8 @@ public class HudRenderer {
 
         return switch (coreSettings.elementAnchor) {
             case BOTTOM_LEFT, BOTTOM, BOTTOM_RIGHT -> getScaledHeight() - elementHeight;
-            case LEFT, CENTER, RIGHT -> (getScaledHeight() - elementHeight) / 2 + elementPadding;
+            case LEFT, CENTER, RIGHT ->
+                    Math.floorDiv(getScaledHeight() - elementHeight, 2) + elementPadding;
             default -> elementPadding * 2;
         };
     }
@@ -146,7 +147,7 @@ public class HudRenderer {
             final EnumElementAnchor elementAnchor, final int elementHeight) {
         return switch (elementAnchor) {
             case BOTTOM_LEFT, BOTTOM, BOTTOM_RIGHT -> getScaledHeight() - elementHeight;
-            case LEFT, CENTER, RIGHT -> (getScaledHeight() - elementHeight) / 2;
+            case LEFT, CENTER, RIGHT -> Math.floorDiv(getScaledHeight() - elementHeight, 2);
             default -> 0;
         };
     }
@@ -163,7 +164,7 @@ public class HudRenderer {
             if (hasVisibleEffectIcon
                     && !HudRendererLib.shouldHideVanillaStatusEffects()
                     && getConfig().adjustTopRightElementsWithStatusEffects) {
-                posY += getConfig().adjustTopRightElementsWithStatusEffectsAmount;
+                posY += Math.max(0, getConfig().adjustTopRightElementsWithStatusEffectsAmount);
             }
         }
 

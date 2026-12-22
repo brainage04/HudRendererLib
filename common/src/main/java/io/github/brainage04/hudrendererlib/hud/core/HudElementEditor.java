@@ -149,7 +149,7 @@ public class HudElementEditor extends Screen {
                                     - (HudRenderer.getScaledWidth() - elementWidth);
                     case TOP, CENTER, BOTTOM ->
                             getConfig().screenMargin
-                                    - (HudRenderer.getScaledWidth() - elementWidth) / 2;
+                                    - Math.floorDiv(HudRenderer.getScaledWidth() - elementWidth, 2);
                     default -> getConfig().screenMargin;
                 };
         final int minY =
@@ -159,7 +159,8 @@ public class HudElementEditor extends Screen {
                                     - (HudRenderer.getScaledHeight() - elementHeight);
                     case LEFT, CENTER, RIGHT ->
                             getConfig().screenMargin
-                                    - (HudRenderer.getScaledHeight() - elementHeight) / 2;
+                                    - Math.floorDiv(
+                                            HudRenderer.getScaledHeight() - elementHeight, 2);
                     default -> getConfig().screenMargin;
                 };
 

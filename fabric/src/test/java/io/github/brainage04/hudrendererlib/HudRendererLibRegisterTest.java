@@ -78,6 +78,15 @@ class HudRendererLibRegisterTest {
     }
 
     @Test
+    void anElementSavedWithoutANameLoadsItsDefaultName() {
+        final CoreSettings settings =
+                load("{ \"keys\": { \"coreSettings\": { \"x\": 3 } } }").keys.coreSettings;
+
+        assertEquals("Keys", settings.elementName);
+        assertEquals(3, settings.x);
+    }
+
+    @Test
     void brokenModulesOfAPartitionedConfigLoadTheirDefaults() {
         file = "";
         HudRendererLib.register(

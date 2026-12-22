@@ -9,7 +9,7 @@ version="${version}"
 displayName="HudRendererLib"
 iconFile="assets/hudrendererlib/icon.png"
 authors="brainage04"
-description='''A library for rendering HUD elements.'''
+description='''Library for adding HUD elements that players can move and configure in game'''
 displayURL="https://github.com/brainage04/HudRendererLib"
 
 [[mixins]]

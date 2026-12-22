@@ -114,6 +114,7 @@ public final class HudClientScenarios {
             anchorCycles(driver);
             editorLifecycle(driver);
             editorReplacement(driver);
+            oversizedDrags(driver);
             statusEffects(driver);
             System.out.println(
                     "HUD_CLIENT_SCENARIOS_PASS: registration/order, F1, enabled, commands/keys, editor, mouse buttons, resize, modifier keys, save/undo, text wrapping, padded/unpadded anchor cycles, status effects");
@@ -561,6 +562,63 @@ public final class HudClientScenarios {
         check(settings.x != oldX, "The arrow key must move the clicked element");
     }
 
+    private static void oversizedDrags(final IDriver driver) {
+        driver.onClient(client -> client.setScreenAndShow(new HudElementEditor()));
+        driver.waitTicks(4);
+        driver.onClient(
+                client -> {
+                    final HudElementEditor editor = (HudElementEditor) client.gui.screen();
+                    final CoreSettings settings = PADDED.getElementConfig().getCoreSettings();
+                    final int margin = ConfigUtils.getConfig().screenMargin;
+                    editor.selectedElementIndex = settings.elementId;
+                    for (EnumElementAnchor anchor : EnumElementAnchor.values()) {
+                        settings.elementAnchor = anchor;
+                        for (int overflow = -12; overflow <= 12; overflow++) {
+                            final int width = HudRenderer.getScaledWidth() + overflow;
+                            final int height = HudRenderer.getScaledHeight() + overflow;
+                            final ElementCorners before = paddedBounds(settings, width, height);
+                            HudRenderer.setElementBounds(settings, before);
+                            editor.selectedElementX = settings.x;
+                            editor.selectedElementY = settings.y;
+                            editor.updateElementPosition(500, 500);
+                            final ElementCorners after = paddedBounds(settings, width, height);
+                            final String where = anchor + " with overflow " + overflow;
+                            check(
+                                    after.right - after.left
+                                                    <= HudRenderer.getScaledWidth() - margin * 2
+                                            || after.left == margin
+                                            || after.right == HudRenderer.getScaledWidth() - margin,
+                                    "An element wider than the screen must keep an edge on the margin: "
+                                            + where);
+                            check(
+                                    after.bottom - after.top
+                                                    <= HudRenderer.getScaledHeight() - margin * 2
+                                            || after.top == margin
+                                            || after.bottom
+                                                    == HudRenderer.getScaledHeight() - margin,
+                                    "An element taller than the screen must keep an edge on the margin: "
+                                            + where);
+                        }
+                    }
+                    editor.closeWithoutSaving();
+                });
+    }
+
+    private static ElementCorners paddedBounds(
+            final CoreSettings settings, final int width, final int height) {
+        final int padding = HudRendererLib.getPadding(settings);
+        final int x = HudRenderer.getPosX(settings, width);
+        int y = HudRenderer.getPosY(settings, height);
+        switch (settings.elementAnchor) {
+            case BOTTOM_LEFT, BOTTOM, BOTTOM_RIGHT -> y -= padding * 2;
+            case LEFT, CENTER, RIGHT -> y -= padding;
+        }
+        final ElementCorners bounds =
+                HudRenderer.getCornersWithPadding(x, y, x + width, y + height, settings);
+        bounds.bottom += padding * 2;
+        return bounds;
+    }
+
     private static void anchorCycles(final IDriver driver) {
         driver.onClient(client -> client.setScreenAndShow(new HudElementEditor()));
         for (ICoreHudElement<Settings> element :
@@ -639,6 +697,11 @@ public final class HudClientScenarios {
                         check(
                                 HudRenderer.getPosY(settings, 16) == base + 21,
                                 "Visible effect icons must shift top-right elements");
+                        config.adjustTopRightElementsWithStatusEffectsAmount = -21;
+                        check(
+                                HudRenderer.getPosY(settings, 16) == base,
+                                "A negative effect icon amount must not lift top-right elements");
+                        config.adjustTopRightElementsWithStatusEffectsAmount = 21;
                         HIDE_EFFECTS[0] = true;
                         check(
                                 HudRendererLib.shouldHideVanillaStatusEffects(),
@@ -740,16 +803,7 @@ public final class HudClientScenarios {
         @Override
         public void render(final GuiGraphicsExtractor graphics, final DeltaTracker deltaTracker) {
             final CoreSettings settings = this.getElementConfig().getCoreSettings();
-            final int padding = HudRendererLib.getPadding(settings);
-            final int x = HudRenderer.getPosX(settings, 80);
-            int y = HudRenderer.getPosY(settings, 16);
-            switch (settings.elementAnchor) {
-                case BOTTOM_LEFT, BOTTOM, BOTTOM_RIGHT -> y -= padding * 2;
-                case LEFT, CENTER, RIGHT -> y -= padding;
-            }
-            final ElementCorners bounds =
-                    HudRenderer.getCornersWithPadding(x, y, x + 80, y + 16, settings);
-            bounds.bottom += padding * 2;
+            final ElementCorners bounds = paddedBounds(settings, 80, 16);
             HudRenderer.setElementBounds(settings, bounds);
             graphics.fill(bounds.left, bounds.top, bounds.right, bounds.bottom, 0x80000000);
         }
