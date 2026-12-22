@@ -49,6 +49,7 @@ public class HudElementEditor extends Screen {
     public int highlightedElementIndex = INVALID_ID;
 
     private Integer previousMenuBackgroundBlurriness;
+    private boolean settled;
 
     public HudElementEditor() {
         super(Component.literal("HUD Element Editor"));
@@ -197,20 +198,41 @@ public class HudElementEditor extends Screen {
     }
 
     @Override
+    public void added() {
+        this.settled = false;
+        // A screen that returns to this editor may come after its reload (removed() or Undo),
+        // which gave every element a new ID, so a selection from before would point at no
+        // element.
+        this.selectedElementIndex = INVALID_ID;
+        this.highlightedElementIndex = INVALID_ID;
+        super.added();
+    }
+
+    @Override
     public void onClose() {
         ConfigUtils.saveConfigClasses();
+        this.settled = true;
         this.revertBlur();
         super.onClose();
     }
 
+    /**
+     * Undoes the unsaved changes when another screen replaces the editor (a death screen, a
+     * disconnect), as Escape does, so a later unrelated save cannot write them.
+     */
     @Override
     public void removed() {
+        if (!this.settled) {
+            this.settled = true;
+            ConfigUtils.loadConfigClasses();
+        }
         this.revertBlur();
         super.removed();
     }
 
     public void closeWithoutSaving() {
         ConfigUtils.loadConfigClasses();
+        this.settled = true;
         this.revertBlur();
         super.onClose();
     }
