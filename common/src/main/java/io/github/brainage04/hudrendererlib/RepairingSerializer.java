@@ -43,22 +43,20 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
 
     @Override
     public T deserialize() throws SerializationException {
-        final T config;
+        final T defaults = this.serializer.createDefault();
         try {
-            config = this.serializer.deserialize();
+            final T config = this.serializer.deserialize();
+            if (config != null) {
+                fillNulls(config, defaults, this.configName);
+                return config;
+            }
         } catch (RuntimeException exception) {
             // Gson throws IllegalArgumentException for a null in a primitive array, and AutoConfig
             // falls back to the defaults only on a SerializationException.
             throw new SerializationException(exception);
         }
-        final T defaults = this.serializer.createDefault();
-        if (config == null) {
-            HudRendererLib.LOGGER.warn(
-                    "Config file {} is empty, using the defaults", this.configName);
-            return defaults;
-        }
-        fillNulls(config, defaults, this.configName);
-        return config;
+        HudRendererLib.LOGGER.warn("Config file {} is empty, using the defaults", this.configName);
+        return defaults;
     }
 
     @Override
