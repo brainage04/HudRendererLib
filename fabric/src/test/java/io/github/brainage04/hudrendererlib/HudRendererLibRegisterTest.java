@@ -69,7 +69,8 @@ class HudRendererLibRegisterTest {
                     load(
                             """
                             { "scale": %1$s, "limit": 9, "limits": [1, 2], "scales": [9, %1$s, %1$s],
-                              "named": { "kept": 4, "broken": %1$s } }
+                              "named": { "kept": 4, "broken": %1$s },
+                              "entries": [{ "size": %1$s }, null] }
                             """
                                     .formatted(number));
             saved = "";
@@ -81,6 +82,10 @@ class HudRendererLibRegisterTest {
                 assertEquals(2, each.limits.length);
                 assertArrayEquals(new double[] {9, 2, 0}, each.scales);
                 assertEquals(Map.of("kept", 4.0, "broken", 0.0), each.named);
+                assertEquals(2, each.entries.size());
+                assertNull(each.entries.getFirst().name());
+                assertEquals(0, each.entries.getFirst().size());
+                assertNull(each.entries.getLast());
             }
         }
     }
@@ -248,6 +253,8 @@ class HudRendererLibRegisterTest {
         }
     }
 
+    private record Entry(String name, double size) {}
+
     private enum EnumFormat {
         NONE,
         BOTH
@@ -259,6 +266,7 @@ class HudRendererLibRegisterTest {
         private double scale = DEFAULT_SCALE;
         private double[] scales = {1, 2};
         private Map<String, Double> named = new HashMap<>();
+        private List<Entry> entries = List.of(new Entry("default", 1));
         private final int[] limits;
         private final Element keys = new Element();
 

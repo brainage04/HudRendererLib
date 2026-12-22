@@ -134,15 +134,14 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
         if (value instanceof JsonArray array) {
             final JsonArray repaired = new JsonArray();
             for (int i = 0; i < array.size(); i++) {
+                // List entries move, so only a plain number has a default at its position.
                 final JsonElement itemDefault =
-                        defaultValue instanceof JsonArray defaults && i < defaults.size()
+                        array.get(i).isJsonPrimitive()
+                                        && defaultValue instanceof JsonArray defaults
+                                        && i < defaults.size()
                                 ? defaults.get(i)
                                 : JsonNull.INSTANCE;
-                // A list may hold nulls on purpose, so only its broken numbers are replaced.
-                repaired.add(
-                        array.get(i).isJsonNull()
-                                ? JsonNull.INSTANCE
-                                : repair(array.get(i), itemDefault, name + "[" + i + "]"));
+                repaired.add(repair(array.get(i), itemDefault, name + "[" + i + "]"));
             }
             return repaired;
         }
