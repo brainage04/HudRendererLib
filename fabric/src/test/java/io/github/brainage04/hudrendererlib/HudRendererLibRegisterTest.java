@@ -1,7 +1,9 @@
 package io.github.brainage04.hudrendererlib;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -14,8 +16,10 @@ import io.github.brainage04.hudrendererlib.hud.core.HudElementEditor;
 import io.github.brainage04.hudrendererlib.hud.core.HudRenderer;
 import io.github.brainage04.hudrendererlib.hud.core.ICoreHudElement;
 import io.github.brainage04.hudrendererlib.util.ConfigUtils;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
@@ -31,6 +35,7 @@ class HudRendererLibRegisterTest {
     private static final int DEFAULT_LIMIT = 7;
     private static final double DEFAULT_SCALE = 1.5;
     private static String file = "";
+    private static String saved = "";
 
     @BeforeAll
     static void anEmptyFileDoesNotStopRegistration() {
@@ -58,14 +63,25 @@ class HudRendererLibRegisterTest {
     }
 
     @Test
-    void numbersGsonCannotWriteLoadTheirDefaultsAndKeepTheOtherValues() {
+    void numbersGsonCannotWriteAreReplacedAndTheOtherValuesSaved() {
         for (String number : List.of("NaN", "Infinity", "-Infinity")) {
             final HudConfig config =
-                    load("{ \"scale\": " + number + ", \"limit\": 9, \"limits\": [1, 2] }");
-            assertEquals(DEFAULT_SCALE, config.scale);
-            assertEquals(9, config.limit);
-            assertEquals(2, config.limits.length);
-            new Gson().toJson(config);
+                    load(
+                            """
+                            { "scale": %1$s, "limit": 9, "limits": [1, 2], "scales": [9, %1$s, %1$s],
+                              "named": { "kept": 4, "broken": %1$s } }
+                            """
+                                    .formatted(number));
+            saved = "";
+            AutoConfig.getConfigHolder(HudConfig.class).save();
+            final HudConfig written = new Gson().fromJson(saved, HudConfig.class);
+            for (HudConfig each : List.of(config, written)) {
+                assertEquals(DEFAULT_SCALE, each.scale);
+                assertEquals(9, each.limit);
+                assertEquals(2, each.limits.length);
+                assertArrayEquals(new double[] {9, 2, 0}, each.scales);
+                assertEquals(Map.of("kept", 4.0, "broken", 0.0), each.named);
+            }
         }
     }
 
@@ -85,6 +101,22 @@ class HudRendererLibRegisterTest {
         assertEquals(
                 2, AutoConfig.getConfigHolder(NoDefaultsConfig.class).getConfig().limits.length);
         assertEquals(0, defaultsCreated.get());
+    }
+
+    @Test
+    void aFileWithANullLoadsWhenTheDefaultsCannotBeCreated() {
+        file = "{ \"limits\": [1, 2] }";
+        HudRendererLib.register(
+                NullableConfig.class,
+                (definition, configClass) ->
+                        new FileSerializer<>(
+                                configClass,
+                                () -> {
+                                    throw new IllegalStateException("No constructor");
+                                }));
+        final NullableConfig config = AutoConfig.getConfigHolder(NullableConfig.class).getConfig();
+        assertNull(config.name);
+        assertEquals(2, config.limits.length);
     }
 
     @Test
@@ -202,7 +234,7 @@ class HudRendererLibRegisterTest {
             implements ConfigSerializer<T> {
         @Override
         public void serialize(final T config) {
-            new Gson().toJson(config);
+            saved = new Gson().toJson(config);
         }
 
         @Override
@@ -225,6 +257,8 @@ class HudRendererLibRegisterTest {
     static final class HudConfig implements ConfigData {
         private int limit;
         private double scale = DEFAULT_SCALE;
+        private double[] scales = {1, 2};
+        private Map<String, Double> named = new HashMap<>();
         private final int[] limits;
         private final Element keys = new Element();
 
@@ -299,6 +333,16 @@ class HudRendererLibRegisterTest {
         private final int[] limits;
 
         NoDefaultsConfig(final int limit) {
+            this.limits = new int[limit];
+        }
+    }
+
+    @Config(name = "hudrendererlib-nullable-test")
+    static final class NullableConfig implements ConfigData {
+        private final int[] limits;
+        private String name;
+
+        NullableConfig(final int limit) {
             this.limits = new int[limit];
         }
     }

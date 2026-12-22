@@ -4,8 +4,10 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
+import com.google.gson.JsonPrimitive;
 import me.shedaniel.autoconfig.ConfigData;
 import me.shedaniel.autoconfig.serializer.ConfigSerializer;
 
@@ -71,9 +73,9 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
     }
 
     private T repair(final T config) {
-        final JsonObject settings;
+        final JsonElement settings;
         try {
-            settings = TREES.toJsonTree(config).getAsJsonObject();
+            settings = TREES.toJsonTree(config);
         } catch (JsonParseException exception) {
             // The mod's own serializer can read a type that plain Gson cannot.
             HudRendererLib.LOGGER.warn(
@@ -83,56 +85,78 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
         if (!isBroken(settings)) {
             return config;
         }
-        final JsonObject defaults =
-                TREES.toJsonTree(this.serializer.createDefault()).getAsJsonObject();
-        return repair(settings, defaults, this.configName)
-                ? TREES.fromJson(settings, this.configClass)
-                : config;
+        final JsonElement repaired = repair(settings, this.defaults(), this.configName);
+        return repaired.equals(settings) ? config : TREES.fromJson(repaired, this.configClass);
     }
 
-    private static boolean repair(
-            final JsonObject settings, final JsonObject defaults, final String settingsName) {
-        boolean repaired = false;
-        for (String key : settings.keySet()) {
-            final JsonElement value = settings.get(key);
-            final JsonElement defaultValue = defaults.get(key);
-            if (defaultValue == null || defaultValue.isJsonNull() || !isBroken(value)) {
-                continue;
-            }
-
-            final String name = settingsName + "." + key;
-            if (value.isJsonObject() && defaultValue.isJsonObject()) {
-                repaired |= repair(value.getAsJsonObject(), defaultValue.getAsJsonObject(), name);
-            } else {
-                HudRendererLib.LOGGER.warn(
-                        "Config value {} is missing or unknown, using the default", name);
-                settings.add(key, defaultValue);
-                repaired = true;
-            }
+    private JsonElement defaults() {
+        try {
+            return TREES.toJsonTree(this.serializer.createDefault());
+        } catch (RuntimeException exception) {
+            // A null can be valid, so a config class without a constructor without parameters must
+            // not lose its file here.
+            HudRendererLib.LOGGER.warn(
+                    "Config {} has no defaults to repair it with", this.configName, exception);
+            return JsonNull.INSTANCE;
         }
-        return repaired;
     }
 
-    /** Whether the value is or contains a null, a NaN or an infinite number. */
     private static boolean isBroken(final JsonElement value) {
-        if (value instanceof JsonObject object) {
-            return object.asMap().values().stream().anyMatch(RepairingSerializer::isBroken);
-        }
-        if (value instanceof JsonArray array) {
-            return array.asList().stream().anyMatch(RepairingSerializer::isNotFinite);
-        }
-        return value.isJsonNull() || isNotFinite(value);
+        return switch (value) {
+            case JsonObject object ->
+                    object.asMap().values().stream().anyMatch(RepairingSerializer::isBroken);
+            case JsonArray array -> array.asList().stream().anyMatch(RepairingSerializer::isBroken);
+            default -> value.isJsonNull() || isNotFinite(value);
+        };
     }
 
     private static boolean isNotFinite(final JsonElement value) {
-        if (value instanceof JsonArray array) {
-            return array.asList().stream().anyMatch(RepairingSerializer::isNotFinite);
-        }
+        return value instanceof JsonPrimitive primitive
+                && primitive.isNumber()
+                && !Double.isFinite(primitive.getAsDouble());
+    }
+
+    private static JsonElement repair(
+            final JsonElement value, final JsonElement defaultValue, final String name) {
         if (value instanceof JsonObject object) {
-            return object.asMap().values().stream().anyMatch(RepairingSerializer::isNotFinite);
+            final JsonObject repaired = new JsonObject();
+            for (var entry : object.entrySet()) {
+                final JsonElement memberDefault =
+                        defaultValue instanceof JsonObject defaults && defaults.has(entry.getKey())
+                                ? defaults.get(entry.getKey())
+                                : JsonNull.INSTANCE;
+                repaired.add(
+                        entry.getKey(),
+                        repair(entry.getValue(), memberDefault, name + "." + entry.getKey()));
+            }
+            return repaired;
         }
-        return value.isJsonPrimitive()
-                && value.getAsJsonPrimitive().isNumber()
-                && !Double.isFinite(value.getAsDouble());
+        if (value instanceof JsonArray array) {
+            final JsonArray repaired = new JsonArray();
+            for (int i = 0; i < array.size(); i++) {
+                final JsonElement itemDefault =
+                        defaultValue instanceof JsonArray defaults && i < defaults.size()
+                                ? defaults.get(i)
+                                : JsonNull.INSTANCE;
+                // A list may hold nulls on purpose, so only its broken numbers are replaced.
+                repaired.add(
+                        array.get(i).isJsonNull()
+                                ? JsonNull.INSTANCE
+                                : repair(array.get(i), itemDefault, name + "[" + i + "]"));
+            }
+            return repaired;
+        }
+        if (isNotFinite(value)) {
+            HudRendererLib.LOGGER.warn("Config value {} is not a finite number", name);
+            return defaultValue.isJsonPrimitive() && !isNotFinite(defaultValue)
+                    ? defaultValue
+                    : new JsonPrimitive(0);
+        }
+        if (value.isJsonNull() && !defaultValue.isJsonNull()) {
+            HudRendererLib.LOGGER.warn(
+                    "Config value {} is missing or unknown, using the default", name);
+            return defaultValue;
+        }
+        return value;
     }
 }
