@@ -67,6 +67,9 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
 
     private static void repair(
             final Object settings, final Object defaults, final String settingsName) {
+        if (settings instanceof CoreSettings coreSettings) {
+            CoreSettingsIdAssigner.assignIdIfUnset(coreSettings);
+        }
         for (Class<?> type = defaults.getClass();
                 type != Object.class;
                 type = type.getSuperclass()) {
