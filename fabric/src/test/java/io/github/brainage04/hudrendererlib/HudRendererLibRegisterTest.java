@@ -47,8 +47,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 class HudRendererLibRegisterTest {
-    private static final Logger LOGGER =
-            (Logger) LogManager.getLogger(HudRendererLib.MOD_ID);
+    private static final Logger LOGGER = (Logger) LogManager.getLogger(HudRendererLib.MOD_ID);
     private static final int DEFAULT_LIMIT = 7;
     private static final double DEFAULT_SCALE = 1.5;
     private static String file = "";
@@ -197,7 +196,8 @@ class HudRendererLibRegisterTest {
                 errors.stream()
                         .anyMatch(
                                 error ->
-                                        error.contains("hudrendererlib-number-test")
+                                        error.startsWith("Could not save")
+                                                && error.contains("hudrendererlib-number-test")
                                                 && error.contains(NumberConfig.class.getName())));
 
         holder.getConfig().scale = 2;
