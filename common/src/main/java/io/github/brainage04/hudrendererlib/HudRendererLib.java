@@ -3,6 +3,7 @@ package io.github.brainage04.hudrendererlib;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.brainage04.hudrendererlib.command.ModCommands;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
+import io.github.brainage04.hudrendererlib.config.core.CoreSettingsIdAssigner;
 import io.github.brainage04.hudrendererlib.config.core.HudRendererLibConfig;
 import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
 import io.github.brainage04.hudrendererlib.hud.core.HudRenderer;
@@ -59,8 +60,7 @@ public class HudRendererLib {
         LOGGER.info(MOD_NAME + " initialising...");
 
         AutoConfig.register(
-                HudRendererLibConfig.class,
-                EmptyFileDefaultsSerializer.wrap(GsonConfigSerializer::new));
+                HudRendererLibConfig.class, RepairingSerializer.wrap(GsonConfigSerializer::new));
 
         ModCommands.initialize();
         registerConfigCommand(HudRendererLibConfig.class, MOD_ID);
@@ -83,12 +83,10 @@ public class HudRendererLib {
     @SuppressWarnings("unused")
     public static <T extends ConfigData> void register(
             final Class<T> configClass, final ConfigSerializer.Factory<T> serializerFactory) {
-        AutoConfig.register(configClass, EmptyFileDefaultsSerializer.wrap(serializerFactory));
+        AutoConfig.register(configClass, RepairingSerializer.wrap(serializerFactory));
         ConfigUtils.addConfigClass(configClass);
 
-        // AutoConfig.register has already loaded the file, before the load listener below exists.
-        ConfigUtils.onLoad(
-                AutoConfig.getConfigHolder(configClass),
+        CoreSettingsIdAssigner.assignElementIds(
                 AutoConfig.getConfigHolder(configClass).getConfig());
 
         AutoConfig.getConfigHolder(configClass).registerSaveListener(ConfigUtils::onSave);

@@ -493,14 +493,22 @@ public final class HudClientScenarios {
         driver.onClient(
                 client -> {
                     ConfigUtils.saveConfigClasses();
-                    final int savedX = BEFORE_FIRST.getElementConfig().getCoreSettings().x;
+                    final CoreSettings settings = BEFORE_FIRST.getElementConfig().getCoreSettings();
+                    final int savedX = settings.x;
+                    final boolean savedEnabled = settings.enabled;
+                    settings.enabled = !savedEnabled;
                     client.setScreenAndShow(new HudElementEditor());
-                    BEFORE_FIRST.getElementConfig().getCoreSettings().x = savedX + 37;
+                    settings.x = savedX + 37;
                     // what a death screen or a disconnect does: removed() without onClose()
                     client.setScreenAndShow(null);
                     check(
                             BEFORE_FIRST.getElementConfig().getCoreSettings().x == savedX,
                             "An editor that another screen replaces must undo its unsaved moves");
+                    check(
+                            BEFORE_FIRST.getElementConfig().getCoreSettings().enabled
+                                    != savedEnabled,
+                            "An editor that another screen replaces must keep other unsaved settings");
+                    settings.enabled = savedEnabled;
                     client.setScreenAndShow(new HudElementEditor());
                     BEFORE_FIRST.getElementConfig().getCoreSettings().x = savedX + 37;
                     ((HudElementEditor) client.gui.screen()).onClose();
@@ -509,26 +517,6 @@ public final class HudClientScenarios {
                             "Save & Close must keep the moves");
                     BEFORE_FIRST.getElementConfig().getCoreSettings().x = savedX;
                     ConfigUtils.saveConfigClasses();
-                });
-        driver.onClient(
-                client -> {
-                    // another mod's screen that returns to the editor it replaced: the editor
-                    // reloaded the config when it was replaced, so its selection is gone
-                    final HudElementEditor editor = new HudElementEditor();
-                    client.setScreenAndShow(editor);
-                    editor.selectedElementIndex =
-                            BEFORE_FIRST.getElementConfig().getCoreSettings().elementId;
-                    client.setScreenAndShow(null);
-                    try {
-                        client.setScreenAndShow(editor);
-                    } catch (RuntimeException exception) {
-                        throw new AssertionError(
-                                "An editor shown again after another screen replaced it must not"
-                                        + " crash",
-                                exception);
-                    } finally {
-                        client.setScreenAndShow(null);
-                    }
                 });
         driver.onClient(
                 client -> {

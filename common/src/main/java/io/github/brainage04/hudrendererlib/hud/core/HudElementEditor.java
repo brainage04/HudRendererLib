@@ -13,6 +13,7 @@ import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
 import io.github.brainage04.hudrendererlib.util.ConfigUtils;
 import io.github.brainage04.hudrendererlib.util.TextList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
@@ -49,7 +50,7 @@ public class HudElementEditor extends Screen {
     public int highlightedElementIndex = INVALID_ID;
 
     private Integer previousMenuBackgroundBlurriness;
-    private boolean settled;
+    private List<Placement> unsavedPlacements = List.of();
 
     public HudElementEditor() {
         super(Component.literal("HUD Element Editor"));
@@ -199,10 +200,12 @@ public class HudElementEditor extends Screen {
 
     @Override
     public void added() {
-        this.settled = false;
-        // A screen that returns to this editor may come after its reload (removed() or Undo),
-        // which gave every element a new ID, so a selection from before would point at no
-        // element.
+        this.unsavedPlacements =
+                CORE_SETTINGS_ELEMENTS.values().stream()
+                        .map(element -> new Placement(element.coreSettings))
+                        .toList();
+        // Undo reloads the configs, which gives every element a new ID, so when another screen
+        // returns to this editor its old selection would point at no element.
         this.selectedElementIndex = INVALID_ID;
         this.highlightedElementIndex = INVALID_ID;
         super.added();
@@ -211,30 +214,40 @@ public class HudElementEditor extends Screen {
     @Override
     public void onClose() {
         ConfigUtils.saveConfigClasses();
-        this.settled = true;
+        this.unsavedPlacements = List.of();
         this.revertBlur();
         super.onClose();
     }
 
     /**
-     * Undoes the unsaved changes when another screen replaces the editor (a death screen, a
-     * disconnect), as Escape does, so a later unrelated save cannot write them.
+     * Undoes the unsaved moves when another screen replaces the editor (a death screen, a
+     * disconnect), so a later unrelated save cannot write them.
      */
     @Override
     public void removed() {
-        if (!this.settled) {
-            this.settled = true;
-            ConfigUtils.loadConfigClasses();
-        }
+        this.unsavedPlacements.forEach(Placement::restore);
+        this.unsavedPlacements = List.of();
         this.revertBlur();
         super.removed();
     }
 
     public void closeWithoutSaving() {
         ConfigUtils.loadConfigClasses();
-        this.settled = true;
+        this.unsavedPlacements = List.of();
         this.revertBlur();
         super.onClose();
+    }
+
+    private record Placement(CoreSettings settings, int x, int y, EnumElementAnchor anchor) {
+        private Placement(final CoreSettings settings) {
+            this(settings, settings.x, settings.y, settings.elementAnchor);
+        }
+
+        private void restore() {
+            this.settings.x = this.x;
+            this.settings.y = this.y;
+            this.settings.elementAnchor = this.anchor;
+        }
     }
 
     @Override

@@ -1,0 +1,89 @@
+package io.github.brainage04.hudrendererlib;
+
+import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
+import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
+import io.github.brainage04.hudrendererlib.config.overrides.core.ElementOverrides;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+import me.shedaniel.autoconfig.ConfigData;
+import me.shedaniel.autoconfig.serializer.ConfigSerializer;
+import me.shedaniel.autoconfig.util.Utils;
+
+/**
+ * Puts the defaults back wherever a config file left a null, before AutoConfig's ConfigManager.load
+ * calls validatePostLoad on the result (cloth-config 26.3.159). Gson reads an empty file (which an
+ * interrupted save leaves) as a null config, and an enum name it does not know as a null value.
+ */
+final class RepairingSerializer<T extends ConfigData> implements ConfigSerializer<T> {
+    private final ConfigSerializer<T> serializer;
+    private final String configName;
+
+    private RepairingSerializer(final ConfigSerializer<T> serializer, final String configName) {
+        this.serializer = serializer;
+        this.configName = configName;
+    }
+
+    static <T extends ConfigData> ConfigSerializer.Factory<T> wrap(
+            final ConfigSerializer.Factory<T> factory) {
+        return (definition, configClass) ->
+                new RepairingSerializer<>(
+                        factory.create(definition, configClass), definition.name());
+    }
+
+    @Override
+    public void serialize(final T config) throws SerializationException {
+        this.serializer.serialize(config);
+    }
+
+    @Override
+    public T deserialize() throws SerializationException {
+        final T config = this.serializer.deserialize();
+        final T defaults = this.serializer.createDefault();
+        if (config == null) {
+            HudRendererLib.LOGGER.warn(
+                    "Config file {} is empty, using the defaults", this.configName);
+            return defaults;
+        }
+        fillNulls(config, defaults, this.configName);
+        return config;
+    }
+
+    @Override
+    public T createDefault() {
+        return this.serializer.createDefault();
+    }
+
+    private static void fillNulls(
+            final Object settings, final Object defaults, final String settingsName) {
+        for (Class<?> type = defaults.getClass();
+                type != Object.class;
+                type = type.getSuperclass()) {
+            for (Field field : type.getDeclaredFields()) {
+                if (Modifier.isStatic(field.getModifiers())
+                        || Modifier.isTransient(field.getModifiers())) {
+                    continue;
+                }
+                final Object defaultValue = Utils.getUnsafely(field, defaults);
+                if (defaultValue == null) {
+                    continue;
+                }
+
+                final String name = settingsName + "." + field.getName();
+                final Object value = Utils.getUnsafely(field, settings);
+                if (value == null) {
+                    HudRendererLib.LOGGER.warn(
+                            "Config value {} is missing or unknown, using the default", name);
+                    Utils.setUnsafely(field, settings, defaultValue);
+                } else if (value.getClass() == defaultValue.getClass() && isHudSettings(value)) {
+                    fillNulls(value, defaultValue, name);
+                }
+            }
+        }
+    }
+
+    private static boolean isHudSettings(final Object value) {
+        return value instanceof ICoreSettingsContainer
+                || value instanceof CoreSettings
+                || value instanceof ElementOverrides;
+    }
+}
