@@ -2,18 +2,22 @@ package io.github.brainage04.hudrendererlib;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.Gson;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettingsIdAssigner;
 import io.github.brainage04.hudrendererlib.config.core.EnumElementAnchor;
 import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
+import io.github.brainage04.hudrendererlib.hud.core.HudElementEditor;
 import io.github.brainage04.hudrendererlib.hud.core.HudRenderer;
 import io.github.brainage04.hudrendererlib.hud.core.ICoreHudElement;
 import io.github.brainage04.hudrendererlib.util.ConfigUtils;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import me.shedaniel.autoconfig.AutoConfig;
 import me.shedaniel.autoconfig.ConfigData;
@@ -25,6 +29,7 @@ import org.junit.jupiter.api.Test;
 
 class HudRendererLibRegisterTest {
     private static final int DEFAULT_LIMIT = 7;
+    private static final double DEFAULT_SCALE = 1.5;
     private static String file = "";
 
     @BeforeAll
@@ -53,9 +58,51 @@ class HudRendererLibRegisterTest {
     }
 
     @Test
-    void aNumberGsonReadsButCannotWriteDoesNotStopTheGame() {
-        load("{ \"scale\": NaN }");
-        AutoConfig.getConfigHolder(HudConfig.class).save();
+    void numbersGsonCannotWriteLoadTheirDefaultsAndKeepTheOtherValues() {
+        for (String number : List.of("NaN", "Infinity", "-Infinity")) {
+            final HudConfig config =
+                    load("{ \"scale\": " + number + ", \"limit\": 9, \"limits\": [1, 2] }");
+            assertEquals(DEFAULT_SCALE, config.scale);
+            assertEquals(9, config.limit);
+            assertEquals(2, config.limits.length);
+            new Gson().toJson(config);
+        }
+    }
+
+    @Test
+    void aValidFileLoadsWithoutCreatingTheDefaults() {
+        final AtomicInteger defaultsCreated = new AtomicInteger();
+        file = "{ \"limits\": [1, 2] }";
+        HudRendererLib.register(
+                NoDefaultsConfig.class,
+                (definition, configClass) ->
+                        new FileSerializer<>(
+                                configClass,
+                                () -> {
+                                    defaultsCreated.incrementAndGet();
+                                    return new NoDefaultsConfig(DEFAULT_LIMIT);
+                                }));
+        assertEquals(
+                2, AutoConfig.getConfigHolder(NoDefaultsConfig.class).getConfig().limits.length);
+        assertEquals(0, defaultsCreated.get());
+    }
+
+    @Test
+    void aSettingsSubclassGsonCannotConstructIsNamedInTheError() {
+        final CoreSettings settings = new Gson().fromJson("{}", UnconstructableSettings.class);
+        final ICoreSettingsContainer container = new Element();
+        container.setCoreSettings(settings);
+        final ICoreHudElement<ICoreSettingsContainer> element = () -> container;
+        HudRenderer.REGISTERED_ELEMENTS.add(element);
+        try {
+            final IllegalStateException error =
+                    assertThrows(
+                            IllegalStateException.class,
+                            HudElementEditor::populateCoreSettingsElements);
+            assertTrue(error.getMessage().contains(UnconstructableSettings.class.getName()));
+        } finally {
+            HudRenderer.REGISTERED_ELEMENTS.remove(element);
+        }
     }
 
     @Test
@@ -177,7 +224,7 @@ class HudRendererLibRegisterTest {
     @Config(name = "hudrendererlib-register-test")
     static final class HudConfig implements ConfigData {
         private int limit;
-        private double scale;
+        private double scale = DEFAULT_SCALE;
         private final int[] limits;
         private final Element keys = new Element();
 
@@ -247,7 +294,26 @@ class HudRendererLibRegisterTest {
         }
     }
 
+    @Config(name = "hudrendererlib-no-defaults-test")
+    static final class NoDefaultsConfig implements ConfigData {
+        private final int[] limits;
+
+        NoDefaultsConfig(final int limit) {
+            this.limits = new int[limit];
+        }
+    }
+
+    static final class UnconstructableSettings extends CoreSettings {
+        UnconstructableSettings(final String name) {
+            super(name, true, 0, 0, EnumElementAnchor.TOP_LEFT);
+        }
+    }
+
     static final class NamedSettings extends CoreSettings {
+        private NamedSettings() {
+            this("Named");
+        }
+
         NamedSettings(final String name) {
             super(name, true, 0, 0, EnumElementAnchor.TOP_LEFT);
         }

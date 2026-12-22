@@ -12,11 +12,4 @@ public final class CoreSettingsIdAssigner {
     static int nextId() {
         return LAST_ID.incrementAndGet();
     }
-
-    /** Gson skips the constructors of a subclass that has no no-argument one. */
-    public static void assignIdIfUnset(final CoreSettings settings) {
-        if (settings.elementId == INVALID_ID) {
-            settings.elementId = nextId();
-        }
-    }
 }

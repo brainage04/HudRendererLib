@@ -1,25 +1,35 @@
 package io.github.brainage04.hudrendererlib;
 
-import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
-import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
-import io.github.brainage04.hudrendererlib.config.overrides.core.ElementOverrides;
-import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import me.shedaniel.autoconfig.ConfigData;
 import me.shedaniel.autoconfig.serializer.ConfigSerializer;
-import me.shedaniel.autoconfig.util.Utils;
 
 /**
- * Puts the defaults back wherever a config file left a null, before AutoConfig's ConfigManager.load
- * calls validatePostLoad on the result (cloth-config 26.3.159). Gson reads an empty file (which an
- * interrupted save leaves) as a null config, and an enum name it does not know as a null value.
+ * Puts the defaults back wherever a config file left a null, a NaN or an infinite number, before
+ * AutoConfig's ConfigManager.load calls validatePostLoad on the result and saves it (cloth-config
+ * 26.3.159). Gson reads an empty file (which an interrupted save leaves) as a null config, and an
+ * enum name it does not know as a null value. It also reads NaN but refuses to write it, after the
+ * save has already emptied the file.
  */
 final class RepairingSerializer<T extends ConfigData> implements ConfigSerializer<T> {
+    private static final Gson TREES =
+            new GsonBuilder().serializeNulls().serializeSpecialFloatingPointValues().create();
+
     private final ConfigSerializer<T> serializer;
+    private final Class<T> configClass;
     private final String configName;
 
-    private RepairingSerializer(final ConfigSerializer<T> serializer, final String configName) {
+    private RepairingSerializer(
+            final ConfigSerializer<T> serializer,
+            final Class<T> configClass,
+            final String configName) {
         this.serializer = serializer;
+        this.configClass = configClass;
         this.configName = configName;
     }
 
@@ -27,7 +37,7 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
             final ConfigSerializer.Factory<T> factory) {
         return (definition, configClass) ->
                 new RepairingSerializer<>(
-                        factory.create(definition, configClass), definition.name());
+                        factory.create(definition, configClass), configClass, definition.name());
     }
 
     @Override
@@ -35,20 +45,16 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
         try {
             this.serializer.serialize(config);
         } catch (RuntimeException exception) {
-            // Gson reads NaN but throws IllegalArgumentException when AutoConfig saves it again
-            // straight after loading.
             throw new SerializationException(exception);
         }
     }
 
     @Override
     public T deserialize() throws SerializationException {
-        final T defaults = this.serializer.createDefault();
         try {
             final T config = this.serializer.deserialize();
             if (config != null) {
-                fillNulls(config, defaults, this.configName);
-                return config;
+                return this.repair(config);
             }
         } catch (RuntimeException exception) {
             // Gson throws IllegalArgumentException for a null in a primitive array, and AutoConfig
@@ -56,7 +62,7 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
             throw new SerializationException(exception);
         }
         HudRendererLib.LOGGER.warn("Config file {} is empty, using the defaults", this.configName);
-        return defaults;
+        return this.serializer.createDefault();
     }
 
     @Override
@@ -64,38 +70,69 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
         return this.serializer.createDefault();
     }
 
-    private static void fillNulls(
-            final Object settings, final Object defaults, final String settingsName) {
-        for (Class<?> type = defaults.getClass();
-                type != Object.class;
-                type = type.getSuperclass()) {
-            for (Field field : type.getDeclaredFields()) {
-                if (Modifier.isStatic(field.getModifiers())
-                        || Modifier.isTransient(field.getModifiers())) {
-                    continue;
-                }
-                final Object defaultValue = Utils.getUnsafely(field, defaults);
-                if (defaultValue == null) {
-                    continue;
-                }
-
-                final String name = settingsName + "." + field.getName();
-                final Object value = Utils.getUnsafely(field, settings);
-                if (value == null) {
-                    HudRendererLib.LOGGER.warn(
-                            "Config value {} is missing or unknown, using the default", name);
-                    Utils.setUnsafely(field, settings, defaultValue);
-                } else if (value.getClass() == defaultValue.getClass() && isSettings(value)) {
-                    fillNulls(value, defaultValue, name);
-                }
-            }
+    private T repair(final T config) {
+        final JsonObject settings;
+        try {
+            settings = TREES.toJsonTree(config).getAsJsonObject();
+        } catch (JsonParseException exception) {
+            // The mod's own serializer can read a type that plain Gson cannot.
+            HudRendererLib.LOGGER.warn(
+                    "Config {} cannot be checked for broken values", this.configName, exception);
+            return config;
         }
+        if (!isBroken(settings)) {
+            return config;
+        }
+        final JsonObject defaults =
+                TREES.toJsonTree(this.serializer.createDefault()).getAsJsonObject();
+        return repair(settings, defaults, this.configName)
+                ? TREES.fromJson(settings, this.configClass)
+                : config;
     }
 
-    private static boolean isSettings(final Object value) {
-        return value instanceof ConfigData
-                || value instanceof ICoreSettingsContainer
-                || value instanceof CoreSettings
-                || value instanceof ElementOverrides;
+    private static boolean repair(
+            final JsonObject settings, final JsonObject defaults, final String settingsName) {
+        boolean repaired = false;
+        for (String key : settings.keySet()) {
+            final JsonElement value = settings.get(key);
+            final JsonElement defaultValue = defaults.get(key);
+            if (defaultValue == null || defaultValue.isJsonNull() || !isBroken(value)) {
+                continue;
+            }
+
+            final String name = settingsName + "." + key;
+            if (value.isJsonObject() && defaultValue.isJsonObject()) {
+                repaired |= repair(value.getAsJsonObject(), defaultValue.getAsJsonObject(), name);
+            } else {
+                HudRendererLib.LOGGER.warn(
+                        "Config value {} is missing or unknown, using the default", name);
+                settings.add(key, defaultValue);
+                repaired = true;
+            }
+        }
+        return repaired;
+    }
+
+    /** Whether the value is or contains a null, a NaN or an infinite number. */
+    private static boolean isBroken(final JsonElement value) {
+        if (value instanceof JsonObject object) {
+            return object.asMap().values().stream().anyMatch(RepairingSerializer::isBroken);
+        }
+        if (value instanceof JsonArray array) {
+            return array.asList().stream().anyMatch(RepairingSerializer::isNotFinite);
+        }
+        return value.isJsonNull() || isNotFinite(value);
+    }
+
+    private static boolean isNotFinite(final JsonElement value) {
+        if (value instanceof JsonArray array) {
+            return array.asList().stream().anyMatch(RepairingSerializer::isNotFinite);
+        }
+        if (value instanceof JsonObject object) {
+            return object.asMap().values().stream().anyMatch(RepairingSerializer::isNotFinite);
+        }
+        return value.isJsonPrimitive()
+                && value.getAsJsonPrimitive().isNumber()
+                && !Double.isFinite(value.getAsDouble());
     }
 }

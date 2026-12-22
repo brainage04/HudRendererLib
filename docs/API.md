@@ -2,11 +2,11 @@
 
 ## Setup
 
-HudRendererLib 1.1.1 targets Minecraft 26.3 on both loaders. The 1.0.x line is for Minecraft 26.2 and the 1.1.x line for Minecraft 26.3. See [Versions and key codes](#versions-and-key-codes) for the version table.
+HudRendererLib 2.0.0 targets Minecraft 26.3 on both loaders. The 1.0.x line is for Minecraft 26.2 and the 1.1.x and 2.0.x lines for Minecraft 26.3. See [Versions and key codes](#versions-and-key-codes) for the version table.
 
 ### Fabric Loom
 
-HudRendererLib 1.1.1 is published on Maven Central:
+HudRendererLib 2.0.0 is published on Maven Central:
 
 ```groovy
 repositories {
@@ -14,7 +14,7 @@ repositories {
 }
 
 dependencies {
-    implementation "io.github.brainage04:hudrendererlib:1.1.1"
+    implementation "io.github.brainage04:hudrendererlib:2.0.0"
 }
 ```
 
@@ -28,7 +28,7 @@ repositories {
 }
 
 dependencies {
-    implementation "io.github.brainage04:hudrendererlib-neoforge:1.1.1"
+    implementation "io.github.brainage04:hudrendererlib-neoforge:2.0.0"
 }
 ```
 
@@ -57,6 +57,8 @@ Where `ModConfig` is the name of your mod's config class.
 
 This will automatically register the config class with both AutoConfig and HudRendererLib
 and ensure the HUD Element Editor works properly after saving/loading.
+
+A subclass of `CoreSettings` needs a constructor without parameters, because Gson calls it when it loads the config. Without one, the HUD fails with an error that names the class.
 
 See the [AutoConfig wiki](https://shedaniel.gitbook.io/cloth-config/auto-config/creating-a-config-class) for details on how to create a config class.
 
@@ -215,6 +217,7 @@ The icons are hidden while any registered supplier returns true, and top-right e
 |---|---|
 | 1.0.x | 26.2 |
 | 1.1.x | 26.3 |
+| 2.0.x | 26.3 |
 
 - `registerConfigKey(Class, int, String, String)` takes an SDL3 scancode (`org.lwjgl.sdl.SDLScancode`) as its `int`, because Minecraft 26.3 reads keys through SDL3 and GLFW is not on the classpath
 - `EnumVanillaHudLayer` has `INFO_BAR_FOREGROUND`, the contextual info bar drawn over `INFO_BAR`'s background

@@ -1,7 +1,6 @@
 package io.github.brainage04.hudrendererlib.hud.core;
 
 import static io.github.brainage04.hudrendererlib.config.core.CoreSettingsIdAssigner.INVALID_ID;
-import static io.github.brainage04.hudrendererlib.config.core.CoreSettingsIdAssigner.assignIdIfUnset;
 import static io.github.brainage04.hudrendererlib.util.ConfigUtils.getConfig;
 
 import com.mojang.blaze3d.platform.InputConstants;
@@ -65,7 +64,12 @@ public class HudElementEditor extends Screen {
         for (ICoreHudElement<? extends ICoreSettingsContainer> coreHudElement :
                 HudRenderer.REGISTERED_ELEMENTS) {
             final CoreSettings settings = coreHudElement.getElementConfig().getCoreSettings();
-            assignIdIfUnset(settings);
+            if (settings.elementId == INVALID_ID) {
+                throw new IllegalStateException(
+                        settings.getClass().getName()
+                                + " needs a constructor without parameters, which Gson calls when it"
+                                + " loads the config");
+            }
             CORE_SETTINGS_ELEMENTS.put(
                     settings.elementId, new CoreSettingsElement(new ElementCorners(), settings));
         }
