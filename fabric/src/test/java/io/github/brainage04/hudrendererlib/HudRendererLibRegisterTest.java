@@ -47,6 +47,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 class HudRendererLibRegisterTest {
+    private static final Logger LOGGER =
+            (Logger) LogManager.getLogger(HudRendererLib.MOD_ID);
     private static final int DEFAULT_LIMIT = 7;
     private static final double DEFAULT_SCALE = 1.5;
     private static String file = "";
@@ -183,8 +185,20 @@ class HudRendererLibRegisterTest {
                 (definition, configClass) -> new EmptyingSerializer(onDisk, gson));
         final var holder = AutoConfig.getConfigHolder(NumberConfig.class);
         assertEquals("zombie", holder.getConfig().hidden.pattern());
-        holder.save();
+        final List<String> errors = new ArrayList<>();
+        final AbstractAppender appender = collectLog(errors);
+        try {
+            holder.save();
+        } finally {
+            LOGGER.removeAppender(appender);
+        }
         assertEquals(broken, onDisk.get());
+        assertTrue(
+                errors.stream()
+                        .anyMatch(
+                                error ->
+                                        error.contains("hudrendererlib-number-test")
+                                                && error.contains(NumberConfig.class.getName())));
 
         holder.getConfig().scale = 2;
         holder.save();
@@ -217,16 +231,7 @@ class HudRendererLibRegisterTest {
                                                 Pattern.compile(json.getAsString()))
                         .create();
         final List<String> warnings = new ArrayList<>();
-        final Logger logger = (Logger) LogManager.getLogger(HudRendererLib.MOD_ID);
-        final AbstractAppender appender =
-                new AbstractAppender("warnings", null, null, true, Property.EMPTY_ARRAY) {
-                    @Override
-                    public void append(final LogEvent event) {
-                        warnings.add(event.getMessage().getFormattedMessage());
-                    }
-                };
-        appender.start();
-        logger.addAppender(appender);
+        final AbstractAppender appender = collectLog(warnings);
         final AtomicReference<PatternConfig> onDisk =
                 new AtomicReference<>(gson.fromJson("{}", PatternConfig.class));
         final ICoreHudElement<Element> element =
@@ -287,7 +292,7 @@ class HudRendererLibRegisterTest {
         } finally {
             HudRenderer.REGISTERED_ELEMENTS.remove(element);
             HudElementEditor.populateCoreSettingsElements();
-            logger.removeAppender(appender);
+            LOGGER.removeAppender(appender);
         }
         assertTrue(
                 warnings.stream()
@@ -398,6 +403,19 @@ class HudRendererLibRegisterTest {
         } finally {
             HudRenderer.REGISTERED_ELEMENTS.removeAll(elements);
         }
+    }
+
+    private static AbstractAppender collectLog(final List<String> messages) {
+        final AbstractAppender appender =
+                new AbstractAppender("collected", null, null, true, Property.EMPTY_ARRAY) {
+                    @Override
+                    public void append(final LogEvent event) {
+                        messages.add(event.getMessage().getFormattedMessage());
+                    }
+                };
+        appender.start();
+        LOGGER.addAppender(appender);
+        return appender;
     }
 
     private static String withOverrides(final String overrides) {

@@ -59,6 +59,11 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
             FINITE.toJsonTree(repaired);
             this.serializer.serialize(repaired);
         } catch (RuntimeException exception) {
+            HudRendererLib.LOGGER.error(
+                    "Could not save config file {} of {}",
+                    this.configName,
+                    this.configClass.getName(),
+                    exception);
             throw new SerializationException(exception);
         }
     }
