@@ -109,7 +109,6 @@ class HudRendererLibRegisterTest {
         assertEquals(EnumElementAnchor.TOP_RIGHT, config.keys.coreSettings.elementAnchor);
     }
 
-    /** Reads {@link #file} as GsonConfigSerializer reads its file (cloth-config 26.3.159). */
     private record FileSerializer<T extends ConfigData>(Class<T> configClass, Supplier<T> defaults)
             implements ConfigSerializer<T> {
         @Override

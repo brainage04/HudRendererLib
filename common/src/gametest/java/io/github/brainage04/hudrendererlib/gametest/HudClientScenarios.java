@@ -519,8 +519,11 @@ public final class HudClientScenarios {
         driver.waitTicks(4);
         driver.onClient(
                 client -> {
-                    nudgeFirstElement((HudElementEditor) client.gui.screen());
-                    client.gui.screen().onClose();
+                    final HudElementEditor editor = (HudElementEditor) client.gui.screen();
+                    nudgeFirstElement(editor);
+                    editor.mouseClicked(
+                            mouse(editor.button2.getX() + 1, editor.button2.getY() + 1), false);
+                    check(client.gui.screen() == null, "Save & Close must close the editor");
                     check(
                             BEFORE_FIRST.getElementConfig().getCoreSettings().x != savedX[0],
                             "Save & Close must keep the moves");
