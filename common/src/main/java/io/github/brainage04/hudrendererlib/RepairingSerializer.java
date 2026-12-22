@@ -91,7 +91,14 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
                 return config;
             }
             final JsonElement repaired = repair(settings, this.defaults(), this.configName, false);
-            return repaired.equals(settings) ? config : TREES.fromJson(repaired, this.configClass);
+            if (repaired.equals(settings)) {
+                return config;
+            }
+            final T rebuilt = TREES.fromJson(repaired, this.configClass);
+            if (!TREES.toJsonTree(rebuilt).equals(repaired)) {
+                throw new IllegalStateException("Plain Gson drops some of the settings");
+            }
+            return rebuilt;
         } catch (RuntimeException exception) {
             // The mod's own serializer can handle a type that plain Gson cannot.
             HudRendererLib.LOGGER.warn(

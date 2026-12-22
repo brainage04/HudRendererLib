@@ -40,7 +40,6 @@ public class CoreSettings {
         this.elementName = null;
     }
 
-    /** Whether nothing is missing that drawing the element reads. */
     public boolean isComplete() {
         return this.elementName != null
                 && this.elementAnchor != null

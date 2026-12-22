@@ -195,6 +195,18 @@ class HudRendererLibRegisterTest {
     }
 
     @Test
+    void aRepairThatWouldDropSettingsKeepsTheLoadedConfig() {
+        final SubclassConfig loaded = new SubclassConfig();
+        loaded.scale = Double.NaN;
+        final ExtraSettings settings = new ExtraSettings();
+        settings.extra = 5;
+        loaded.settings = settings;
+        HudRendererLib.register(
+                SubclassConfig.class, (definition, configClass) -> new SubclassSerializer(loaded));
+        assertSame(settings, AutoConfig.getConfigHolder(SubclassConfig.class).getConfig().settings);
+    }
+
+    @Test
     void aConfigPlainGsonCannotReadLoadsWithoutItsBrokenElements() {
         final Gson gson =
                 new GsonBuilder()
@@ -238,10 +250,9 @@ class HudRendererLibRegisterTest {
                     List.of(
                             "null",
                             "{ \"coreSettings\": null }",
-                            "{ \"coreSettings\": { \"elementName\": \"Pattern\", \"enabled\":"
-                                    + " true } }",
+                            "{ \"coreSettings\": { \"elementName\": \"Pattern\" } }",
                             "{ \"coreSettings\": { \"enabled\": true, \"elementAnchor\":"
-                                + " \"TOP_LEFT\" } }",
+                                    + " \"TOP_LEFT\" } }",
                             withOverrides("null"),
                             withOverrides("{ \"padding\": null }"),
                             withOverrides("{ \"maxWidth\": null }"),
@@ -475,6 +486,22 @@ class HudRendererLibRegisterTest {
         }
     }
 
+    private record SubclassSerializer(SubclassConfig config)
+            implements ConfigSerializer<SubclassConfig> {
+        @Override
+        public void serialize(final SubclassConfig config) {}
+
+        @Override
+        public SubclassConfig deserialize() {
+            return this.config;
+        }
+
+        @Override
+        public SubclassConfig createDefault() {
+            return new SubclassConfig();
+        }
+    }
+
     private record FixedSerializer(OneWayConfig config) implements ConfigSerializer<OneWayConfig> {
         @Override
         public void serialize(final OneWayConfig config) {}
@@ -602,6 +629,20 @@ class HudRendererLibRegisterTest {
         private IShape shape;
         private String name = "default";
         private int kept;
+    }
+
+    static final class ExtraSettings extends CoreSettings {
+        private int extra;
+
+        ExtraSettings() {
+            super("Extra", true, 0, 0, EnumElementAnchor.TOP_LEFT);
+        }
+    }
+
+    @Config(name = "hudrendererlib-subclass-test")
+    static final class SubclassConfig implements ConfigData {
+        private double scale = 1;
+        private CoreSettings settings = new ExtraSettings();
     }
 
     @Config(name = "hudrendererlib-number-test")
