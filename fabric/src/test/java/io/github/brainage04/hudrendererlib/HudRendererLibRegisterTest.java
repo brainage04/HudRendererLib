@@ -214,11 +214,24 @@ class HudRendererLibRegisterTest {
     void anEmptyModuleBesideAnUnreadableOneDoesNotStopTheGame() {
         HudRendererLib.register(
                 HalfEmptyConfig.class,
-                (definition, configClass) ->
-                        new MemorySerializer<>(new HalfEmptyConfig(null), HalfEmptyConfig::new));
+                PartitioningSerializer.<HalfEmptyConfig, ConfigData>wrap(
+                        (definition, moduleClass) ->
+                                definition.name().equals("module")
+                                        ? new MemorySerializer<>(null, Module::new)
+                                        : new MemorySerializer<>(
+                                                new HiddenModule(), HiddenModule::new)));
         assertEquals(
                 DEFAULT_LIMIT,
                 AutoConfig.getConfigHolder(HalfEmptyConfig.class).getConfig().module.limits.length);
+    }
+
+    @Test
+    void anUnreadableConfigIsValidatedOnce() {
+        HudRendererLib.register(
+                CountingConfig.class,
+                (definition, configClass) ->
+                        new MemorySerializer<>(new CountingConfig(), CountingConfig::new));
+        assertEquals(1, AutoConfig.getConfigHolder(CountingConfig.class).getConfig().validations);
     }
 
     @Test
@@ -743,22 +756,24 @@ class HudRendererLibRegisterTest {
     }
 
     @Config(name = "hudrendererlib-half-empty-test")
-    static final class HalfEmptyConfig implements ConfigData {
+    static final class HalfEmptyConfig extends PartitioningSerializer.GlobalData {
+        private final HiddenModule hidden = new HiddenModule();
+        private final Module module = new Module();
+    }
+
+    @Config(name = "hidden")
+    static final class HiddenModule implements ConfigData {
         private final Pattern hidden = Pattern.compile("");
-        private final Module module;
+    }
 
-        HalfEmptyConfig() {
-            this(new Module());
-        }
+    @Config(name = "hudrendererlib-counting-test")
+    static final class CountingConfig implements ConfigData {
+        private final Pattern hidden = Pattern.compile("");
+        private int validations;
 
-        HalfEmptyConfig(final Module module) {
-            this.module = module;
-        }
-
-        /** Like the GlobalData of a partitioned config. */
         @Override
         public void validatePostLoad() {
-            this.module.validatePostLoad();
+            this.validations++;
         }
     }
 

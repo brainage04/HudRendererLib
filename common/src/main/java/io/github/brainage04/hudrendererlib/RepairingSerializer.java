@@ -13,8 +13,10 @@ import com.google.gson.reflect.TypeToken;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonWriter;
 import java.io.IOException;
+import java.util.function.Predicate;
 import me.shedaniel.autoconfig.ConfigData;
 import me.shedaniel.autoconfig.serializer.ConfigSerializer;
+import me.shedaniel.autoconfig.serializer.PartitioningSerializer;
 
 /**
  * Puts the defaults back wherever a config file left a null, a NaN or an infinite number, before
@@ -27,9 +29,13 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
     private static final Gson TREES =
             new GsonBuilder().serializeNulls().serializeSpecialFloatingPointValues().create();
 
-    /** Throws IllegalArgumentException for a NaN or an infinite number. */
-    private static final Gson FINITE =
-            new GsonBuilder().registerTypeAdapterFactory(new UnreadableTypes()).create();
+    /** Only for looking: a type that plain Gson cannot read becomes a placeholder. */
+    private static final Gson VIEWS =
+            new GsonBuilder()
+                    .serializeNulls()
+                    .serializeSpecialFloatingPointValues()
+                    .registerTypeAdapterFactory(new UnreadableTypes())
+                    .create();
 
     private final ConfigSerializer<T> serializer;
     private final Class<T> configClass;
@@ -88,21 +94,31 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
         return this.serializer.createDefault();
     }
 
-    private T repairLoaded(final T config) throws SerializationException {
+    private T repairLoaded(final T config) {
         try {
             return this.repair(config);
         } catch (RuntimeException | StackOverflowError cause) {
             // The mod's own serializer can handle a type or a cycle that plain Gson cannot.
             this.warnUnrepaired(cause);
         }
-        try {
-            // A partitioned config throws a NullPointerException here for a module left null, which
-            // AutoConfig does not catch.
-            config.validatePostLoad();
-        } catch (ConfigData.ValidationException exception) {
-            throw new SerializationException(exception);
+        if (config instanceof PartitioningSerializer.GlobalData && this.hasEmptyModule(config)) {
+            throw new IllegalStateException("A module is empty");
         }
         return config;
+    }
+
+    /** AutoConfig calls validatePostLoad on every module, and an empty one would stop the game. */
+    private boolean hasEmptyModule(final T config) {
+        try {
+            return VIEWS.toJsonTree(config)
+                    .getAsJsonObject()
+                    .asMap()
+                    .containsValue(JsonNull.INSTANCE);
+        } catch (StackOverflowError error) {
+            HudRendererLib.LOGGER.debug(
+                    "Config {} refers to itself, so its modules are not checked", this.configName);
+            return false;
+        }
     }
 
     /** Throws for a NaN, because Gson would fail only after the file is emptied. */
@@ -114,7 +130,9 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
             this.warnUnrepaired(cause);
         }
         try {
-            FINITE.toJsonTree(repaired);
+            if (contains(VIEWS.toJsonTree(repaired), RepairingSerializer::isNotFinite)) {
+                throw new IllegalArgumentException("A number is NaN or infinite");
+            }
         } catch (StackOverflowError error) {
             HudRendererLib.LOGGER.debug(
                     "Config {} refers to itself, so its numbers are not checked", this.configName);
@@ -124,7 +142,7 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
 
     private T repair(final T config) {
         final JsonElement settings = TREES.toJsonTree(config);
-        if (!isBroken(settings)) {
+        if (!contains(settings, RepairingSerializer::isBroken)) {
             return config;
         }
         final JsonElement repaired = repair(settings, this.defaults(), this.configName, false);
@@ -159,11 +177,17 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
     }
 
     private static boolean isBroken(final JsonElement value) {
+        return value.isJsonNull() || isNotFinite(value);
+    }
+
+    private static boolean contains(
+            final JsonElement value, final Predicate<JsonElement> condition) {
         return switch (value) {
             case JsonObject object ->
-                    object.asMap().values().stream().anyMatch(RepairingSerializer::isBroken);
-            case JsonArray array -> array.asList().stream().anyMatch(RepairingSerializer::isBroken);
-            default -> value.isJsonNull() || isNotFinite(value);
+                    object.asMap().values().stream().anyMatch(item -> contains(item, condition));
+            case JsonArray array ->
+                    array.asList().stream().anyMatch(item -> contains(item, condition));
+            default -> condition.test(value);
         };
     }
 
@@ -223,7 +247,7 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
         return value;
     }
 
-    /** Writes null for the types that only the mod's own serializer can handle. */
+    /** Writes a placeholder for the types that only the mod's own serializer can handle. */
     private static final class UnreadableTypes implements TypeAdapterFactory {
         @Override
         public <V> TypeAdapter<V> create(final Gson gson, final TypeToken<V> type) {
@@ -238,7 +262,7 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
             return new TypeAdapter<>() {
                 @Override
                 public void write(final JsonWriter out, final V value) throws IOException {
-                    out.nullValue();
+                    out.value("unreadable");
                 }
 
                 @Override
