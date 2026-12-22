@@ -17,6 +17,10 @@ import io.github.brainage04.hudrendererlib.util.ConfigUtils;
 import io.github.brainage04.hudrendererlib.util.EnumVanillaHudLayer;
 import io.github.brainage04.hudrendererlib.util.LayerInfo;
 import io.github.brainage04.hudrendererlib.util.TextList;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -51,6 +55,7 @@ public final class HudClientScenarios {
     private static final TextProbe TEXT = new TextProbe();
     private static final PaddedProbe PADDED = new PaddedProbe();
     private static final int PROBE_WIDTH = 80;
+    private static final String FIXTURE_CONFIG_NAME = "hudrendererlib-gametest";
     private static final int PROBE_HEIGHT = 16;
     private static int probeWidth = PROBE_WIDTH;
     private static int probeHeight = PROBE_HEIGHT;
@@ -121,6 +126,7 @@ public final class HudClientScenarios {
             editorLifecycle(driver);
             editorReplacement(driver);
             oversizedDrags(driver);
+            missingElementName(driver);
             statusEffects(driver);
             System.out.println(
                     "HUD_CLIENT_SCENARIOS_PASS: registration/order, F1, enabled, commands/keys, editor, mouse buttons, resize, modifier keys, save/undo, text wrapping, padded/unpadded anchor cycles, status effects");
@@ -691,6 +697,38 @@ public final class HudClientScenarios {
                 action);
     }
 
+    private static void missingElementName(final IDriver driver) {
+        driver.onClient(
+                client -> {
+                    ConfigUtils.saveConfigClasses();
+                    final Path file =
+                            client.gameDirectory
+                                    .toPath()
+                                    .resolve("config")
+                                    .resolve(FIXTURE_CONFIG_NAME + ".json");
+                    try {
+                        final String saved = Files.readString(file);
+                        final String nameless =
+                                saved.replaceFirst("\"elementName\": \"First\",\\s*", "");
+                        check(!nameless.equals(saved), "The config file must hold the name");
+                        Files.writeString(file, nameless);
+                        ConfigUtils.loadConfigClasses();
+                        check(
+                                "First"
+                                        .equals(
+                                                BEFORE_FIRST
+                                                        .getElementConfig()
+                                                        .getCoreSettings()
+                                                        .elementName),
+                                "An element saved without a name must load its default name");
+                        Files.writeString(file, saved);
+                        ConfigUtils.loadConfigClasses();
+                    } catch (IOException exception) {
+                        throw new UncheckedIOException(exception);
+                    }
+                });
+    }
+
     private static void anchorCycles(final IDriver driver) {
         driver.onClient(client -> client.setScreenAndShow(new HudElementEditor()));
         for (ICoreHudElement<Settings> element :
@@ -818,7 +856,7 @@ public final class HudClientScenarios {
         }
     }
 
-    @Config(name = "hudrendererlib-gametest")
+    @Config(name = FIXTURE_CONFIG_NAME)
     public static final class FixtureConfig implements ConfigData {
         public Settings first = new Settings("First", 16, 18);
         public Settings second = new Settings("Second", 16, 42);
