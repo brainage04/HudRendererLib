@@ -19,7 +19,6 @@ import io.github.brainage04.hudrendererlib.hud.core.HudElementEditor;
 import io.github.brainage04.hudrendererlib.hud.core.HudRenderer;
 import io.github.brainage04.hudrendererlib.hud.core.ICoreHudElement;
 import io.github.brainage04.hudrendererlib.util.ConfigUtils;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -29,6 +28,7 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 import me.shedaniel.autoconfig.AutoConfig;
 import me.shedaniel.autoconfig.ConfigData;
 import me.shedaniel.autoconfig.annotation.Config;
@@ -157,9 +157,10 @@ class HudRendererLibRegisterTest {
         final Gson gson =
                 new GsonBuilder()
                         .registerTypeAdapter(
-                                Instant.class,
-                                (JsonDeserializer<Instant>)
-                                        (json, type, context) -> Instant.parse(json.getAsString()))
+                                Pattern.class,
+                                (JsonDeserializer<Pattern>)
+                                        (json, type, context) ->
+                                                Pattern.compile(json.getAsString()))
                         .create();
         final List<String> warnings = new ArrayList<>();
         final Logger logger = (Logger) LogManager.getLogger(HudRendererLib.MOD_ID);
@@ -172,13 +173,13 @@ class HudRendererLibRegisterTest {
                 };
         appender.start();
         logger.addAppender(appender);
-        final AtomicReference<TimedConfig> onDisk =
-                new AtomicReference<>(gson.fromJson("{}", TimedConfig.class));
+        final AtomicReference<PatternConfig> onDisk =
+                new AtomicReference<>(gson.fromJson("{}", PatternConfig.class));
         final ICoreHudElement<Element> element =
                 new ICoreHudElement<>() {
                     @Override
                     public Element getElementConfig() {
-                        return AutoConfig.getConfigHolder(TimedConfig.class).getConfig().keys;
+                        return AutoConfig.getConfigHolder(PatternConfig.class).getConfig().keys;
                     }
 
                     @Override
@@ -189,7 +190,7 @@ class HudRendererLibRegisterTest {
                 };
         try {
             HudRendererLib.register(
-                    TimedConfig.class, (definition, configClass) -> new CustomSerializer(onDisk));
+                    PatternConfig.class, (definition, configClass) -> new CustomSerializer(onDisk));
             HudRenderer.REGISTERED_ELEMENTS.add(element);
             for (String keys :
                     List.of(
@@ -202,20 +203,22 @@ class HudRendererLibRegisterTest {
                             withOverrides("{ \"textShadows\": null }"),
                             withOverrides("{ \"textColour\": null }"),
                             withOverrides("{ \"backdropOpacity\": null }"))) {
-                final String json =
-                        "{ \"created\": \"2026-12-22T00:00:00Z\", \"keys\": " + keys + " }";
-                onDisk.set(gson.fromJson(json, TimedConfig.class));
+                final String json = "{ \"hidden\": \"zombie\", \"keys\": " + keys + " }";
+                onDisk.set(gson.fromJson(json, PatternConfig.class));
                 ConfigUtils.loadConfigClasses();
                 assertEquals(
-                        Instant.parse("2026-12-22T00:00:00Z"),
-                        AutoConfig.getConfigHolder(TimedConfig.class).getConfig().created);
+                        "zombie",
+                        AutoConfig.getConfigHolder(PatternConfig.class)
+                                .getConfig()
+                                .hidden
+                                .pattern());
                 HudRenderer.render(null, null, element);
                 assertFalse(
                         HudElementEditor.CORE_SETTINGS_ELEMENTS.values().stream()
-                                .anyMatch(each -> "Timed".equals(each.coreSettings.elementName)));
+                                .anyMatch(each -> "Pattern".equals(each.coreSettings.elementName)));
             }
-            onDisk.set(new TimedConfig());
-            onDisk.get().created = Instant.EPOCH;
+            onDisk.set(new PatternConfig());
+            onDisk.get().hidden = Pattern.compile("zombie");
             ConfigUtils.loadConfigClasses();
             assertThrows(AssertionError.class, () -> HudRenderer.render(null, null, element));
         } finally {
@@ -227,8 +230,9 @@ class HudRendererLibRegisterTest {
                 warnings.stream()
                         .anyMatch(
                                 warning ->
-                                        warning.contains("hudrendererlib-timed-test")
-                                                && warning.contains(TimedConfig.class.getName())));
+                                        warning.contains("hudrendererlib-pattern-test")
+                                                && warning.contains(
+                                                        PatternConfig.class.getName())));
     }
 
     @Test
@@ -334,7 +338,7 @@ class HudRendererLibRegisterTest {
     }
 
     private static String withOverrides(final String overrides) {
-        return "{ \"coreSettings\": { \"elementName\": \"Timed\", \"enabled\": true,"
+        return "{ \"coreSettings\": { \"elementName\": \"Pattern\", \"enabled\": true,"
                 + " \"elementAnchor\": \"TOP_LEFT\", \"elementOverrides\": "
                 + overrides
                 + " } }";
@@ -384,19 +388,19 @@ class HudRendererLibRegisterTest {
     private record Entry(String name, double size) {}
 
     /** A mod's own serializer, which reads a type that plain Gson cannot. */
-    private record CustomSerializer(AtomicReference<TimedConfig> onDisk)
-            implements ConfigSerializer<TimedConfig> {
+    private record CustomSerializer(AtomicReference<PatternConfig> onDisk)
+            implements ConfigSerializer<PatternConfig> {
         @Override
-        public void serialize(final TimedConfig config) {}
+        public void serialize(final PatternConfig config) {}
 
         @Override
-        public TimedConfig deserialize() {
+        public PatternConfig deserialize() {
             return this.onDisk.get();
         }
 
         @Override
-        public TimedConfig createDefault() {
-            return new TimedConfig();
+        public PatternConfig createDefault() {
+            return new PatternConfig();
         }
     }
 
@@ -529,9 +533,9 @@ class HudRendererLibRegisterTest {
         private int kept;
     }
 
-    @Config(name = "hudrendererlib-timed-test")
-    static final class TimedConfig implements ConfigData {
-        private Instant created;
+    @Config(name = "hudrendererlib-pattern-test")
+    static final class PatternConfig implements ConfigData {
+        private Pattern hidden;
         private Element keys = new Element();
     }
 
