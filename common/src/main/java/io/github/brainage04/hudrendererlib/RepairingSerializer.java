@@ -14,9 +14,9 @@ import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonWriter;
 import java.io.IOException;
 import java.util.function.Predicate;
+import me.shedaniel.autoconfig.AutoConfig;
 import me.shedaniel.autoconfig.ConfigData;
 import me.shedaniel.autoconfig.serializer.ConfigSerializer;
-import me.shedaniel.autoconfig.serializer.PartitioningSerializer;
 
 /**
  * Puts the defaults back wherever a config file left a null, a NaN or an infinite number, before
@@ -32,7 +32,6 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
     /** Only for looking: a type that plain Gson cannot read becomes a placeholder. */
     private static final Gson VIEWS =
             new GsonBuilder()
-                    .serializeNulls()
                     .serializeSpecialFloatingPointValues()
                     .registerTypeAdapterFactory(new UnreadableTypes())
                     .create();
@@ -40,6 +39,7 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
     private final ConfigSerializer<T> serializer;
     private final Class<T> configClass;
     private final String configName;
+    private boolean skipFile;
 
     private RepairingSerializer(
             final ConfigSerializer<T> serializer,
@@ -50,11 +50,34 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
         this.configName = configName;
     }
 
-    static <T extends ConfigData> ConfigSerializer.Factory<T> wrap(
-            final ConfigSerializer.Factory<T> factory) {
-        return (definition, configClass) ->
-                new RepairingSerializer<>(
-                        factory.create(definition, configClass), configClass, definition.name());
+    /**
+     * AutoConfig lets an exception from the mod's validatePostLoad through, which would stop the
+     * game. A value that could not be repaired causes one, so the defaults are used instead.
+     */
+    static <T extends ConfigData> void register(
+            final Class<T> configClass, final ConfigSerializer.Factory<T> factory) {
+        try {
+            AutoConfig.register(configClass, wrap(factory, false));
+        } catch (RuntimeException exception) {
+            HudRendererLib.LOGGER.error(
+                    "Could not load the config of {}, using the defaults",
+                    configClass.getName(),
+                    exception);
+            AutoConfig.register(configClass, wrap(factory, true));
+        }
+    }
+
+    private static <T extends ConfigData> ConfigSerializer.Factory<T> wrap(
+            final ConfigSerializer.Factory<T> factory, final boolean skipFile) {
+        return (definition, configClass) -> {
+            final RepairingSerializer<T> serializer =
+                    new RepairingSerializer<>(
+                            factory.create(definition, configClass),
+                            configClass,
+                            definition.name());
+            serializer.skipFile = skipFile;
+            return serializer;
+        };
     }
 
     @Override
@@ -75,6 +98,11 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
 
     @Override
     public T deserialize() throws SerializationException {
+        if (this.skipFile) {
+            this.skipFile = false;
+            throw new SerializationException(
+                    new IllegalStateException("The mod rejected its config file"));
+        }
         try {
             final T config = this.serializer.deserialize();
             if (config != null) {
@@ -101,24 +129,7 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
             // The mod's own serializer can handle a type or a cycle that plain Gson cannot.
             this.warnUnrepaired(cause);
         }
-        if (config instanceof PartitioningSerializer.GlobalData && this.hasEmptyModule(config)) {
-            throw new IllegalStateException("A module is empty");
-        }
         return config;
-    }
-
-    /** AutoConfig calls validatePostLoad on every module, and an empty one would stop the game. */
-    private boolean hasEmptyModule(final T config) {
-        try {
-            return VIEWS.toJsonTree(config)
-                    .getAsJsonObject()
-                    .asMap()
-                    .containsValue(JsonNull.INSTANCE);
-        } catch (StackOverflowError error) {
-            HudRendererLib.LOGGER.debug(
-                    "Config {} refers to itself, so its modules are not checked", this.configName);
-            return false;
-        }
     }
 
     /** Throws for a NaN, because Gson would fail only after the file is emptied. */

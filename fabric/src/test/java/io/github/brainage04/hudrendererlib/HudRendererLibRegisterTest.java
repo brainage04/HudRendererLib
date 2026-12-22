@@ -216,13 +216,28 @@ class HudRendererLibRegisterTest {
                 HalfEmptyConfig.class,
                 PartitioningSerializer.<HalfEmptyConfig, ConfigData>wrap(
                         (definition, moduleClass) ->
-                                definition.name().equals("module")
+                                definition.name().endsWith("/module")
                                         ? new MemorySerializer<>(null, Module::new)
                                         : new MemorySerializer<>(
                                                 new HiddenModule(), HiddenModule::new)));
         assertEquals(
                 DEFAULT_LIMIT,
                 AutoConfig.getConfigHolder(HalfEmptyConfig.class).getConfig().module.limits.length);
+    }
+
+    @Test
+    void aMissingSettingTheModValidatesLoadsTheDefaults() {
+        final ValidatedConfig broken = new ValidatedConfig();
+        broken.module = null;
+        final MemorySerializer<ValidatedConfig> serializer =
+                new MemorySerializer<>(broken, ValidatedConfig::new);
+        HudRendererLib.register(ValidatedConfig.class, (definition, configClass) -> serializer);
+        final var holder = AutoConfig.getConfigHolder(ValidatedConfig.class);
+        assertEquals(DEFAULT_LIMIT, holder.getConfig().module.limits.length);
+        assertNull(serializer.written.get());
+
+        ConfigUtils.loadConfigClasses();
+        assertEquals(DEFAULT_LIMIT, holder.getConfig().module.limits.length);
     }
 
     @Test
@@ -764,6 +779,17 @@ class HudRendererLibRegisterTest {
     @Config(name = "hidden")
     static final class HiddenModule implements ConfigData {
         private final Pattern hidden = Pattern.compile("");
+    }
+
+    @Config(name = "hudrendererlib-validated-test")
+    static final class ValidatedConfig implements ConfigData {
+        private final Pattern hidden = Pattern.compile("");
+        private Module module = new Module();
+
+        @Override
+        public void validatePostLoad() {
+            this.module.validatePostLoad();
+        }
     }
 
     @Config(name = "hudrendererlib-counting-test")
