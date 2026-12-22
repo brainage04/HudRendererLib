@@ -24,8 +24,6 @@ tasks.named('publishToMavenCentral') {
 	dependsOn ':neoforge:publishMavenJavaPublicationToCentralRepository'
 }
 
-fabricApi { configureDataGeneration { client = true } }
-
 dependencies {
 	// ModMenu: compile-only so the published POM does not force an optional integration (and a non-Central repository) on consumers.
 	compileOnly("com.terraformersmc:modmenu:${rootProject.modmenu_version}") { exclude group: "net.fabricmc.fabric-api" }

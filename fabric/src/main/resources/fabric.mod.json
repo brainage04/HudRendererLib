@@ -19,9 +19,6 @@
 		"main": [
 			"io.github.brainage04.hudrendererlib.fabric.HudRendererLibFabric"
 		],
-		"fabric-datagen": [
-			"io.github.brainage04.hudrendererlib.datagen.DataGenerator"
-		],
 		"modmenu": [
 			"io.github.brainage04.hudrendererlib.modmenu.ModMenuIntegration"
 		]

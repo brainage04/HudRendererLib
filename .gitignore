@@ -48,4 +48,3 @@ replay_*.log
 
 # other
 
-src/main/generated/.cache
