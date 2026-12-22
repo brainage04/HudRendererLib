@@ -81,15 +81,16 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
                     HudRendererLib.LOGGER.warn(
                             "Config value {} is missing or unknown, using the default", name);
                     Utils.setUnsafely(field, settings, defaultValue);
-                } else if (value.getClass() == defaultValue.getClass() && isHudSettings(value)) {
+                } else if (value.getClass() == defaultValue.getClass() && isSettings(value)) {
                     fillNulls(value, defaultValue, name);
                 }
             }
         }
     }
 
-    private static boolean isHudSettings(final Object value) {
-        return value instanceof ICoreSettingsContainer
+    private static boolean isSettings(final Object value) {
+        return value instanceof ConfigData
+                || value instanceof ICoreSettingsContainer
                 || value instanceof CoreSettings
                 || value instanceof ElementOverrides;
     }

@@ -72,21 +72,22 @@ class HudRendererLibRegisterTest {
     }
 
     @Test
-    void anEmptyModuleOfAPartitionedConfigLoadsItsDefaults() {
+    void brokenModulesOfAPartitionedConfigLoadTheirDefaults() {
         file = "";
         HudRendererLib.register(
                 PartitionedConfig.class,
                 PartitioningSerializer.<PartitionedConfig, Module>wrap(
                         (definition, moduleClass) ->
                                 new FileSerializer<>(moduleClass, Module::new)));
+        assertEquals(DEFAULT_LIMIT, partitionedLimits());
 
-        assertEquals(
-                EnumElementAnchor.TOP_RIGHT,
-                AutoConfig.getConfigHolder(PartitionedConfig.class)
-                        .getConfig()
-                        .module
-                        .coreSettings
-                        .elementAnchor);
+        file = "{ \"limits\": null }";
+        AutoConfig.getConfigHolder(PartitionedConfig.class).load();
+        assertEquals(DEFAULT_LIMIT, partitionedLimits());
+    }
+
+    private static int partitionedLimits() {
+        return AutoConfig.getConfigHolder(PartitionedConfig.class).getConfig().module.limits.length;
     }
 
     private static HudConfig load(final String json) {
@@ -147,9 +148,16 @@ class HudRendererLibRegisterTest {
     }
 
     @Config(name = "module")
-    static final class Module extends Element implements ConfigData {}
+    static final class Module implements ConfigData {
+        private int[] limits = new int[DEFAULT_LIMIT];
 
-    static class Element implements ICoreSettingsContainer {
+        @Override
+        public void validatePostLoad() {
+            this.limits = this.limits.clone();
+        }
+    }
+
+    static final class Element implements ICoreSettingsContainer {
         CoreSettings coreSettings =
                 new CoreSettings("Keys", true, 5, 5, EnumElementAnchor.TOP_RIGHT);
         EnumFormat format = EnumFormat.BOTH;

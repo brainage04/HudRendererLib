@@ -499,7 +499,6 @@ public final class HudClientScenarios {
                     settings.enabled = !savedEnabled;
                     client.setScreenAndShow(new HudElementEditor());
                     settings.x = savedX + 37;
-                    // what a death screen or a disconnect does: removed() without onClose()
                     client.setScreenAndShow(null);
                     check(
                             BEFORE_FIRST.getElementConfig().getCoreSettings().x == savedX,
