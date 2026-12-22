@@ -67,9 +67,6 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
 
     private static void repair(
             final Object settings, final Object defaults, final String settingsName) {
-        if (settings instanceof CoreSettings coreSettings) {
-            CoreSettingsIdAssigner.assignIdIfUnset(coreSettings);
-        }
         for (Class<?> type = defaults.getClass();
                 type != Object.class;
                 type = type.getSuperclass()) {
@@ -78,13 +75,17 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
                         || Modifier.isTransient(field.getModifiers())) {
                     continue;
                 }
+                final Object value = Utils.getUnsafely(field, settings);
+                if (value instanceof ICoreSettingsContainer container
+                        && container.getCoreSettings() != null) {
+                    CoreSettingsIdAssigner.assignIdIfUnset(container.getCoreSettings());
+                }
                 final Object defaultValue = Utils.getUnsafely(field, defaults);
                 if (defaultValue == null) {
                     continue;
                 }
 
                 final String name = settingsName + "." + field.getName();
-                final Object value = Utils.getUnsafely(field, settings);
                 if (value == null) {
                     HudRendererLib.LOGGER.warn(
                             "Config value {} is missing or unknown, using the default", name);
