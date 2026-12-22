@@ -55,7 +55,8 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
     public void serialize(final T config) throws SerializationException {
         try {
             final T repaired = this.repair(config);
-            requireFinite(repaired);
+            // Fails here on a NaN, because Gson would fail only after the file is emptied.
+            FINITE.toJsonTree(repaired);
             this.serializer.serialize(repaired);
         } catch (RuntimeException exception) {
             throw new SerializationException(exception);
@@ -99,15 +100,6 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
                     this.configClass.getName(),
                     exception);
             return config;
-        }
-    }
-
-    /** Fails before the file is opened, because Gson fails only after the file is emptied. */
-    private static void requireFinite(final Object config) {
-        try {
-            FINITE.toJsonTree(config);
-        } catch (UnsupportedOperationException exception) {
-            HudRendererLib.LOGGER.debug("Plain Gson cannot write {}", config, exception);
         }
     }
 
@@ -190,21 +182,25 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
     private static final class UnreadableTypes implements TypeAdapterFactory {
         @Override
         public <V> TypeAdapter<V> create(final Gson gson, final TypeToken<V> type) {
-            try {
-                return gson.getDelegateAdapter(this, type);
-            } catch (RuntimeException exception) {
-                return new TypeAdapter<>() {
-                    @Override
-                    public void write(final JsonWriter out, final V value) throws IOException {
-                        out.nullValue();
-                    }
-
-                    @Override
-                    public V read(final JsonReader in) {
-                        throw new UnsupportedOperationException();
-                    }
-                };
+            // Gson has an adapter for Class, which throws only when it writes.
+            if (type.getRawType() != Class.class) {
+                try {
+                    return gson.getDelegateAdapter(this, type);
+                } catch (RuntimeException exception) {
+                    HudRendererLib.LOGGER.debug("Plain Gson cannot write {}", type, exception);
+                }
             }
+            return new TypeAdapter<>() {
+                @Override
+                public void write(final JsonWriter out, final V value) throws IOException {
+                    out.nullValue();
+                }
+
+                @Override
+                public V read(final JsonReader in) {
+                    throw new UnsupportedOperationException();
+                }
+            };
         }
     }
 }

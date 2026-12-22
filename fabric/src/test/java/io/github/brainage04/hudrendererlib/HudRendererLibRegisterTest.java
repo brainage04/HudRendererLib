@@ -164,6 +164,13 @@ class HudRendererLibRegisterTest {
                                         (pattern, type, context) ->
                                                 new JsonPrimitive(pattern.pattern()))
                         .registerTypeAdapter(
+                                Class.class,
+                                (JsonSerializer<Class<?>>)
+                                        (kind, type, context) -> new JsonPrimitive(kind.getName()))
+                        .registerTypeAdapter(
+                                Class.class,
+                                (JsonDeserializer<Class<?>>) (json, type, context) -> Pattern.class)
+                        .registerTypeAdapter(
                                 Pattern.class,
                                 (JsonDeserializer<Pattern>)
                                         (json, type, context) ->
@@ -599,6 +606,7 @@ class HudRendererLibRegisterTest {
 
     @Config(name = "hudrendererlib-number-test")
     static final class NumberConfig implements ConfigData {
+        private Class<?> kind = Pattern.class;
         private Pattern hidden = Pattern.compile("");
         private int limit;
         private double scale = 1;
