@@ -197,6 +197,8 @@ class HudRendererLibRegisterTest {
                             "null",
                             "{ \"coreSettings\": null }",
                             "{ \"coreSettings\": { \"enabled\": true } }",
+                            "{ \"coreSettings\": { \"enabled\": true, \"elementAnchor\":"
+                                + " \"TOP_LEFT\" } }",
                             withOverrides("null"),
                             withOverrides("{ \"padding\": null }"),
                             withOverrides("{ \"maxWidth\": null }"),
@@ -215,7 +217,13 @@ class HudRendererLibRegisterTest {
                 HudRenderer.render(null, null, element);
                 assertFalse(
                         HudElementEditor.CORE_SETTINGS_ELEMENTS.values().stream()
-                                .anyMatch(each -> "Pattern".equals(each.coreSettings.elementName)));
+                                .anyMatch(
+                                        each ->
+                                                each.coreSettings.elementName == null
+                                                        || "Pattern"
+                                                                .equals(
+                                                                        each.coreSettings
+                                                                                .elementName)));
             }
             onDisk.set(new PatternConfig());
             onDisk.get().hidden = Pattern.compile("zombie");

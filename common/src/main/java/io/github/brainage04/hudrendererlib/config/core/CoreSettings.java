@@ -42,7 +42,8 @@ public class CoreSettings {
 
     /** Whether nothing is missing that drawing the element reads. */
     public boolean isComplete() {
-        return this.elementAnchor != null
+        return this.elementName != null
+                && this.elementAnchor != null
                 && this.elementOverrides != null
                 && this.elementOverrides.isComplete();
     }
