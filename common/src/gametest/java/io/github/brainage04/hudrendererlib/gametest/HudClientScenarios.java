@@ -1,6 +1,7 @@
 package io.github.brainage04.hudrendererlib.gametest;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.Window;
 import io.github.brainage04.hudrendererlib.HudRendererLib;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettingsIdAssigner;
@@ -16,6 +17,10 @@ import io.github.brainage04.hudrendererlib.util.ConfigUtils;
 import io.github.brainage04.hudrendererlib.util.EnumVanillaHudLayer;
 import io.github.brainage04.hudrendererlib.util.LayerInfo;
 import io.github.brainage04.hudrendererlib.util.TextList;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -49,6 +54,12 @@ public final class HudClientScenarios {
     private static boolean collectOrder;
     private static final TextProbe TEXT = new TextProbe();
     private static final PaddedProbe PADDED = new PaddedProbe();
+    private static final int PROBE_WIDTH = 80;
+    private static final String FIXTURE_CONFIG_NAME = "hudrendererlib-gametest";
+    private static final int PROBE_HEIGHT = 16;
+    private static int probeWidth = PROBE_WIDTH;
+    private static int probeHeight = PROBE_HEIGHT;
+    private static boolean probeIgnoresPadding;
     private static final boolean[] HIDE_EFFECTS = {false};
 
     private HudClientScenarios() {}
@@ -113,6 +124,8 @@ public final class HudClientScenarios {
             anchorCycles(driver);
             editorLifecycle(driver);
             editorReplacement(driver);
+            oversizedDrags(driver);
+            missingElementName(driver);
             statusEffects(driver);
             System.out.println(
                     "HUD_CLIENT_SCENARIOS_PASS: registration/order, F1, enabled, commands/keys, editor, mouse buttons, resize, modifier keys, save/undo, text wrapping, padded/unpadded anchor cycles, status effects");
@@ -560,6 +573,161 @@ public final class HudClientScenarios {
         check(settings.x != oldX, "The arrow key must move the clicked element");
     }
 
+    private static void oversizedDrags(final IDriver driver) {
+        driver.onClient(
+                client -> {
+                    ConfigUtils.saveConfigClasses();
+                    client.setScreenAndShow(new HudElementEditor());
+                });
+        oversizedDrags(driver, PADDED);
+        driver.onClient(client -> probeIgnoresPadding = true);
+        oversizedDrags(driver, BEFORE_FIRST);
+        driver.onClient(
+                client ->
+                        client.player.addEffect(
+                                new MobEffectInstance(
+                                        MobEffects.SPEED,
+                                        MobEffectInstance.INFINITE_DURATION,
+                                        0,
+                                        false,
+                                        false,
+                                        true)));
+        oversizedDrag(driver, PADDED, EnumElementAnchor.TOP_RIGHT, 7);
+        driver.onClient(
+                client -> {
+                    probeWidth = PROBE_WIDTH;
+                    probeHeight = PROBE_HEIGHT;
+                    probeIgnoresPadding = false;
+                    ((HudElementEditor) client.gui.screen()).closeWithoutSaving();
+                });
+    }
+
+    private static void oversizedDrags(
+            final IDriver driver, final ICoreHudElement<Settings> element) {
+        for (EnumElementAnchor anchor : EnumElementAnchor.values()) {
+            for (int overflow : new int[] {-3, -1, 0, 7}) {
+                oversizedDrag(driver, element, anchor, overflow);
+            }
+        }
+    }
+
+    private static void oversizedDrag(
+            final IDriver driver,
+            final ICoreHudElement<Settings> element,
+            final EnumElementAnchor anchor,
+            final int overflow) {
+        driver.onClient(
+                client -> {
+                    for (ICoreHudElement<? extends ICoreSettingsContainer> other :
+                            HudRenderer.REGISTERED_ELEMENTS) {
+                        other.getElementConfig().getCoreSettings().enabled = other == element;
+                    }
+                    probeWidth = HudRenderer.getScaledWidth() + overflow;
+                    probeHeight = HudRenderer.getScaledHeight() + overflow;
+                    final CoreSettings settings = element.getElementConfig().getCoreSettings();
+                    settings.elementAnchor = anchor;
+                    settings.x = 0;
+                    settings.y = 0;
+                });
+        driver.waitTicks(2);
+        driver.onClient(
+                client -> {
+                    final HudElementEditor editor = (HudElementEditor) client.gui.screen();
+                    final int x = editor.width / 2;
+                    final int y = editor.height / 2;
+                    moveMouse(client, x, y);
+                    pressMouse(client, InputConstants.PRESS);
+                    check(
+                            editor.selectedElementIndex
+                                    == element.getElementConfig().getCoreSettings().elementId,
+                            "Clicking an element larger than the screen must select it");
+                    moveMouse(client, x + 100, y + 100);
+                    pressMouse(client, InputConstants.RELEASE);
+                    if (client.player.hasEffect(MobEffects.SPEED)) {
+                        final CoreSettings settings = element.getElementConfig().getCoreSettings();
+                        final int shownY = HudRenderer.getPosY(settings, probeHeight);
+                        client.player.removeEffect(MobEffects.SPEED);
+                        check(
+                                HudRenderer.getPosY(settings, probeHeight) < shownY,
+                                "The effect icon must have moved the dragged element down");
+                    }
+                });
+        driver.waitTicks(2);
+        driver.onClient(
+                client -> {
+                    final CoreSettings settings = element.getElementConfig().getCoreSettings();
+                    final ElementCorners bounds =
+                            HudElementEditor.CORE_SETTINGS_ELEMENTS.get(settings.elementId).corners;
+                    final int margin = ConfigUtils.getConfig().screenMargin;
+                    final int right = HudRenderer.getScaledWidth() - margin;
+                    final int bottom = HudRenderer.getScaledHeight() - margin;
+                    check(
+                            (bounds.left == margin || bounds.right == right)
+                                    && (bounds.top == margin || bounds.bottom == bottom),
+                            "An element larger than the screen must keep an edge on the margin: "
+                                    + settings.elementName
+                                    + ", "
+                                    + anchor
+                                    + ", overflow "
+                                    + overflow
+                                    + ", "
+                                    + bounds.left
+                                    + " "
+                                    + bounds.top
+                                    + " "
+                                    + bounds.right
+                                    + " "
+                                    + bounds.bottom);
+                });
+    }
+
+    private static void moveMouse(final Minecraft client, final int x, final int y) {
+        final Window window = client.getWindow();
+        final double windowX = (double) x * window.getScreenWidth() / window.getGuiScaledWidth();
+        final double windowY = (double) y * window.getScreenHeight() / window.getGuiScaledHeight();
+        client.mouseHandler.onMove(window.handle(), windowX, windowY, 0, 0);
+        client.mouseHandler.handleAccumulatedMovement();
+    }
+
+    private static void pressMouse(final Minecraft client, final int action) {
+        client.mouseHandler.onButton(
+                client.getWindow().handle(),
+                new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0),
+                action);
+    }
+
+    private static void missingElementName(final IDriver driver) {
+        driver.onClient(
+                client -> {
+                    ConfigUtils.saveConfigClasses();
+                    final Path file =
+                            client.gameDirectory
+                                    .toPath()
+                                    .resolve("config")
+                                    .resolve(FIXTURE_CONFIG_NAME + ".json");
+                    try {
+                        final String saved = Files.readString(file);
+                        final String nameless =
+                                saved.replaceFirst("\"elementName\": \"First\",\\s*", "");
+                        check(!nameless.equals(saved), "The config file must hold the name");
+                        Files.writeString(file, nameless);
+                        ConfigUtils.loadConfigClasses();
+                        check(
+                                "First"
+                                        .equals(
+                                                BEFORE_FIRST
+                                                        .getElementConfig()
+                                                        .getCoreSettings()
+                                                        .elementName),
+                                "An element saved without a name must load its default name");
+                        Files.writeString(file, saved);
+                        ConfigUtils.loadConfigClasses();
+                    } catch (IOException exception) {
+                        throw new UncheckedIOException(exception);
+                    }
+                });
+    }
+
     private static void anchorCycles(final IDriver driver) {
         driver.onClient(client -> client.setScreenAndShow(new HudElementEditor()));
         for (ICoreHudElement<Settings> element :
@@ -638,6 +806,11 @@ public final class HudClientScenarios {
                         check(
                                 HudRenderer.getPosY(settings, 16) == base + 21,
                                 "Visible effect icons must shift top-right elements");
+                        config.adjustTopRightElementsWithStatusEffectsAmount = -21;
+                        check(
+                                HudRenderer.getPosY(settings, 16) == base,
+                                "A negative effect icon amount must not lift top-right elements");
+                        config.adjustTopRightElementsWithStatusEffectsAmount = 21;
                         HIDE_EFFECTS[0] = true;
                         check(
                                 HudRendererLib.shouldHideVanillaStatusEffects(),
@@ -682,7 +855,7 @@ public final class HudClientScenarios {
         }
     }
 
-    @Config(name = "hudrendererlib-gametest")
+    @Config(name = FIXTURE_CONFIG_NAME)
     public static final class FixtureConfig implements ConfigData {
         public Settings first = new Settings("First", 16, 18);
         public Settings second = new Settings("Second", 16, 42);
@@ -740,14 +913,15 @@ public final class HudClientScenarios {
         public void render(final GuiGraphicsExtractor graphics, final DeltaTracker deltaTracker) {
             final CoreSettings settings = this.getElementConfig().getCoreSettings();
             final int padding = HudRendererLib.getPadding(settings);
-            final int x = HudRenderer.getPosX(settings, 80);
-            int y = HudRenderer.getPosY(settings, 16);
+            final int x = HudRenderer.getPosX(settings, probeWidth);
+            int y = HudRenderer.getPosY(settings, probeHeight);
             switch (settings.elementAnchor) {
                 case BOTTOM_LEFT, BOTTOM, BOTTOM_RIGHT -> y -= padding * 2;
                 case LEFT, CENTER, RIGHT -> y -= padding;
             }
             final ElementCorners bounds =
-                    HudRenderer.getCornersWithPadding(x, y, x + 80, y + 16, settings);
+                    HudRenderer.getCornersWithPadding(
+                            x, y, x + probeWidth, y + probeHeight, settings);
             bounds.bottom += padding * 2;
             HudRenderer.setElementBounds(settings, bounds);
             graphics.fill(bounds.left, bounds.top, bounds.right, bounds.bottom, 0x80000000);
@@ -790,10 +964,20 @@ public final class HudClientScenarios {
                 ORDER.add(this.label);
             }
             final CoreSettings settings = this.getElementConfig().getCoreSettings();
-            final int x = HudRenderer.getPosX(settings, 80);
-            final int y = HudRenderer.getPosY(settings, 16);
-            HudRenderer.setElementBounds(settings, x, y, x + 80, y + 16);
-            graphics.fill(x, y, x + 80, y + 16, 0x80000000);
+            final int x =
+                    probeIgnoresPadding
+                            ? settings.x
+                                    + HudRenderer.getXOffsetNoPadding(
+                                            settings.elementAnchor, probeWidth)
+                            : HudRenderer.getPosX(settings, probeWidth);
+            final int y =
+                    probeIgnoresPadding
+                            ? settings.y
+                                    + HudRenderer.getYOffsetNoPadding(
+                                            settings.elementAnchor, probeHeight)
+                            : HudRenderer.getPosY(settings, probeHeight);
+            HudRenderer.setElementBounds(settings, x, y, x + probeWidth, y + probeHeight);
+            graphics.fill(x, y, x + probeWidth, y + probeHeight, 0x80000000);
             graphics.text(Minecraft.getInstance().font, this.label, x + 2, y + 2, 0xFFFFFFFF);
         }
     }
