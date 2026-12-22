@@ -2,11 +2,11 @@
 
 ## Setup
 
-HudRendererLib 1.1.0 targets Minecraft 26.3 on both loaders. The 1.0.x line is for Minecraft 26.2 and the 1.1.x line for Minecraft 26.3. See [Versions and key codes](#versions-and-key-codes) for the version table.
+HudRendererLib 1.1.1 targets Minecraft 26.3 on both loaders. The 1.0.x line is for Minecraft 26.2 and the 1.1.x line for Minecraft 26.3. See [Versions and key codes](#versions-and-key-codes) for the version table.
 
 ### Fabric Loom
 
-HudRendererLib 1.1.0 is published on Maven Central:
+HudRendererLib 1.1.1 is published on Maven Central:
 
 ```groovy
 repositories {
@@ -14,7 +14,7 @@ repositories {
 }
 
 dependencies {
-    implementation "io.github.brainage04:hudrendererlib:1.1.0"
+    implementation "io.github.brainage04:hudrendererlib:1.1.1"
 }
 ```
 
@@ -28,7 +28,7 @@ repositories {
 }
 
 dependencies {
-    implementation "io.github.brainage04:hudrendererlib-neoforge:1.1.0"
+    implementation "io.github.brainage04:hudrendererlib-neoforge:1.1.1"
 }
 ```
 
