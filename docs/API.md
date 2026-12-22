@@ -219,6 +219,7 @@ The icons are hidden while any registered supplier returns true, and top-right e
 |---|---|
 | 1.0.x | 26.2 |
 | 1.1.x | 26.3 |
+| 2.0.x | 26.3 |
 
 - `registerConfigKey(Class, int, String, String)` takes an SDL3 scancode (`org.lwjgl.sdl.SDLScancode`) as its `int`, because Minecraft 26.3 reads keys through SDL3 and GLFW is not on the classpath
 - `EnumVanillaHudLayer` has `INFO_BAR_FOREGROUND`, the contextual info bar drawn over `INFO_BAR`'s background
