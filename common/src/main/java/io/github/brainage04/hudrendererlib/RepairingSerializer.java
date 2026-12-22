@@ -12,6 +12,7 @@ import com.google.gson.TypeAdapterFactory;
 import com.google.gson.reflect.TypeToken;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonWriter;
+import io.github.brainage04.hudrendererlib.util.ConfigUtils;
 import java.io.IOException;
 import java.util.function.Predicate;
 import me.shedaniel.autoconfig.ConfigData;
@@ -145,6 +146,7 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
     }
 
     private void warnUnrepaired(final Throwable cause) {
+        ConfigUtils.addUnrepairedConfig(this.configName, this.configClass);
         HudRendererLib.LOGGER.warn(
                 "Config file {} of {} has settings that plain Gson cannot read back, so broken values in it are not repaired. HUD elements without complete settings are not drawn",
                 this.configName,

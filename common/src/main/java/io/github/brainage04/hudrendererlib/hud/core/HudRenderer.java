@@ -9,9 +9,12 @@ import io.github.brainage04.hudrendererlib.config.core.CoreSettingsIdAssigner;
 import io.github.brainage04.hudrendererlib.config.core.ElementCorners;
 import io.github.brainage04.hudrendererlib.config.core.EnumElementAnchor;
 import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
+import io.github.brainage04.hudrendererlib.util.ConfigUtils;
 import io.github.brainage04.hudrendererlib.util.TextList;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -25,6 +28,7 @@ public class HudRenderer {
 
     public static final List<ICoreHudElement<? extends ICoreSettingsContainer>>
             REGISTERED_ELEMENTS = new ArrayList<>();
+    private static final Set<ICoreHudElement<?>> SKIPPED_ELEMENTS = new HashSet<>();
 
     public static void renderElement(
             final Font renderer,
@@ -177,6 +181,7 @@ public class HudRenderer {
         final ICoreSettingsContainer config = coreHudElement.getElementConfig();
         final CoreSettings settings = config == null ? null : config.getCoreSettings();
         if (settings == null) {
+            warnSkipped(coreHudElement);
             return null;
         }
         if (settings.elementId == CoreSettingsIdAssigner.INVALID_ID) {
@@ -185,7 +190,20 @@ public class HudRenderer {
                             + " needs a constructor without parameters, which Gson calls when it"
                             + " loads the config");
         }
-        return settings.isComplete() ? settings : null;
+        if (!settings.isComplete()) {
+            warnSkipped(coreHudElement);
+            return null;
+        }
+        return settings;
+    }
+
+    private static void warnSkipped(final ICoreHudElement<?> coreHudElement) {
+        if (SKIPPED_ELEMENTS.add(coreHudElement)) {
+            HudRendererLib.LOGGER.warn(
+                    "HUD element {} is not drawn, because some of its settings are missing. Config files that could not be repaired: {}",
+                    coreHudElement.getClass().getName(),
+                    ConfigUtils.unrepairedConfigs());
+        }
     }
 
     public static void render(

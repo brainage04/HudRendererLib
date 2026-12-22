@@ -4,6 +4,7 @@ import io.github.brainage04.hudrendererlib.config.core.HudRendererLibConfig;
 import io.github.brainage04.hudrendererlib.hud.core.HudElementEditor;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.TreeSet;
 import me.shedaniel.autoconfig.AutoConfig;
 import me.shedaniel.autoconfig.ConfigData;
 import me.shedaniel.autoconfig.ConfigHolder;
@@ -11,6 +12,7 @@ import net.minecraft.world.InteractionResult;
 
 public class ConfigUtils {
     private static final Set<Class<? extends ConfigData>> configClasses = new HashSet<>();
+    private static final Set<String> unrepairedConfigs = new TreeSet<>();
 
     public static void addConfigClass(final Class<? extends ConfigData> configClass) {
         configClasses.add(configClass);
@@ -22,6 +24,15 @@ public class ConfigUtils {
         HudElementEditor.populateCoreSettingsElements();
 
         return InteractionResult.SUCCESS;
+    }
+
+    public static void addUnrepairedConfig(
+            final String configName, final Class<? extends ConfigData> configClass) {
+        unrepairedConfigs.add(configName + " of " + configClass.getName());
+    }
+
+    public static Set<String> unrepairedConfigs() {
+        return unrepairedConfigs;
     }
 
     public static HudRendererLibConfig getConfig() {

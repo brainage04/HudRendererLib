@@ -390,6 +390,12 @@ class HudRendererLibRegisterTest {
             HudElementEditor.populateCoreSettingsElements();
             LOGGER.removeAppender(appender);
         }
+        final List<String> skipped =
+                warnings.stream().filter(warning -> warning.startsWith("HUD element")).toList();
+        assertEquals(1, skipped.size());
+        assertTrue(skipped.getFirst().contains(element.getClass().getName()));
+        assertTrue(skipped.getFirst().contains("hudrendererlib-pattern-test"));
+        assertTrue(skipped.getFirst().contains(PatternConfig.class.getName()));
         assertTrue(
                 warnings.stream()
                         .anyMatch(
