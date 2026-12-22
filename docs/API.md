@@ -60,6 +60,8 @@ and ensure the HUD Element Editor works properly after saving/loading.
 
 From version 2.0.0, a subclass of `CoreSettings` needs a constructor without parameters, because Gson calls it when it loads the config. Without one, the HUD fails with an error that names the class.
 
+HudRendererLib replaces missing, unknown and non-finite values in a config with their defaults when it loads the file. From version 2.0.0, it can only do that when plain Gson can read every field of the config class. If your mod registers its own serializer for a type that plain Gson cannot read, such as `java.time.Instant`, replace broken values in that serializer or in `validatePostLoad`. Otherwise HudRendererLib logs a warning that names the config, and does not draw elements whose settings are incomplete.
+
 See the [AutoConfig wiki](https://shedaniel.gitbook.io/cloth-config/auto-config/creating-a-config-class) for details on how to create a config class.
 
 To ensure that the config screen works properly, make sure to annotate all `CoreSettings` fields

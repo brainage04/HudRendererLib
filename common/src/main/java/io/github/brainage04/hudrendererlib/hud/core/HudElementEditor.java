@@ -63,12 +63,9 @@ public class HudElementEditor extends Screen {
 
         for (ICoreHudElement<? extends ICoreSettingsContainer> coreHudElement :
                 HudRenderer.REGISTERED_ELEMENTS) {
-            final CoreSettings settings = coreHudElement.getElementConfig().getCoreSettings();
-            if (settings.elementId == INVALID_ID) {
-                throw new IllegalStateException(
-                        settings.getClass().getName()
-                                + " needs a constructor without parameters, which Gson calls when it"
-                                + " loads the config");
+            final CoreSettings settings = HudRenderer.usableSettings(coreHudElement);
+            if (settings == null) {
+                continue;
             }
             CORE_SETTINGS_ELEMENTS.put(
                     settings.elementId, new CoreSettingsElement(new ElementCorners(), settings));

@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonDeserializer;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettingsIdAssigner;
 import io.github.brainage04.hudrendererlib.config.core.EnumElementAnchor;
@@ -16,18 +18,26 @@ import io.github.brainage04.hudrendererlib.hud.core.HudElementEditor;
 import io.github.brainage04.hudrendererlib.hud.core.HudRenderer;
 import io.github.brainage04.hudrendererlib.hud.core.ICoreHudElement;
 import io.github.brainage04.hudrendererlib.util.ConfigUtils;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import me.shedaniel.autoconfig.AutoConfig;
 import me.shedaniel.autoconfig.ConfigData;
 import me.shedaniel.autoconfig.annotation.Config;
 import me.shedaniel.autoconfig.serializer.ConfigSerializer;
 import me.shedaniel.autoconfig.serializer.PartitioningSerializer;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.core.LogEvent;
+import org.apache.logging.log4j.core.Logger;
+import org.apache.logging.log4j.core.appender.AbstractAppender;
+import org.apache.logging.log4j.core.config.Property;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -137,6 +147,61 @@ class HudRendererLibRegisterTest {
         final NullableConfig config = AutoConfig.getConfigHolder(NullableConfig.class).getConfig();
         assertNull(config.name);
         assertEquals(2, config.limits.length);
+    }
+
+    @Test
+    void aConfigPlainGsonCannotReadLoadsWithoutItsBrokenElements() {
+        final Gson gson =
+                new GsonBuilder()
+                        .registerTypeAdapter(
+                                Instant.class,
+                                (JsonDeserializer<Instant>)
+                                        (json, type, context) -> Instant.parse(json.getAsString()))
+                        .create();
+        final List<String> warnings = new ArrayList<>();
+        final Logger logger = (Logger) LogManager.getLogger(HudRendererLib.MOD_ID);
+        final AbstractAppender appender =
+                new AbstractAppender("warnings", null, null, true, Property.EMPTY_ARRAY) {
+                    @Override
+                    public void append(final LogEvent event) {
+                        warnings.add(event.getMessage().getFormattedMessage());
+                    }
+                };
+        appender.start();
+        logger.addAppender(appender);
+        final AtomicReference<TimedConfig> onDisk =
+                new AtomicReference<>(gson.fromJson("{}", TimedConfig.class));
+        final ICoreHudElement<Element> element =
+                () -> AutoConfig.getConfigHolder(TimedConfig.class).getConfig().keys;
+        try {
+            HudRendererLib.register(
+                    TimedConfig.class, (definition, configClass) -> new CustomSerializer(onDisk));
+            HudRenderer.REGISTERED_ELEMENTS.add(element);
+            for (String keys :
+                    List.of(
+                            "null",
+                            "{ \"coreSettings\": null }",
+                            "{ \"coreSettings\": { \"enabled\": true } }")) {
+                final String json =
+                        "{ \"created\": \"2026-12-22T00:00:00Z\", \"keys\": " + keys + " }";
+                onDisk.set(gson.fromJson(json, TimedConfig.class));
+                ConfigUtils.loadConfigClasses();
+                assertEquals(
+                        Instant.parse("2026-12-22T00:00:00Z"),
+                        AutoConfig.getConfigHolder(TimedConfig.class).getConfig().created);
+                HudRenderer.render(null, null, element);
+            }
+        } finally {
+            HudRenderer.REGISTERED_ELEMENTS.remove(element);
+            HudElementEditor.populateCoreSettingsElements();
+            logger.removeAppender(appender);
+        }
+        assertTrue(
+                warnings.stream()
+                        .anyMatch(
+                                warning ->
+                                        warning.contains("hudrendererlib-timed-test")
+                                                && warning.contains(TimedConfig.class.getName())));
     }
 
     @Test
@@ -272,6 +337,23 @@ class HudRendererLibRegisterTest {
 
     private record Entry(String name, double size) {}
 
+    /** A mod's own serializer, which reads a type that plain Gson cannot. */
+    private record CustomSerializer(AtomicReference<TimedConfig> onDisk)
+            implements ConfigSerializer<TimedConfig> {
+        @Override
+        public void serialize(final TimedConfig config) {}
+
+        @Override
+        public TimedConfig deserialize() {
+            return this.onDisk.get();
+        }
+
+        @Override
+        public TimedConfig createDefault() {
+            return new TimedConfig();
+        }
+    }
+
     private enum EnumFormat {
         NONE,
         BOTH
@@ -371,6 +453,12 @@ class HudRendererLibRegisterTest {
         NullableConfig(final int limit) {
             this.limits = new int[limit];
         }
+    }
+
+    @Config(name = "hudrendererlib-timed-test")
+    static final class TimedConfig implements ConfigData {
+        private Instant created;
+        private Element keys = new Element();
     }
 
     static final class UnconstructableSettings extends CoreSettings {

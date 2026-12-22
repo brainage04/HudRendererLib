@@ -79,7 +79,10 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
         } catch (JsonParseException exception) {
             // The mod's own serializer can read a type that plain Gson cannot.
             HudRendererLib.LOGGER.warn(
-                    "Config {} cannot be checked for broken values", this.configName, exception);
+                    "Config file {} of {} has a type that plain Gson cannot read, so broken values in it are not repaired. HUD elements without complete settings are not drawn",
+                    this.configName,
+                    this.configClass.getName(),
+                    exception);
             return config;
         }
         if (!isBroken(settings)) {

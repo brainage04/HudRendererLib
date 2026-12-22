@@ -24,4 +24,12 @@ public class ElementOverrides {
     @ConfigEntry.Gui.CollapsibleObject
     public OpacityOverride backdropOpacity =
             new OpacityOverride(false, HudRendererLib.DEFAULT_BACKDROP_OPACITY);
+
+    public boolean isComplete() {
+        return this.padding != null
+                && this.maxWidth != null
+                && this.textShadows != null
+                && this.textColour != null
+                && this.backdropOpacity != null;
+    }
 }

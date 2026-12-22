@@ -21,12 +21,14 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import me.shedaniel.autoconfig.AutoConfig;
 import me.shedaniel.autoconfig.ConfigData;
 import me.shedaniel.autoconfig.annotation.Config;
+import me.shedaniel.autoconfig.serializer.ConfigSerializer;
 import me.shedaniel.autoconfig.serializer.GsonConfigSerializer;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
@@ -84,6 +86,16 @@ public final class HudClientScenarios {
                     HudRendererLib.registerHudElement(AFTER_SECOND);
                     HudRendererLib.registerHudElement(TEXT);
                     HudRendererLib.registerHudElement(PADDED);
+                    // A mod whose own serializer hides a missing HUD section from the repair.
+                    HudRendererLib.register(
+                            UnrepairedConfig.class,
+                            (definition, type) -> new UnrepairedSerializer());
+                    HudRendererLib.registerHudElement(
+                            (ICoreHudElement<Settings>)
+                                    () ->
+                                            AutoConfig.getConfigHolder(UnrepairedConfig.class)
+                                                    .getConfig()
+                                                    .hud);
                     HudRendererLib.registerVanillaStatusEffectsHider(() -> HIDE_EFFECTS[0]);
                     HudElementEditor.populateCoreSettingsElements();
                     ConfigUtils.saveConfigClasses();
@@ -979,6 +991,27 @@ public final class HudClientScenarios {
             HudRenderer.setElementBounds(settings, x, y, x + probeWidth, y + probeHeight);
             graphics.fill(x, y, x + probeWidth, y + probeHeight, 0x80000000);
             graphics.text(Minecraft.getInstance().font, this.label, x + 2, y + 2, 0xFFFFFFFF);
+        }
+    }
+
+    @Config(name = "hudrendererlib-unrepaired-fixture")
+    public static final class UnrepairedConfig implements ConfigData {
+        private final Instant created = Instant.EPOCH;
+        private Settings hud;
+    }
+
+    private static final class UnrepairedSerializer implements ConfigSerializer<UnrepairedConfig> {
+        @Override
+        public void serialize(final UnrepairedConfig config) {}
+
+        @Override
+        public UnrepairedConfig deserialize() {
+            return new UnrepairedConfig();
+        }
+
+        @Override
+        public UnrepairedConfig createDefault() {
+            return new UnrepairedConfig();
         }
     }
 }

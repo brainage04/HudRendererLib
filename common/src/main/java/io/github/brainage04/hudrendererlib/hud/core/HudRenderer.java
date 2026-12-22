@@ -5,6 +5,7 @@ import static io.github.brainage04.hudrendererlib.util.ConfigUtils.getConfig;
 import io.github.brainage04.hudrendererlib.HudRendererLib;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettingsElement;
+import io.github.brainage04.hudrendererlib.config.core.CoreSettingsIdAssigner;
 import io.github.brainage04.hudrendererlib.config.core.ElementCorners;
 import io.github.brainage04.hudrendererlib.config.core.EnumElementAnchor;
 import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
@@ -171,11 +172,32 @@ public class HudRenderer {
         return posY;
     }
 
+    /**
+     * Null when something is missing, which only happens in a config that {@code
+     * RepairingSerializer} could not check. The element is not drawn then.
+     */
+    static CoreSettings usableSettings(
+            final ICoreHudElement<? extends ICoreSettingsContainer> coreHudElement) {
+        final ICoreSettingsContainer config = coreHudElement.getElementConfig();
+        final CoreSettings settings = config == null ? null : config.getCoreSettings();
+        if (settings == null) {
+            return null;
+        }
+        if (settings.elementId == CoreSettingsIdAssigner.INVALID_ID) {
+            throw new IllegalStateException(
+                    settings.getClass().getName()
+                            + " needs a constructor without parameters, which Gson calls when it"
+                            + " loads the config");
+        }
+        return settings.isComplete() ? settings : null;
+    }
+
     public static void render(
             final GuiGraphicsExtractor drawContext,
             final DeltaTracker tickCounter,
             final ICoreHudElement<? extends ICoreSettingsContainer> coreHudElement) {
-        if (!coreHudElement.getElementConfig().getCoreSettings().enabled) {
+        final CoreSettings settings = usableSettings(coreHudElement);
+        if (settings == null || !settings.enabled) {
             return;
         }
 
@@ -184,7 +206,7 @@ public class HudRenderer {
                     Minecraft.getInstance().font,
                     drawContext,
                     basicHudElement.getLines(),
-                    coreHudElement.getElementConfig().getCoreSettings());
+                    settings);
         } else {
             coreHudElement.render(drawContext, tickCounter);
         }
