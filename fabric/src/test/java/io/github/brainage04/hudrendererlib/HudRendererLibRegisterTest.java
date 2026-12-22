@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -33,6 +34,8 @@ import me.shedaniel.autoconfig.ConfigData;
 import me.shedaniel.autoconfig.annotation.Config;
 import me.shedaniel.autoconfig.serializer.ConfigSerializer;
 import me.shedaniel.autoconfig.serializer.PartitioningSerializer;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.LogEvent;
 import org.apache.logging.log4j.core.Logger;
@@ -172,7 +175,18 @@ class HudRendererLibRegisterTest {
         final AtomicReference<TimedConfig> onDisk =
                 new AtomicReference<>(gson.fromJson("{}", TimedConfig.class));
         final ICoreHudElement<Element> element =
-                () -> AutoConfig.getConfigHolder(TimedConfig.class).getConfig().keys;
+                new ICoreHudElement<>() {
+                    @Override
+                    public Element getElementConfig() {
+                        return AutoConfig.getConfigHolder(TimedConfig.class).getConfig().keys;
+                    }
+
+                    @Override
+                    public void render(
+                            final GuiGraphicsExtractor graphics, final DeltaTracker deltaTracker) {
+                        throw new AssertionError("Rendered");
+                    }
+                };
         try {
             HudRendererLib.register(
                     TimedConfig.class, (definition, configClass) -> new CustomSerializer(onDisk));
@@ -181,7 +195,13 @@ class HudRendererLibRegisterTest {
                     List.of(
                             "null",
                             "{ \"coreSettings\": null }",
-                            "{ \"coreSettings\": { \"enabled\": true } }")) {
+                            "{ \"coreSettings\": { \"enabled\": true } }",
+                            withOverrides("null"),
+                            withOverrides("{ \"padding\": null }"),
+                            withOverrides("{ \"maxWidth\": null }"),
+                            withOverrides("{ \"textShadows\": null }"),
+                            withOverrides("{ \"textColour\": null }"),
+                            withOverrides("{ \"backdropOpacity\": null }"))) {
                 final String json =
                         "{ \"created\": \"2026-12-22T00:00:00Z\", \"keys\": " + keys + " }";
                 onDisk.set(gson.fromJson(json, TimedConfig.class));
@@ -190,7 +210,14 @@ class HudRendererLibRegisterTest {
                         Instant.parse("2026-12-22T00:00:00Z"),
                         AutoConfig.getConfigHolder(TimedConfig.class).getConfig().created);
                 HudRenderer.render(null, null, element);
+                assertFalse(
+                        HudElementEditor.CORE_SETTINGS_ELEMENTS.values().stream()
+                                .anyMatch(each -> "Timed".equals(each.coreSettings.elementName)));
             }
+            onDisk.set(new TimedConfig());
+            onDisk.get().created = Instant.EPOCH;
+            ConfigUtils.loadConfigClasses();
+            assertThrows(AssertionError.class, () -> HudRenderer.render(null, null, element));
         } finally {
             HudRenderer.REGISTERED_ELEMENTS.remove(element);
             HudElementEditor.populateCoreSettingsElements();
@@ -202,6 +229,18 @@ class HudRendererLibRegisterTest {
                                 warning ->
                                         warning.contains("hudrendererlib-timed-test")
                                                 && warning.contains(TimedConfig.class.getName())));
+    }
+
+    @Test
+    void settingsPlainGsonCanWriteButNotReadAreKept() {
+        final OneWayConfig onDisk = new OneWayConfig();
+        onDisk.shape = new Square(4);
+        onDisk.name = null;
+        onDisk.kept = 9;
+        HudRendererLib.register(
+                OneWayConfig.class, (definition, configClass) -> new FixedSerializer(onDisk));
+        assertSame(onDisk, AutoConfig.getConfigHolder(OneWayConfig.class).getConfig());
+        assertEquals(9, onDisk.kept);
     }
 
     @Test
@@ -294,6 +333,13 @@ class HudRendererLibRegisterTest {
         }
     }
 
+    private static String withOverrides(final String overrides) {
+        return "{ \"coreSettings\": { \"elementName\": \"Timed\", \"enabled\": true,"
+                + " \"elementAnchor\": \"TOP_LEFT\", \"elementOverrides\": "
+                + overrides
+                + " } }";
+    }
+
     private static List<Integer> ids(final List<ICoreHudElement<NamedElement>> elements) {
         return elements.stream()
                 .map(element -> element.getElementConfig().getCoreSettings().elementId)
@@ -353,6 +399,27 @@ class HudRendererLibRegisterTest {
             return new TimedConfig();
         }
     }
+
+    private record FixedSerializer(OneWayConfig config) implements ConfigSerializer<OneWayConfig> {
+        @Override
+        public void serialize(final OneWayConfig config) {}
+
+        @Override
+        public OneWayConfig deserialize() {
+            return this.config;
+        }
+
+        @Override
+        public OneWayConfig createDefault() {
+            return new OneWayConfig();
+        }
+    }
+
+    private interface IShape {
+        int sides();
+    }
+
+    private record Square(int sides) implements IShape {}
 
     private enum EnumFormat {
         NONE,
@@ -453,6 +520,13 @@ class HudRendererLibRegisterTest {
         NullableConfig(final int limit) {
             this.limits = new int[limit];
         }
+    }
+
+    @Config(name = "hudrendererlib-one-way-test")
+    static final class OneWayConfig implements ConfigData {
+        private IShape shape;
+        private String name = "default";
+        private int kept;
     }
 
     @Config(name = "hudrendererlib-timed-test")

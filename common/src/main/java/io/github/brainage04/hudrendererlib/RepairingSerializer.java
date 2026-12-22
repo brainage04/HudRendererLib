@@ -6,7 +6,6 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParseException;
 import com.google.gson.JsonPrimitive;
 import me.shedaniel.autoconfig.ConfigData;
 import me.shedaniel.autoconfig.serializer.ConfigSerializer;
@@ -73,11 +72,15 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
     }
 
     private T repair(final T config) {
-        final JsonElement settings;
         try {
-            settings = TREES.toJsonTree(config);
-        } catch (JsonParseException exception) {
-            // The mod's own serializer can read a type that plain Gson cannot.
+            final JsonElement settings = TREES.toJsonTree(config);
+            if (!isBroken(settings)) {
+                return config;
+            }
+            final JsonElement repaired = repair(settings, this.defaults(), this.configName, false);
+            return repaired.equals(settings) ? config : TREES.fromJson(repaired, this.configClass);
+        } catch (RuntimeException exception) {
+            // The mod's own serializer can handle a type that plain Gson cannot.
             HudRendererLib.LOGGER.warn(
                     "Config file {} of {} has a type that plain Gson cannot read, so broken values in it are not repaired. HUD elements without complete settings are not drawn",
                     this.configName,
@@ -85,11 +88,6 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
                     exception);
             return config;
         }
-        if (!isBroken(settings)) {
-            return config;
-        }
-        final JsonElement repaired = repair(settings, this.defaults(), this.configName, false);
-        return repaired.equals(settings) ? config : TREES.fromJson(repaired, this.configClass);
     }
 
     private JsonElement defaults() {
