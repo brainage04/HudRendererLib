@@ -32,7 +32,13 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
 
     @Override
     public void serialize(final T config) throws SerializationException {
-        this.serializer.serialize(config);
+        try {
+            this.serializer.serialize(config);
+        } catch (RuntimeException exception) {
+            // Gson reads NaN but throws IllegalArgumentException when AutoConfig saves it again
+            // straight after loading.
+            throw new SerializationException(exception);
+        }
     }
 
     @Override

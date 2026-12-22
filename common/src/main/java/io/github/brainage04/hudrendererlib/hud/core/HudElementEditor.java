@@ -219,10 +219,6 @@ public class HudElementEditor extends Screen {
         super.onClose();
     }
 
-    /**
-     * Undoes the unsaved moves when another screen replaces the editor (a death screen, a
-     * disconnect), so a later unrelated save cannot write them.
-     */
     @Override
     public void removed() {
         this.unsavedPlacements.forEach(Placement::restore);

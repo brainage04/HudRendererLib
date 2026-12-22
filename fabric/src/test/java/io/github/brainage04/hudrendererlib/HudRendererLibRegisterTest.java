@@ -46,6 +46,12 @@ class HudRendererLibRegisterTest {
     }
 
     @Test
+    void aNumberGsonReadsButCannotWriteDoesNotStopTheGame() {
+        load("{ \"scale\": NaN }");
+        AutoConfig.getConfigHolder(HudConfig.class).save();
+    }
+
+    @Test
     void unknownEnumNamesLoadTheDefaultsAndKeepTheOtherValues() {
         final HudConfig config =
                 load(
@@ -107,7 +113,9 @@ class HudRendererLibRegisterTest {
     private record FileSerializer<T extends ConfigData>(Class<T> configClass, Supplier<T> defaults)
             implements ConfigSerializer<T> {
         @Override
-        public void serialize(final T config) {}
+        public void serialize(final T config) {
+            new Gson().toJson(config);
+        }
 
         @Override
         public T deserialize() {
@@ -128,6 +136,7 @@ class HudRendererLibRegisterTest {
     @Config(name = "hudrendererlib-register-test")
     static final class HudConfig implements ConfigData {
         private int limit;
+        private double scale;
         private final int[] limits;
         private final Element keys = new Element();
 
