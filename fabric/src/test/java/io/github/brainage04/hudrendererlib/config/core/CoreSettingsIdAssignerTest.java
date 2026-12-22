@@ -6,23 +6,31 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import com.google.gson.Gson;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 class CoreSettingsIdAssignerTest {
     @Test
-    void loadedSettingsHaveTheirOwnIdsAndKeepThem() {
+    void createdAndLoadedSettingsHaveTheirOwnIdsAndKeepThem() {
+        final CoreSettings created =
+                new CoreSettings("created", true, 0, 0, EnumElementAnchor.TOP_LEFT);
+        final CoreSettings reloaded =
+                new Gson().fromJson(new Gson().toJson(created), CoreSettings.class);
+        final ChildConfig first = load();
+        final ChildConfig second = load();
         final List<CoreSettings> settings =
-                Stream.of(load(), load())
-                        .flatMap(config -> Stream.of(config.inherited, config.child))
-                        .toList();
+                List.of(
+                        created,
+                        reloaded,
+                        first.inherited,
+                        first.child,
+                        second.inherited,
+                        second.child);
         final List<Integer> ids = settings.stream().map(CoreSettings::elementId).toList();
 
         assertEquals(settings.size(), Set.copyOf(ids).size());
         assertFalse(ids.contains(CoreSettingsIdAssigner.INVALID_ID));
-        assertEquals(
-                ids, settings.stream().map(CoreSettings::elementId).collect(Collectors.toList()));
+        assertEquals(ids, settings.stream().map(settingsOf -> settingsOf.elementId).toList());
+        assertEquals(ids, settings.stream().map(CoreSettings::elementId).toList());
     }
 
     private static ChildConfig load() {

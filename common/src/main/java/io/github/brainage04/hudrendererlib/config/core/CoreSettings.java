@@ -5,7 +5,10 @@ import me.shedaniel.autoconfig.annotation.ConfigEntry;
 
 @SuppressWarnings("CanBeFinal")
 public class CoreSettings {
-    @ConfigEntry.Gui.Excluded private transient int elementId;
+    /** Read it through {@link #elementId()}, which also covers settings Gson built. */
+    @ConfigEntry.Gui.Excluded
+    public transient int elementId = CoreSettingsIdAssigner.nextId();
+
     public final String elementName;
 
     public boolean enabled;
@@ -40,8 +43,8 @@ public class CoreSettings {
     }
 
     /**
-     * Unique to this instance. Assigned on first use, because Gson skips the constructors of a
-     * subclass that has no no-argument one.
+     * Unique to this instance. Assigned here when it is missing, because Gson skips the
+     * constructors of a subclass that has no no-argument one.
      */
     public int elementId() {
         if (this.elementId == CoreSettingsIdAssigner.INVALID_ID) {
