@@ -113,6 +113,7 @@ public final class HudClientScenarios {
             textWrapping(driver);
             anchorCycles(driver);
             editorLifecycle(driver);
+            editorReplacement(driver);
             statusEffects(driver);
             System.out.println(
                     "HUD_CLIENT_SCENARIOS_PASS: registration/order, F1, enabled, commands/keys, editor, mouse buttons, resize, modifier keys, save/undo, text wrapping, padded/unpadded anchor cycles, status effects");
@@ -486,6 +487,78 @@ public final class HudClientScenarios {
                     editor.closeWithoutSaving();
                     TEXT.empty = false;
                 });
+    }
+
+    private static void editorReplacement(final IDriver driver) {
+        final int[] savedX = new int[1];
+        driver.onClient(
+                client -> {
+                    ConfigUtils.saveConfigClasses();
+                    savedX[0] = BEFORE_FIRST.getElementConfig().getCoreSettings().x;
+                    final CoreSettings other = BEFORE_SECOND.getElementConfig().getCoreSettings();
+                    other.enabled = !other.enabled;
+                    client.setScreenAndShow(new HudElementEditor());
+                });
+        driver.waitTicks(4);
+        driver.onClient(
+                client -> {
+                    final CoreSettings other = BEFORE_SECOND.getElementConfig().getCoreSettings();
+                    final boolean unsavedEnabled = other.enabled;
+                    nudgeFirstElement((HudElementEditor) client.gui.screen());
+                    client.setScreenAndShow(null);
+                    check(
+                            BEFORE_FIRST.getElementConfig().getCoreSettings().x == savedX[0],
+                            "An editor that another screen replaces must undo its unsaved moves");
+                    check(
+                            BEFORE_SECOND.getElementConfig().getCoreSettings().enabled
+                                    == unsavedEnabled,
+                            "A replaced editor must keep other unsaved settings");
+                    other.enabled = !unsavedEnabled;
+                    client.setScreenAndShow(new HudElementEditor());
+                });
+        driver.waitTicks(4);
+        driver.onClient(
+                client -> {
+                    final HudElementEditor editor = (HudElementEditor) client.gui.screen();
+                    nudgeFirstElement(editor);
+                    editor.mouseClicked(
+                            mouse(editor.button2.getX() + 1, editor.button2.getY() + 1), false);
+                    check(client.gui.screen() == null, "Save & Close must close the editor");
+                    check(
+                            BEFORE_FIRST.getElementConfig().getCoreSettings().x != savedX[0],
+                            "Save & Close must keep the moves");
+                    BEFORE_FIRST.getElementConfig().getCoreSettings().x = savedX[0];
+                    ConfigUtils.saveConfigClasses();
+                    client.setScreenAndShow(new HudElementEditor());
+                });
+        driver.waitTicks(4);
+        driver.onClient(
+                client -> {
+                    final HudElementEditor editor = (HudElementEditor) client.gui.screen();
+                    nudgeFirstElement(editor);
+                    editor.keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0));
+                    client.setScreenAndShow(editor);
+                });
+        driver.waitTicks(4);
+        driver.onClient(
+                client -> {
+                    final HudElementEditor editor = (HudElementEditor) client.gui.screen();
+                    check(
+                            editor.selectedElementIndex == CoreSettingsIdAssigner.INVALID_ID,
+                            "An editor reopened after Undo must start without a selection");
+                    editor.keyPressed(new KeyEvent(InputConstants.KEY_RIGHT, 0, 0));
+                    editor.closeWithoutSaving();
+                });
+    }
+
+    private static void nudgeFirstElement(final HudElementEditor editor) {
+        final CoreSettings settings = BEFORE_FIRST.getElementConfig().getCoreSettings();
+        final ElementCorners bounds =
+                HudElementEditor.CORE_SETTINGS_ELEMENTS.get(settings.elementId).corners;
+        final int oldX = settings.x;
+        editor.mouseClicked(mouse(bounds.left + 1, bounds.top + 1), false);
+        editor.keyPressed(new KeyEvent(InputConstants.KEY_RIGHT, 0, 0));
+        check(settings.x != oldX, "The arrow key must move the clicked element");
     }
 
     private static void anchorCycles(final IDriver driver) {

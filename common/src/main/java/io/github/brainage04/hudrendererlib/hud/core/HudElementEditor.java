@@ -13,6 +13,7 @@ import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
 import io.github.brainage04.hudrendererlib.util.ConfigUtils;
 import io.github.brainage04.hudrendererlib.util.TextList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
@@ -49,6 +50,7 @@ public class HudElementEditor extends Screen {
     public int highlightedElementIndex = INVALID_ID;
 
     private Integer previousMenuBackgroundBlurriness;
+    private List<Placement> unsavedPlacements = List.of();
 
     public HudElementEditor() {
         super(Component.literal("HUD Element Editor"));
@@ -197,22 +199,51 @@ public class HudElementEditor extends Screen {
     }
 
     @Override
+    public void added() {
+        this.unsavedPlacements =
+                CORE_SETTINGS_ELEMENTS.values().stream()
+                        .map(element -> new Placement(element.coreSettings))
+                        .toList();
+        // Undo reloads the configs, which gives every element a new ID, so when another screen
+        // returns to this editor its old selection would point at no element.
+        this.selectedElementIndex = INVALID_ID;
+        this.highlightedElementIndex = INVALID_ID;
+        super.added();
+    }
+
+    @Override
     public void onClose() {
         ConfigUtils.saveConfigClasses();
+        this.unsavedPlacements = List.of();
         this.revertBlur();
         super.onClose();
     }
 
     @Override
     public void removed() {
+        this.unsavedPlacements.forEach(Placement::restore);
+        this.unsavedPlacements = List.of();
         this.revertBlur();
         super.removed();
     }
 
     public void closeWithoutSaving() {
         ConfigUtils.loadConfigClasses();
+        this.unsavedPlacements = List.of();
         this.revertBlur();
         super.onClose();
+    }
+
+    private record Placement(CoreSettings settings, int x, int y, EnumElementAnchor anchor) {
+        private Placement(final CoreSettings settings) {
+            this(settings, settings.x, settings.y, settings.elementAnchor);
+        }
+
+        private void restore() {
+            this.settings.x = this.x;
+            this.settings.y = this.y;
+            this.settings.elementAnchor = this.anchor;
+        }
     }
 
     @Override
