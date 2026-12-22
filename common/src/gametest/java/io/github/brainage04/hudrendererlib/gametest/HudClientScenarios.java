@@ -54,6 +54,7 @@ public final class HudClientScenarios {
     private static final int PROBE_HEIGHT = 16;
     private static int probeWidth = PROBE_WIDTH;
     private static int probeHeight = PROBE_HEIGHT;
+    private static boolean probeIgnoresPadding;
     private static final boolean[] HIDE_EFFECTS = {false};
 
     private HudClientScenarios() {}
@@ -575,12 +576,10 @@ public final class HudClientScenarios {
                 });
         for (ICoreHudElement<Settings> element :
                 List.<ICoreHudElement<Settings>>of(PADDED, BEFORE_FIRST)) {
-            for (EnumElementAnchor anchor : EnumElementAnchor.values()) {
-                for (int overflow : new int[] {-3, -1, 0, 7}) {
-                    oversizedDrag(driver, element, anchor, overflow);
-                }
-            }
+            oversizedDrags(driver, element);
         }
+        driver.onClient(client -> probeIgnoresPadding = true);
+        oversizedDrags(driver, BEFORE_FIRST);
         driver.onClient(
                 client ->
                         client.player.addEffect(
@@ -596,8 +595,18 @@ public final class HudClientScenarios {
                 client -> {
                     probeWidth = PROBE_WIDTH;
                     probeHeight = PROBE_HEIGHT;
+                    probeIgnoresPadding = false;
                     ((HudElementEditor) client.gui.screen()).closeWithoutSaving();
                 });
+    }
+
+    private static void oversizedDrags(
+            final IDriver driver, final ICoreHudElement<Settings> element) {
+        for (EnumElementAnchor anchor : EnumElementAnchor.values()) {
+            for (int overflow : new int[] {-3, -1, 0, 7}) {
+                oversizedDrag(driver, element, anchor, overflow);
+            }
+        }
     }
 
     private static void oversizedDrag(
@@ -921,8 +930,18 @@ public final class HudClientScenarios {
                 ORDER.add(this.label);
             }
             final CoreSettings settings = this.getElementConfig().getCoreSettings();
-            final int x = HudRenderer.getPosX(settings, probeWidth);
-            final int y = HudRenderer.getPosY(settings, probeHeight);
+            final int x =
+                    probeIgnoresPadding
+                            ? settings.x
+                                    + HudRenderer.getXOffsetNoPadding(
+                                            settings.elementAnchor, probeWidth)
+                            : HudRenderer.getPosX(settings, probeWidth);
+            final int y =
+                    probeIgnoresPadding
+                            ? settings.y
+                                    + HudRenderer.getYOffsetNoPadding(
+                                            settings.elementAnchor, probeHeight)
+                            : HudRenderer.getPosY(settings, probeHeight);
             HudRenderer.setElementBounds(settings, x, y, x + probeWidth, y + probeHeight);
             graphics.fill(x, y, x + probeWidth, y + probeHeight, 0x80000000);
             graphics.text(Minecraft.getInstance().font, this.label, x + 2, y + 2, 0xFFFFFFFF);

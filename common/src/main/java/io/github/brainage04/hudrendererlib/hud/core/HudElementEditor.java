@@ -139,16 +139,19 @@ public class HudElementEditor extends Screen {
                 CORE_SETTINGS_ELEMENTS.get(this.selectedElementIndex);
         final ElementCorners corners = coreSettingsElement.corners;
         final CoreSettings coreSettings = coreSettingsElement.coreSettings;
+        if (corners.right == -1) {
+            return;
+        }
         final int elementWidth = corners.right - corners.left;
         final int elementHeight = corners.bottom - corners.top;
 
         // Where the element is drawn at 0, 0. The effect icon shift is left out because it goes
         // away with the icons.
-        final int originX = HudRenderer.getEditorPosX(coreSettings, corners) - coreSettings.x;
+        final int originX = corners.left - coreSettings.x;
         final int originY =
-                HudRenderer.getEditorPosY(coreSettings, corners)
-                        - coreSettings.y
-                        - HudRenderer.getEffectIconShift(coreSettings);
+                corners.top - coreSettings.y - HudRenderer.getEffectIconShift(coreSettings);
+        final int oldX = coreSettings.x;
+        final int oldY = coreSettings.y;
         final int minX = getConfig().screenMargin - originX;
         final int minY = getConfig().screenMargin - originY;
 
@@ -170,6 +173,12 @@ public class HudElementEditor extends Screen {
                                         + HudRenderer.getScaledHeight()
                                         - elementHeight
                                         - getConfig().screenMargin * 2));
+
+        // Several moves can arrive before the next frame reports the new bounds.
+        corners.left += coreSettings.x - oldX;
+        corners.right += coreSettings.x - oldX;
+        corners.top += coreSettings.y - oldY;
+        corners.bottom += coreSettings.y - oldY;
     }
 
     @Override
