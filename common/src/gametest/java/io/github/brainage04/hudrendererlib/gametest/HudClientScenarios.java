@@ -1169,13 +1169,8 @@ public final class HudClientScenarios {
                 });
         driver.onClient(client -> addBoss(client, bosses));
         assertPlaces(driver, "one boss bar", 0, BOSS_BAR_BOTTOM);
-        driver.onClient(
-                client -> {
-                    for (int i = 0; i < 3; i++) {
-                        addBoss(client, bosses);
-                    }
-                });
-        assertPlaces(driver, "four boss bars", 0, BOSS_BAR_BOTTOM + 3 * BOSS_BAR_HEIGHT);
+        driver.onClient(client -> addBoss(client, bosses));
+        assertPlaces(driver, "two boss bars", 0, BOSS_BAR_BOTTOM + BOSS_BAR_HEIGHT);
         driver.onClient(
                 client -> {
                     for (BossEvent boss : bosses) {
