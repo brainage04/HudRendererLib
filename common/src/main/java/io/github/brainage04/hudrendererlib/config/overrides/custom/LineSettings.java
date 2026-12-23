@@ -4,8 +4,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * What a player can change for single lines of an element, by the name that the element gives a line
- * in {@code NumberLines.line(...)}. The config screen lists the lines that the element puts here.
+ * What a player can change for single lines of an element, by the name that the element gives a
+ * line in {@code NumberLines.line(...)}. The config screen lists the lines that the element puts
+ * here.
  */
 public final class LineSettings {
     /** The gap that follows the element's text alignment. */
