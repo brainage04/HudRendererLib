@@ -42,13 +42,19 @@ import me.shedaniel.autoconfig.ConfigData;
 import me.shedaniel.autoconfig.annotation.Config;
 import me.shedaniel.autoconfig.serializer.ConfigSerializer;
 import me.shedaniel.autoconfig.serializer.GsonConfigSerializer;
+import me.shedaniel.clothconfig2.api.AbstractConfigListEntry;
+import me.shedaniel.clothconfig2.api.ConfigBuilder;
+import me.shedaniel.clothconfig2.api.ConfigEntryBuilder;
 import net.minecraft.client.AttackIndicatorStatus;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.LerpingBossEvent;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
@@ -187,6 +193,7 @@ public final class HudClientScenarios {
             commandsAndKeys(driver);
             editorDrag(driver);
             configSaveAndUndo(driver);
+            nestedSettings(driver);
             textWrapping(driver);
             numberSpacing(driver);
             textAlignment(driver);
@@ -199,7 +206,7 @@ public final class HudClientScenarios {
             statusEffects(driver);
             vanillaHud(driver);
             System.out.println(
-                    "HUD_CLIENT_SCENARIOS_PASS: registration/order, F1, enabled, commands/keys, editor, mouse buttons, resize, modifier keys, save/undo, text wrapping, number spacing, text alignment, padded/unpadded anchor cycles, status effects");
+                    "HUD_CLIENT_SCENARIOS_PASS: registration/order, F1, enabled, commands/keys, editor, mouse buttons, resize, modifier keys, save/undo, nested settings, text wrapping, number spacing, text alignment, padded/unpadded anchor cycles, status effects");
         } finally {
             driver.onClient(
                     client -> {
@@ -460,6 +467,58 @@ public final class HudClientScenarios {
                             BEFORE_FIRST.getElementConfig().getCoreSettings().x == savedX,
                             "Undo must restore the saved position");
                 });
+    }
+
+    /** Sliders and text fields in a group inside a group, clicked one after the other. */
+    private static void nestedSettings(final IDriver driver) {
+        final ConfigBuilder builder = ConfigBuilder.create().setTitle(Component.literal("Nested"));
+        final ConfigEntryBuilder entries = builder.entryBuilder();
+        final AbstractConfigListEntry<Integer> slider =
+                entries.startIntSlider(Component.literal("Slider"), 0, 0, 100).build();
+        final AbstractConfigListEntry<Integer> field =
+                entries.startIntField(Component.literal("Field"), 5).build();
+        final var inner = entries.startSubCategory(Component.literal("Inner")).setExpanded(true);
+        inner.add(slider);
+        inner.add(field);
+        final var outer = entries.startSubCategory(Component.literal("Outer")).setExpanded(true);
+        outer.add(inner.build());
+        builder.getOrCreateCategory(Component.literal("Category")).addEntry(outer.build());
+        driver.onClient(client -> client.setScreenAndShow(builder.build()));
+        driver.waitTicks(5);
+        driver.onClient(
+                client -> {
+                    final Screen screen = client.gui.screen();
+                    for (int round = 1; round <= 2; round++) {
+                        final AbstractWidget bar = (AbstractWidget) slider.children().getFirst();
+                        final int y = bar.getY() + bar.getHeight() / 2;
+                        final MouseButtonEvent end = leftButton(bar.getRight(), y);
+                        screen.mouseClicked(leftButton(bar.getX() + bar.getWidth() / 4, y), false);
+                        screen.mouseDragged(end, bar.getWidth(), 0);
+                        screen.mouseReleased(end);
+                        check(
+                                slider.getValue() == 100,
+                                "Drag %d must move the nested slider to 100, got %d"
+                                        .formatted(round, slider.getValue()));
+
+                        final AbstractWidget text = (AbstractWidget) field.children().getFirst();
+                        final MouseButtonEvent click =
+                                leftButton(text.getRight() - 2, text.getY() + text.getHeight() / 2);
+                        screen.mouseClicked(click, false);
+                        screen.mouseReleased(click);
+                        screen.charTyped(new CharacterEvent('7'));
+                        final int typed = round == 1 ? 57 : 577;
+                        check(
+                                field.getValue() == typed,
+                                "The nested field must read %d after typing, got %d"
+                                        .formatted(typed, field.getValue()));
+                    }
+                    client.setScreenAndShow(null);
+                });
+        driver.waitTicks(2);
+    }
+
+    private static MouseButtonEvent leftButton(final double x, final double y) {
+        return new MouseButtonEvent(x, y, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
     }
 
     private static void textWrapping(final IDriver driver) {
