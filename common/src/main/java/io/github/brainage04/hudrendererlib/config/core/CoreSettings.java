@@ -42,12 +42,7 @@ public class CoreSettings {
         this.y = y;
         this.elementAnchor = elementAnchor;
         this.elementOverrides.numberSpacing = numberSpacing;
-        // an element in the middle of the screen stays small when its names and values meet
-        this.elementOverrides.textAlignment =
-                switch (elementAnchor) {
-                    case TOP, CENTER, BOTTOM -> EnumTextAlignmentOverride.CENTER;
-                    default -> EnumTextAlignmentOverride.GLOBAL;
-                };
+        this.elementOverrides.textAlignment = EnumTextAlignmentOverride.defaultFor(elementAnchor);
     }
 
     /**

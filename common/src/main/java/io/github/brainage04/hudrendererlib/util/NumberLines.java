@@ -49,7 +49,7 @@ public final class NumberLines {
                             Identifier.fromNamespaceAndPath(HudRendererLib.MOD_ID, "spacing")));
     private static final char NARROWEST_SPACE = '\u2000';
     private static final int SPACES = 9;
-    private static final int MAX_SPACING = (1 << SPACES) - 1;
+    private static final int WIDEST_SPACING = 1 << (SPACES - 1);
 
     private record Column(String element, String line, int index, String widest) {}
 
@@ -75,7 +75,7 @@ public final class NumberLines {
         /** Where the last value placed so far ends. */
         private int end;
 
-        /** Spare width that goes behind the line. */
+        /** Spare width that goes in front of the next value, or behind the line. */
         private int trailing;
 
         private Line(final String name) {
@@ -216,7 +216,9 @@ public final class NumberLines {
 
     private TextList atEdges(final Font font) {
         final int width =
-                this.widest(line -> line.labelWidth(font) + font.width(line.built), _ -> true);
+                this.fitting(
+                        this.widest(
+                                line -> line.labelWidth(font) + font.width(line.built), _ -> true));
         return this.joined(
                 _ -> 0,
                 line ->
@@ -230,10 +232,13 @@ public final class NumberLines {
         final int labels = this.widest(line -> line.labelWidth(font), _ -> true);
         final int values = this.widest(line -> font.width(line.built), line -> line.label != null);
         final int width =
-                Math.max(
-                        labels + values,
-                        this.widest(line -> font.width(line.built), line -> line.label == null));
-        final int middle = (width - labels - values) / 2 + labels;
+                this.fitting(
+                        Math.max(
+                                labels + values,
+                                this.widest(
+                                        line -> font.width(line.built),
+                                        line -> line.label == null)));
+        final int middle = Math.max(0, width - labels - values) / 2 + labels;
         final ToIntFunction<Line> before =
                 line ->
                         line.label == null
@@ -248,6 +253,12 @@ public final class NumberLines {
                                 - before.applyAsInt(line)
                                 - line.labelWidth(font)
                                 - font.width(line.built));
+    }
+
+    /** The renderer wraps lines at the maximum width, and spacing must not push a line past it. */
+    private int fitting(final int width) {
+        final int maxWidth = HudRendererLib.getMaxWidth(this.settings);
+        return maxWidth > 0 ? Math.min(width, maxWidth) : width;
     }
 
     private int widest(final ToIntFunction<Line> width, final Predicate<Line> counts) {
@@ -311,7 +322,8 @@ public final class NumberLines {
                 row.trailing = spare;
                 row.place(index, shown.get(i), 0);
             } else {
-                row.place(index, shown.get(i), spare);
+                row.place(index, shown.get(i), row.trailing + spare);
+                row.trailing = 0;
             }
             row.end = end;
         }
@@ -341,10 +353,11 @@ public final class NumberLines {
     }
 
     private static Component spacing(final int width) {
-        final int spacing = Math.min(width, MAX_SPACING);
+        final int rest = Math.max(0, width);
         final StringBuilder spaces = new StringBuilder(SPACES);
-        for (int i = 0; i < SPACES; i++) {
-            if ((spacing >> i & 1) != 0) {
+        spaces.repeat(NARROWEST_SPACE + SPACES - 1, rest / WIDEST_SPACING);
+        for (int i = 0; i < SPACES - 1; i++) {
+            if ((rest >> i & 1) != 0) {
                 spaces.append((char) (NARROWEST_SPACE + i));
             }
         }

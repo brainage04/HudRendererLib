@@ -64,6 +64,9 @@ public final class HudClientScenarios {
     private static boolean collectOrder;
     private static final TextProbe TEXT = new TextProbe();
     private static final PaddedProbe PADDED = new PaddedProbe();
+    /** Longer than the widest single pixel space, 256. */
+    private static final String WIDE_HEADING = "The longest heading of them all ".repeat(4).strip();
+
     private static final int PROBE_WIDTH = 80;
     private static final String FIXTURE_CONFIG_NAME = "hudrendererlib-gametest";
     private static final int PROBE_HEIGHT = 16;
@@ -526,27 +529,59 @@ public final class HudClientScenarios {
                     final int x = client.font.width("X: ");
                     final int bread = client.font.width("Bread: ");
                     final int twelve = client.font.width("12");
-                    final int heading = client.font.width("The longest heading");
+                    final int wide = client.font.width(WIDE_HEADING);
 
                     ConfigUtils.getConfig().textAlignment = EnumTextAlignment.EDGES;
-                    checkSides(client, settings, List.of(0, heading, 0, heading, 0, heading));
+                    final int seven = client.font.width("7");
+                    final int list = client.font.width("List");
+
+                    checkSides(client, settings, List.of(0, wide, 0, wide, 0, wide, 0, list));
                     settings.elementOverrides.textAlignment = EnumTextAlignmentOverride.CENTER;
-                    final int middle = (heading - bread - twelve) / 2 + bread;
+                    final int middle = (wide - bread - twelve) / 2 + bread;
                     checkSides(
                             client,
                             settings,
                             List.of(
                                     middle - x,
-                                    middle + client.font.width("7"),
+                                    middle + seven,
                                     middle - bread,
                                     middle + twelve,
                                     0,
-                                    heading));
+                                    wide,
+                                    (wide - list) / 2,
+                                    (wide - list) / 2 + list));
                     settings.elementOverrides.textAlignment = EnumTextAlignmentOverride.LEFT;
                     checkSides(
                             client,
                             settings,
-                            List.of(0, x + client.font.width("7"), 0, bread + twelve, 0, heading));
+                            List.of(0, x + seven, 0, bread + twelve, 0, wide, 0, list));
+                    settings.elementOverrides.textAlignment = EnumTextAlignmentOverride.RIGHT;
+                    checkSides(
+                            client,
+                            settings,
+                            List.of(
+                                    wide - x - seven,
+                                    wide,
+                                    wide - bread - twelve,
+                                    wide,
+                                    0,
+                                    wide,
+                                    wide - list,
+                                    wide));
+
+                    settings.elementOverrides.textAlignment = EnumTextAlignmentOverride.CENTER;
+                    settings.elementOverrides.numberSpacing = EnumNumberSpacingOverride.SPACES;
+                    final NumberLines pairs = new NumberLines(settings);
+                    pairs.line("pairs").label("A: ").value("3").text(" ").value("4");
+                    pairs.line("pairs").label("A: ").value("120").text(" ").value("5");
+                    check(
+                            pairs.build().getFirst().getString().startsWith("A: 3")
+                                    && pairs.build().stream()
+                                                    .map(client.font::width)
+                                                    .distinct()
+                                                    .count()
+                                            == 1,
+                            "Center must keep the first number at its label and the columns even");
                     check(
                             new CoreSettings("Middle", true, 0, 0, EnumElementAnchor.CENTER)
                                             .elementOverrides
@@ -562,11 +597,15 @@ public final class HudClientScenarios {
         final NumberLines lines = new NumberLines(settings);
         lines.line("x").label("X: ").value("7");
         lines.line("bread").label("Bread: ").value("12");
-        lines.line("heading").text("The longest heading");
+        lines.line("heading").text(WIDE_HEADING);
+        lines.line("list").text("List");
         final List<Integer> sides = new ArrayList<>();
         for (Component line : lines.build()) {
+            final int lineStart =
+                    HudRenderer.alignContentX(
+                            settings, 0, client.font.width(WIDE_HEADING), client.font.width(line));
             final String text = line.getString();
-            int width = 0;
+            int width = lineStart;
             int start = -1;
             int end = 0;
             for (int i = 0; i < text.length(); i++) {

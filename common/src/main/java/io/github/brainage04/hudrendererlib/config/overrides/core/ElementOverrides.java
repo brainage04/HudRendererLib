@@ -27,7 +27,8 @@ public class ElementOverrides {
             new OpacityOverride(false, HudRendererLib.DEFAULT_BACKDROP_OPACITY);
 
     // Both are null after a load from a config file without them, so that RepairingSerializer puts
-    // the element's own defaults there. Without that repair they follow the global settings.
+    // the element's own defaults there. Without that repair the spacing follows the global setting
+    // and the alignment follows the anchor.
     @ConfigEntry.Gui.Tooltip public @Nullable EnumNumberSpacingOverride numberSpacing;
 
     @ConfigEntry.Gui.Tooltip public @Nullable EnumTextAlignmentOverride textAlignment;
