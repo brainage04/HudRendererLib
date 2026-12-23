@@ -13,6 +13,7 @@ import io.github.brainage04.hudrendererlib.config.core.HudRendererLibConfig;
 import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
 import io.github.brainage04.hudrendererlib.config.overrides.core.EnumNumberSpacingOverride;
 import io.github.brainage04.hudrendererlib.config.overrides.core.EnumTextAlignmentOverride;
+import io.github.brainage04.hudrendererlib.config.overrides.core.IntegerOverride;
 import io.github.brainage04.hudrendererlib.hud.core.HudElementEditor;
 import io.github.brainage04.hudrendererlib.hud.core.HudRenderer;
 import io.github.brainage04.hudrendererlib.hud.core.IBasicCoreHudElement;
@@ -506,6 +507,40 @@ public final class HudClientScenarios {
                                     && lineWidths(client, settings).getFirst()
                                             == client.font.width("X: ") + reserved,
                             "On the right the room must go in front of the line");
+                    settings.elementOverrides.textAlignment = EnumTextAlignmentOverride.CENTER;
+                    for (String widest : List.of("7l", "10")) {
+                        final NumberLines centred = new NumberLines(settings);
+                        centred.line("centred" + widest).label("X: ").value("7", widest);
+                        final Component line = centred.build().getFirst();
+                        final int spare = client.font.width(line) - client.font.width("X: 7");
+                        final String text = line.getString();
+                        final int before =
+                                client.font.width(
+                                        Component.literal(text.substring(0, text.indexOf('X')))
+                                                .withStyle(line.getSiblings().getFirst().getStyle()));
+                        check(
+                                spare > 0 && spare == 2 * before,
+                                "Center must leave as much room before a line as behind it, not %d of %d"
+                                        .formatted(before, spare));
+                    }
+                    settings.elementOverrides.maxWidth =
+                            new IntegerOverride(true, client.font.width("X: 7.5") + 3);
+                    for (EnumTextAlignmentOverride alignment : EnumTextAlignmentOverride.values()) {
+                        settings.elementOverrides.textAlignment = alignment;
+                        final NumberLines narrow = new NumberLines(settings);
+                        narrow.line("narrow").label("X: ").value("7.5", "000.0");
+                        final Component line = narrow.build().getFirst();
+                        check(
+                                client.font.split(line, settings.elementOverrides.maxWidth.value)
+                                                        .size()
+                                                == 1
+                                        && line.getString()
+                                                .replaceAll("[\u2000-\u2008]", "")
+                                                .equals("X: 7.5"),
+                                "Room for longer numbers must stay within the maximum width");
+                    }
+                    settings.elementOverrides.maxWidth = new IntegerOverride(false, 0);
+                    settings.elementOverrides.textAlignment = EnumTextAlignmentOverride.RIGHT;
                     settings.elementOverrides.numberSpacing = EnumNumberSpacingOverride.FILL;
                     check(
                             numbers(settings)

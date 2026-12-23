@@ -150,7 +150,7 @@ public final class NumberLines {
     /**
      * Starts a line.
      *
-     * @param name the same for lines whose numbers get as many leading zeros as each other
+     * @param name the same for lines whose numbers get leading zeros up to one length
      */
     public Line line(final String name) {
         final Line line = new Line(name);
@@ -189,7 +189,11 @@ public final class NumberLines {
         for (Line line : this.lines) {
             final int labelWidth = line.labelWidth(font);
             final int room = this.fitting(labelWidth + font.width(line.built) + line.room);
-            final int spare = room - labelWidth - font.width(line.built);
+            int spare = room - labelWidth - font.width(line.built);
+            if (alignment == EnumTextAlignment.CENTER) {
+                // an odd one would put the line half a pixel off, on top of the renderer's rounding
+                spare -= spare % 2;
+            }
             final int before =
                     switch (alignment) {
                         case EDGES, LEFT -> 0;

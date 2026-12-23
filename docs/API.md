@@ -232,7 +232,7 @@ public TextList getLines() {
 }
 ```
 
-Number Spacing reserves the room for the widest values outside the text, never between a number and what follows it. Lines with the same name in `line(...)` get equally many leading zeros. Add every line of the element to the same `NumberLines`, or the edges will not be those of the widest line.
+Number Spacing reserves the room for the widest values outside the text, never between a number and what follows it. With leading zeros, a number becomes as long as its widest value. Without one it becomes as long as the longest number at its place in the lines with the same name in `line(...)`. Add every line of the element to the same `NumberLines`, or the edges will not be those of the widest line.
 
 Number Spacing is off by default. To give an element another default, pass an `EnumNumberSpacingOverride` as the last argument of the `CoreSettings` constructor. Text Alignment is Edges by default, and Center for an element whose default anchor is in the middle of the screen. A config file from before 2.0.0 gets these defaults too.
 
