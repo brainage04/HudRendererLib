@@ -1,6 +1,6 @@
 package io.github.brainage04.hudrendererlib.config.core;
 
-/** What keeps the numbers of a HUD element's lines in columns: nothing, spaces or leading zeros. */
+/** What keeps a HUD element as wide as its longest numbers: nothing, spaces or leading zeros. */
 public enum EnumNumberSpacing {
     OFF("Off"),
     SPACES("Spaces"),

@@ -30,7 +30,7 @@ HudRendererLib is a client-side Fabric and NeoForge mod for Minecraft 26.3 that 
 
 The config editor controls the screen margin, element padding, maximum text width, text shadows, text colour and backdrop opacity.
 
-Number Spacing keeps the numbers of an element in columns, with spaces or with leading zeros. Text Alignment puts the name and the value of each line at both edges of the element, together in the middle, or both on one side. Both can also be set for one element.
+Number Spacing keeps an element as wide as its longest numbers need, with empty space or with leading zeros. Text Alignment puts the name and the value of each line at both edges of the element, or together in the middle, on the left or on the right. Both can also be set for one element.
 
 Show Vanilla Status Effects controls the game's status effect icons, and the top-right adjustment settings control whether and how far elements move down for them.
 

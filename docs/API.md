@@ -204,14 +204,14 @@ For more examples, please see my mods that use this library:
 
 Every element follows two settings that players can change for all elements or for one: Number Spacing (off, spaces or leading zeros) and Text Alignment.
 
-Text Alignment places the name and the value of each line in the element's box, which is as wide as its widest line:
+Text Alignment places the name and the value of each line in the element's box:
 
-- Edges: the name at the left edge, the value at the right edge
-- Center: names and values meet at one line in the middle
-- Left: both on the left
-- Right: both on the right
+- Edges: the name at the left edge, the value at the right edge, at least three spaces apart
+- Center: each line in the middle
+- Left: each line on the left
+- Right: each line on the right
 
-A line without a name goes to the side of the names, or to the middle with Center.
+With Edges, a line without a name goes to the left. End each name with a space, which counts as one of the three.
 
 Build the lines with `NumberLines`, which applies both settings:
 
@@ -223,7 +223,7 @@ public TextList getLines() {
     // often changes its width, so it always has room for the widest value
     lines.line("speed").label("Speed: ").value("%.2f".formatted(speed), "999.99").text(" m/s");
 
-    // seldom changes its width, so it only has room for the widest value now
+    // seldom changes its width, so it only has room for the value now
     lines.line("counts").label("Arrows: ").value("64");
     lines.line("counts").label("Snowballs: ").value("8");
 
@@ -232,7 +232,7 @@ public TextList getLines() {
 }
 ```
 
-Lines with the same name in `line(...)` share their number columns. Add every line of the element to the same `NumberLines`, or the edges will not be those of the widest line.
+Number Spacing reserves the room for the widest values outside the text, never between a number and what follows it. Lines with the same name in `line(...)` get equally many leading zeros. Add every line of the element to the same `NumberLines`, or the edges will not be those of the widest line.
 
 Number Spacing is off by default. To give an element another default, pass an `EnumNumberSpacingOverride` as the last argument of the `CoreSettings` constructor. Text Alignment is Edges by default, and Center for an element whose default anchor is in the middle of the screen. A config file from before 2.0.0 gets these defaults too.
 

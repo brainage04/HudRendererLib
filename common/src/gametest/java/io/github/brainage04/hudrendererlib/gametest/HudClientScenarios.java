@@ -28,6 +28,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
@@ -64,6 +65,7 @@ public final class HudClientScenarios {
     private static boolean collectOrder;
     private static final TextProbe TEXT = new TextProbe();
     private static final PaddedProbe PADDED = new PaddedProbe();
+
     /** Longer than the widest single pixel space, 256. */
     private static final String WIDE_HEADING = "The longest heading of them all ".repeat(4).strip();
 
@@ -457,27 +459,53 @@ public final class HudClientScenarios {
                             new CoreSettings("Numbers", true, 0, 0, EnumElementAnchor.TOP_RIGHT);
                     final HudRendererLibConfig global = ConfigUtils.getConfig();
                     final int reserved = client.font.width("000.0");
-                    final int two = client.font.width("00");
 
                     check(
                             numbers(settings)
                                     .equals(List.of("X: 7.5", "Tea: 3", "Bread: 12", "on")),
                             "Numbers must have no spacing by default");
+                    final int gap = client.font.width("  ");
+                    settings.elementOverrides.textAlignment = EnumTextAlignmentOverride.EDGES;
+                    check(
+                            lineWidths(client, settings)
+                                    .equals(
+                                            Collections.nCopies(
+                                                    3, client.font.width("Bread: 12") + gap)),
+                            "Edges must leave three spaces in the widest line, gave "
+                                    + lineWidths(client, settings));
                     global.numberSpacing = EnumNumberSpacing.SPACES;
+                    final int roomy = client.font.width("X: ") + gap + reserved;
+                    check(
+                            lineWidths(client, settings)
+                                    .equals(
+                                            Collections.nCopies(
+                                                    3,
+                                                    Math.max(
+                                                            roomy,
+                                                            client.font.width("Bread: 12") + gap))),
+                            "The edges must have room for the widest number, gave "
+                                    + lineWidths(client, settings));
+                    final NumberLines rotation = new NumberLines(settings);
+                    rotation.line("rotation")
+                            .label("Rotation: ")
+                            .value("5.0", "-180.0")
+                            .text(" / ")
+                            .value("0.0", "-90.0");
+                    check(
+                            rotation.build().getFirst().getString().endsWith("5.0 / 0.0"),
+                            "Room for a longer number must not show between the numbers");
                     settings.elementOverrides.textAlignment = EnumTextAlignmentOverride.LEFT;
                     check(
-                            valueEnds(client, settings)
-                                    .equals(
-                                            List.of(
-                                                    client.font.width("X: ") + reserved,
-                                                    client.font.width("Bread: ") + two,
-                                                    client.font.width("Bread: ") + two)),
-                            "Numbers on the left must end in one column, ended at "
-                                    + valueEnds(client, settings));
+                            numberLines(settings).getFirst().getString().startsWith("X: 7.5")
+                                    && lineWidths(client, settings).getFirst()
+                                            == client.font.width("X: ") + reserved,
+                            "On the left the room must go behind the line");
                     settings.elementOverrides.textAlignment = EnumTextAlignmentOverride.RIGHT;
                     check(
-                            valueEnds(client, settings).get(1) == client.font.width("Tea: ") + two,
-                            "Numbers on the right must only fill their own column");
+                            numberLines(settings).getFirst().getString().endsWith("X: 7.5")
+                                    && lineWidths(client, settings).getFirst()
+                                            == client.font.width("X: ") + reserved,
+                            "On the right the room must go in front of the line");
                     settings.elementOverrides.numberSpacing = EnumNumberSpacingOverride.FILL;
                     check(
                             numbers(settings)
@@ -496,7 +524,7 @@ public final class HudClientScenarios {
                     check(
                             client.font.width(counts.build().getFirst())
                                     == client.font.width("Tea: 3 4"),
-                            "Dropped lines must not widen the columns of the others");
+                            "Dropped lines must not widen the others");
                     settings.elementOverrides.numberSpacing = EnumNumberSpacingOverride.FILL;
                     final NumberLines units = new NumberLines(settings);
                     units.line("units").label("CPU: ").value("7", "100").text("%");
@@ -537,15 +565,16 @@ public final class HudClientScenarios {
 
                     checkSides(client, settings, List.of(0, wide, 0, wide, 0, wide, 0, list));
                     settings.elementOverrides.textAlignment = EnumTextAlignmentOverride.CENTER;
-                    final int middle = (wide - bread - twelve) / 2 + bread;
+                    final int sevenStart = (wide - x - seven) / 2;
+                    final int twelveStart = (wide - bread - twelve) / 2;
                     checkSides(
                             client,
                             settings,
                             List.of(
-                                    middle - x,
-                                    middle + seven,
-                                    middle - bread,
-                                    middle + twelve,
+                                    sevenStart,
+                                    sevenStart + x + seven,
+                                    twelveStart,
+                                    twelveStart + bread + twelve,
                                     0,
                                     wide,
                                     (wide - list) / 2,
@@ -569,25 +598,12 @@ public final class HudClientScenarios {
                                     wide - list,
                                     wide));
 
-                    settings.elementOverrides.textAlignment = EnumTextAlignmentOverride.CENTER;
-                    settings.elementOverrides.numberSpacing = EnumNumberSpacingOverride.SPACES;
-                    final NumberLines pairs = new NumberLines(settings);
-                    pairs.line("pairs").label("A: ").value("3").text(" ").value("4");
-                    pairs.line("pairs").label("A: ").value("120").text(" ").value("5");
-                    check(
-                            pairs.build().getFirst().getString().startsWith("A: 3")
-                                    && pairs.build().stream()
-                                                    .map(client.font::width)
-                                                    .distinct()
-                                                    .count()
-                                            == 1,
-                            "Center must keep the first number at its label and the columns even");
                     check(
                             new CoreSettings("Middle", true, 0, 0, EnumElementAnchor.CENTER)
                                             .elementOverrides
                                             .textAlignment
                                     == EnumTextAlignmentOverride.CENTER,
-                            "An element in the middle of the screen must meet in its middle");
+                            "An element in the middle of the screen must be centred");
                 });
     }
 
@@ -643,7 +659,7 @@ public final class HudClientScenarios {
                 .toList();
     }
 
-    private static List<Integer> valueEnds(final Minecraft client, final CoreSettings settings) {
+    private static List<Integer> lineWidths(final Minecraft client, final CoreSettings settings) {
         return numberLines(settings).subList(0, 3).stream().map(client.font::width).toList();
     }
 

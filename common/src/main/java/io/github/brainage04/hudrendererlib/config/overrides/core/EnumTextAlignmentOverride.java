@@ -29,7 +29,7 @@ public enum EnumTextAlignmentOverride {
         return this.value == null ? global : this.value;
     }
 
-    /** An element in the middle of the screen stays small when its names and values meet. */
+    /** An element in the middle of the screen is centred on the crosshair, line by line. */
     public static EnumTextAlignmentOverride defaultFor(final EnumElementAnchor anchor) {
         return switch (anchor) {
             case TOP, CENTER, BOTTOM -> CENTER;

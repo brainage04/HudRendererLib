@@ -1,8 +1,8 @@
 package io.github.brainage04.hudrendererlib.config.core;
 
 /**
- * Where the name and the value of a line sit in their HUD element: at both edges, meeting in the
- * middle, both on the left or both on the right.
+ * Where the name and the value of a line sit in their HUD element: at both edges, or together in
+ * the middle, on the left or on the right.
  */
 public enum EnumTextAlignment {
     EDGES("Edges"),
