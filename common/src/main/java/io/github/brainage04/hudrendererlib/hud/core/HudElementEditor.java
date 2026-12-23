@@ -80,6 +80,7 @@ public class HudElementEditor extends Screen {
             if (settings == null) {
                 continue;
             }
+            settings.listsNamesAndValues = coreHudElement.listsNamesAndValues();
             final CoreSettingsElement element =
                     new CoreSettingsElement(new ElementCorners(), settings);
             CORE_SETTINGS_ELEMENTS.put(settings.elementId, element);

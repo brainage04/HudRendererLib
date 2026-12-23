@@ -206,7 +206,7 @@ Every element follows two settings that players can change for all elements or f
 
 Text Alignment places the name and the value of each line in the element's box:
 
-- Automatic: the side of the screen that the element is anchored to
+- Automatic: Edges for an element whose `listsNamesAndValues()` returns `true`, and otherwise the side of the screen that the element is anchored to
 - Edges: the name at the left edge, the value at the right edge, at least three spaces apart
 - Center: each line in the middle
 - Left: each line on the left
@@ -235,7 +235,7 @@ public TextList getLines() {
 
 Number Spacing reserves the room for the widest values outside the text, never between a number and what follows it. With leading zeros, a number becomes as long as its widest value. Without one it becomes as long as the longest number at its place in the lines with the same name in `line(...)`. Add every line of the element to the same `NumberLines`, or the edges will not be those of the widest line.
 
-Number Spacing is off and Text Alignment is Automatic by default. To give an element other defaults, pass an `EnumNumberSpacingOverride` and an `EnumTextAlignmentOverride` to the `CoreSettings` constructor. Edges suits lists of names and values. A config file from before 2.0.0 gets these defaults too.
+Number Spacing is off and Text Alignment is Automatic by default. To give an element another number spacing, pass an `EnumNumberSpacingOverride` to the `CoreSettings` constructor. A config file from before 2.0.0 gets these defaults too.
 
 To make several elements equally wide, pass the largest of their `NumberLines.width()` to `build(...)`.
 

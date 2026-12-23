@@ -14,6 +14,9 @@ public class CoreSettings {
 
     @ConfigEntry.Gui.Excluded public transient int shiftY;
 
+    /** Set from the element, which {@code ICoreHudElement#listsNamesAndValues} describes. */
+    @ConfigEntry.Gui.Excluded public transient boolean listsNamesAndValues;
+
     public final String elementName;
 
     public boolean enabled;
@@ -40,24 +43,6 @@ public class CoreSettings {
             final int y,
             final EnumElementAnchor elementAnchor,
             final EnumNumberSpacingOverride numberSpacing) {
-        this(
-                elementName,
-                enabled,
-                x,
-                y,
-                elementAnchor,
-                numberSpacing,
-                EnumTextAlignmentOverride.GLOBAL);
-    }
-
-    public CoreSettings(
-            final String elementName,
-            final boolean enabled,
-            final int x,
-            final int y,
-            final EnumElementAnchor elementAnchor,
-            final EnumNumberSpacingOverride numberSpacing,
-            final EnumTextAlignmentOverride textAlignment) {
         this.elementName = elementName;
 
         this.enabled = enabled;
@@ -65,7 +50,7 @@ public class CoreSettings {
         this.y = y;
         this.elementAnchor = elementAnchor;
         this.elementOverrides.numberSpacing = numberSpacing;
-        this.elementOverrides.textAlignment = textAlignment;
+        this.elementOverrides.textAlignment = EnumTextAlignmentOverride.GLOBAL;
     }
 
     /**

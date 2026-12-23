@@ -9,6 +9,11 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 public interface ICoreHudElement<T extends ICoreSettingsContainer> {
     T getElementConfig();
 
+    /** Whether Automatic puts the names and values of this element at its two edges. */
+    default boolean listsNamesAndValues() {
+        return false;
+    }
+
     default LayerInfo getLayerInfo() {
         return new LayerInfo(EnumVanillaHudLayer.CHAT, true);
     }

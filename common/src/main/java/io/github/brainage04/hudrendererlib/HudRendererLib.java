@@ -238,7 +238,8 @@ public class HudRendererLib {
     public static EnumTextAlignment getTextAlignment(final CoreSettings coreSettings) {
         final EnumTextAlignment global = ConfigUtils.getConfig().textAlignment;
         final EnumTextAlignmentOverride alignment = coreSettings.elementOverrides.textAlignment;
-        return (alignment == null ? global : alignment.or(global)).at(coreSettings.elementAnchor);
+        return (alignment == null ? global : alignment.or(global))
+                .in(coreSettings.elementAnchor, coreSettings.listsNamesAndValues);
     }
 
     public static int getOpacity(final CoreSettings coreSettings) {

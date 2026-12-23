@@ -637,9 +637,9 @@ public final class HudClientScenarios {
 
                     ConfigUtils.getConfig().textAlignment = EnumTextAlignment.EDGES;
                     final int seven = client.font.width("7");
-                    final int list = client.font.width("List");
+                    final int listWidth = client.font.width("List");
 
-                    checkSides(client, settings, List.of(0, wide, 0, wide, 0, wide, 0, list));
+                    checkSides(client, settings, List.of(0, wide, 0, wide, 0, wide, 0, listWidth));
                     settings.elementOverrides.textAlignment = EnumTextAlignmentOverride.CENTER;
                     final int sevenStart = (wide - x - seven) / 2;
                     final int twelveStart = (wide - bread - twelve) / 2;
@@ -653,13 +653,13 @@ public final class HudClientScenarios {
                                     twelveStart + bread + twelve,
                                     0,
                                     wide,
-                                    (wide - list) / 2,
-                                    (wide - list) / 2 + list));
+                                    (wide - listWidth) / 2,
+                                    (wide - listWidth) / 2 + listWidth));
                     settings.elementOverrides.textAlignment = EnumTextAlignmentOverride.LEFT;
                     checkSides(
                             client,
                             settings,
-                            List.of(0, x + seven, 0, bread + twelve, 0, wide, 0, list));
+                            List.of(0, x + seven, 0, bread + twelve, 0, wide, 0, listWidth));
                     settings.elementOverrides.textAlignment = EnumTextAlignmentOverride.RIGHT;
                     checkSides(
                             client,
@@ -671,7 +671,7 @@ public final class HudClientScenarios {
                                     wide,
                                     0,
                                     wide,
-                                    wide - list,
+                                    wide - listWidth,
                                     wide));
 
                     settings.elementOverrides.textAlignment = EnumTextAlignmentOverride.GLOBAL;
@@ -688,6 +688,22 @@ public final class HudClientScenarios {
                                     && sides.get(EnumElementAnchor.TOP_RIGHT)
                                             == EnumTextAlignment.RIGHT,
                             "Automatic must be the side of the anchor, was " + sides);
+                    settings.listsNamesAndValues = true;
+                    final NumberLines list = new NumberLines(settings);
+                    list.line("counts").label("Water Creatures: ").value("0");
+                    check(
+                            client.font.width(list.build().getFirst())
+                                    == client.font.width("Water Creatures: 0")
+                                            + client.font.width("  "),
+                            "Automatic must leave three spaces in a list of names and values");
+                    check(
+                            HudRendererLib.getTextAlignment(
+                                                    PADDED.getElementConfig().getCoreSettings())
+                                            == EnumTextAlignment.EDGES
+                                    && HudRendererLib.getTextAlignment(
+                                                    TEXT.getElementConfig().getCoreSettings())
+                                            != EnumTextAlignment.EDGES,
+                            "Only the element that says so must be a list of names and values");
                 });
     }
 
@@ -1326,6 +1342,11 @@ public final class HudClientScenarios {
     }
 
     private static final class PaddedProbe implements ICoreHudElement<Settings> {
+        @Override
+        public boolean listsNamesAndValues() {
+            return true;
+        }
+
         @Override
         public Settings getElementConfig() {
             return AutoConfig.getConfigHolder(FixtureConfig.class).getConfig().padded;
