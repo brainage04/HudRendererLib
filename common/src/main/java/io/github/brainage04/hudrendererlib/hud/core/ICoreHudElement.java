@@ -15,6 +15,14 @@ public interface ICoreHudElement<T extends ICoreSettingsContainer> {
     }
 
     /**
+     * Whether the element keeps clear of the others and of {@link VanillaHud#collectDrawn} itself.
+     * It is then never moved, and the others do not make room for it.
+     */
+    default boolean placesItself() {
+        return false;
+    }
+
+    /**
      * Whether the game's own HUD moves this element together with the others of its anchor that
      * start level with it and return {@code true} here too.
      */

@@ -33,15 +33,18 @@ public class ElementOverrides {
 
     @ConfigEntry.Gui.Tooltip public @Nullable EnumTextAlignmentOverride textAlignment;
 
-    /** The lines that the element lists for its own settings. */
-    public LineSettings lines = new LineSettings();
+    /** The lines that the element lists for its own settings. Null after such a load, too. */
+    public @Nullable LineSettings lines;
+
+    public LineSettings lines() {
+        return this.lines == null ? LineSettings.NONE : this.lines;
+    }
 
     public boolean isComplete() {
         return this.padding != null
                 && this.maxWidth != null
                 && this.textShadows != null
                 && this.textColour != null
-                && this.backdropOpacity != null
-                && this.lines != null;
+                && this.backdropOpacity != null;
     }
 }

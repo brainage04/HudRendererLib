@@ -256,7 +256,7 @@ public final class NumberLines {
     }
 
     private void join(final Line line, final Font font, final EnumNumberSpacing spacing) {
-        final LineSettings lineSettings = this.settings.elementOverrides.lines;
+        final LineSettings lineSettings = this.settings.elementOverrides.lines();
         line.built = Component.empty();
         line.room = 0;
         line.showsLabel = lineSettings.showsName(line.name);

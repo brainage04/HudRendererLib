@@ -17,6 +17,9 @@ public final class LineSettings {
 
     public static final int SMALLEST_SIZE = 50;
 
+    /** For an element without its own. Nothing may be added. */
+    public static final LineSettings NONE = new LineSettings();
+
     /** One line, or all lines with one name. */
     public static final class Line {
         /** Whether the name in front of the value is shown. */

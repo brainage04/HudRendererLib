@@ -33,6 +33,7 @@ public final class VanillaHud {
 
         private final Box drawing = new Box();
         private final Box drawn = new Box();
+        private final ElementCorners kept = new ElementCorners(0, 0, 0, 0);
     }
 
     private static class Box {
@@ -178,6 +179,18 @@ public final class VanillaHud {
                 bottom);
     }
 
+    /** Adds what the game drew in the last frame with the margin around it, if it is avoided. */
+    public static void collectDrawn(final List<ElementCorners> corners) {
+        if (!ConfigUtils.getConfig().avoidVanillaHud) {
+            return;
+        }
+        for (EnumRegion region : EnumRegion.ALL) {
+            if (!region.drawn.isEmpty()) {
+                corners.add(region.kept);
+            }
+        }
+    }
+
     /** Before the game draws its HUD: places the elements for what it drew in the last frame. */
     public static void startFrame() {
         final HudRendererLibConfig config = ConfigUtils.getConfig();
@@ -192,12 +205,12 @@ public final class VanillaHud {
                     region.drawing.bottom);
             region.drawing.clear();
             if (!region.drawn.isEmpty()) {
-                addObstacle(
-                        null,
-                        region.drawn.left - margin,
-                        region.drawn.top - margin,
-                        region.drawn.right + margin,
-                        region.drawn.bottom + margin);
+                final ElementCorners kept = region.kept;
+                kept.left = region.drawn.left - margin;
+                kept.top = region.drawn.top - margin;
+                kept.right = region.drawn.right + margin;
+                kept.bottom = region.drawn.bottom + margin;
+                addObstacle(null, kept.left, kept.top, kept.right, kept.bottom);
             }
         }
         final boolean isAvoided =
@@ -209,6 +222,7 @@ public final class VanillaHud {
             final CoreSettings settings = element.coreSettings;
             if (isAvoided
                     && settings.enabled
+                    && !settings.placesItself
                     && element.corners.right > element.corners.left
                     && settings.elementAnchor != null) {
                 insert(element);
