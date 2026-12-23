@@ -21,6 +21,6 @@
   "text.hudrendererlib.line.gap.@Tooltip": "The space between the name and the value. The default follows Text Alignment.",
   "text.hudrendererlib.line.gap.default": "Default",
   "text.hudrendererlib.line.gap.spaces": "Spaces: %s",
-  "text.hudrendererlib.line.showName": "Show Name",
+  "text.hudrendererlib.line.name": "Show Name",
   "text.hudrendererlib.line.title": "Lines"
 }

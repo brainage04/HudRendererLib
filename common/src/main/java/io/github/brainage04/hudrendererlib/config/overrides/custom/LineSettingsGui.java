@@ -36,8 +36,7 @@ public final class LineSettingsGui {
         for (Map.Entry<String, LineSettings.Line> entry : settings.all().entrySet()) {
             final LineSettings.Line line = entry.getValue();
             final AbstractConfigListEntry<?> showName =
-                    builder.startBooleanToggle(
-                                    Component.translatable(TEXT + "showName"), line.showName)
+                    builder.startBooleanToggle(Component.translatable(TEXT + "name"), line.showName)
                             .setDefaultValue(defaultSettings.showsName(entry.getKey()))
                             .setSaveConsumer(value -> line.showName = value)
                             .build();
