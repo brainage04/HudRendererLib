@@ -8,6 +8,7 @@ import io.github.brainage04.hudrendererlib.config.core.EnumTextAlignment;
 import io.github.brainage04.hudrendererlib.config.core.HudRendererLibConfig;
 import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
 import io.github.brainage04.hudrendererlib.config.overrides.core.EnumNumberSpacingOverride;
+import io.github.brainage04.hudrendererlib.config.overrides.core.EnumTextAlignmentOverride;
 import io.github.brainage04.hudrendererlib.hud.core.HudRenderer;
 import io.github.brainage04.hudrendererlib.hud.core.ICoreHudElement;
 import io.github.brainage04.hudrendererlib.keys.ModKeys;
@@ -236,8 +237,9 @@ public class HudRendererLib {
     }
 
     public static EnumTextAlignment getTextAlignment(final CoreSettings coreSettings) {
-        return coreSettings.elementOverrides.textAlignment.or(
-                ConfigUtils.getConfig().textAlignment);
+        final EnumTextAlignment global = ConfigUtils.getConfig().textAlignment;
+        final EnumTextAlignmentOverride alignment = coreSettings.elementOverrides.textAlignment;
+        return alignment == null ? global : alignment.or(global);
     }
 
     public static int getOpacity(final CoreSettings coreSettings) {

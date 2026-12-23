@@ -8,6 +8,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
+import java.util.function.ToIntFunction;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.minecraft.client.Minecraft;
@@ -20,13 +22,15 @@ import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Builds the lines of a HUD element that follows the Number Spacing setting. With spacing on, every
- * value sits at the right end of a column, which lines with the same name share.
+ * Builds the lines of a HUD element that follows the Number Spacing and Text Alignment settings.
+ * With spacing on, every value sits at the right end of a column, which lines with the same name
+ * share. Text Alignment places the label of a line and everything after it, so an element has to
+ * build all its lines here: the edges are those of the widest one.
  *
  * <pre>{@code
  * final NumberLines lines = new NumberLines(settings);
- * lines.line("speed").text("Speed: ").value(speed, "999.99").text(" m/s");
- * lines.line("counts").text("Arrows: ").value("64");
+ * lines.line("speed").label("Speed: ").value(speed, "999.99").text(" m/s");
+ * lines.line("counts").label("Arrows: ").value("64");
  * return lines.build();
  * }</pre>
  */
@@ -63,14 +67,34 @@ public final class NumberLines {
 
         private Style style = Style.EMPTY;
 
+        private @Nullable Component label;
+
+        /** Everything after the label. */
         private MutableComponent built;
 
         /** Where the last value placed so far ends. */
         private int end;
 
+        /** Spare width that goes behind the line. */
+        private int trailing;
+
         private Line(final String name) {
             this.name = name;
             this.texts.add(Component.empty());
+        }
+
+        /** The name of what follows it, such as {@code "Speed: "}. A line can do without one. */
+        public Line label(final String text) {
+            return this.label(Component.literal(text).withStyle(this.style));
+        }
+
+        public Line label(final Component text) {
+            this.label = text;
+            return this;
+        }
+
+        private int labelWidth(final Font font) {
+            return this.label == null ? 0 : font.width(this.label);
         }
 
         public Line text(final String text) {
@@ -158,10 +182,12 @@ public final class NumberLines {
     public TextList build() {
         final Font font = Minecraft.getInstance().font;
         final EnumNumberSpacing spacing = HudRendererLib.getNumberSpacing(this.settings);
+        final EnumTextAlignment alignment = HudRendererLib.getTextAlignment(this.settings);
         final Map<String, List<Line>> tables = new HashMap<>();
         for (Line line : this.lines) {
             line.built = Component.empty();
-            line.end = 0;
+            line.end = alignment == EnumTextAlignment.LEFT ? line.labelWidth(font) : 0;
+            line.trailing = 0;
             if (spacing == EnumNumberSpacing.OFF) {
                 for (int i = 0; i < line.values.size(); i++) {
                     line.place(i, line.values.get(i).text, 0);
@@ -175,22 +201,86 @@ public final class NumberLines {
             for (int column = 0; !rows.isEmpty(); column++) {
                 final int index = column;
                 rows = rows.stream().filter(line -> line.values.size() > index).toList();
-                this.placeColumn(rows, index, font, spacing == EnumNumberSpacing.FILL);
+                this.placeColumn(rows, index, font, spacing == EnumNumberSpacing.FILL, alignment);
             }
         }
+        for (Line line : this.lines) {
+            line.built.append(line.texts.getLast()).append(spacing(line.trailing));
+        }
+        return switch (alignment) {
+            case EDGES -> this.atEdges(font);
+            case CENTER -> this.aroundMiddle(font);
+            case LEFT, RIGHT -> this.joined(_ -> 0, _ -> 0, _ -> 0);
+        };
+    }
+
+    private TextList atEdges(final Font font) {
+        final int width =
+                this.widest(line -> line.labelWidth(font) + font.width(line.built), _ -> true);
+        return this.joined(
+                _ -> 0,
+                line ->
+                        line.label == null
+                                ? 0
+                                : width - line.labelWidth(font) - font.width(line.built),
+                _ -> 0);
+    }
+
+    private TextList aroundMiddle(final Font font) {
+        final int labels = this.widest(line -> line.labelWidth(font), _ -> true);
+        final int values = this.widest(line -> font.width(line.built), line -> line.label != null);
+        final int width =
+                Math.max(
+                        labels + values,
+                        this.widest(line -> font.width(line.built), line -> line.label == null));
+        final int middle = (width - labels - values) / 2 + labels;
+        final ToIntFunction<Line> before =
+                line ->
+                        line.label == null
+                                ? (width - font.width(line.built)) / 2
+                                : middle - line.labelWidth(font);
+        // the renderer centres each line, so all of them take the whole width
+        return this.joined(
+                before,
+                _ -> 0,
+                line ->
+                        width
+                                - before.applyAsInt(line)
+                                - line.labelWidth(font)
+                                - font.width(line.built));
+    }
+
+    private int widest(final ToIntFunction<Line> width, final Predicate<Line> counts) {
+        return this.lines.stream().filter(counts).mapToInt(width).max().orElse(0);
+    }
+
+    private TextList joined(
+            final ToIntFunction<Line> before,
+            final ToIntFunction<Line> between,
+            final ToIntFunction<Line> after) {
         final TextList list = new TextList();
         for (Line line : this.lines) {
-            list.add(line.built.append(line.texts.getLast()));
+            final MutableComponent joined = Component.empty();
+            joined.append(spacing(before.applyAsInt(line)));
+            if (line.label != null) {
+                joined.append(line.label);
+            }
+            joined.append(spacing(between.applyAsInt(line)));
+            list.add(joined.append(line.built).append(spacing(after.applyAsInt(line))));
         }
         return list;
     }
 
     private void placeColumn(
-            final List<Line> rows, final int index, final Font font, final boolean fill) {
+            final List<Line> rows,
+            final int index,
+            final Font font,
+            final boolean fill,
+            final EnumTextAlignment alignment) {
         int length = 0;
         int width = 0;
         for (Line row : rows) {
-            final String widest = this.widest(font, row, index);
+            final String widest = this.widestValue(font, row, index);
             width = Math.max(width, font.width(row.styled(index, widest)));
             if (row.values.get(index).widest == null) {
                 length = Math.max(length, widest.length());
@@ -201,13 +291,12 @@ public final class NumberLines {
             final Value value = row.values.get(index);
             // a value with room for a widest one fills that room, not the room of its neighbours
             final int filled =
-                    value.widest == null ? length : this.widest(font, row, index).length();
+                    value.widest == null ? length : this.widestValue(font, row, index).length();
             shown.add(fill ? fill(value.text, filled) : value.text);
             width = Math.max(width, font.width(row.styled(index, shown.getLast())));
         }
-        // lines that start on the right line up from there, whatever the width of their labels
-        final boolean alignLabels =
-                HudRendererLib.getTextAlignment(this.settings) != EnumTextAlignment.RIGHT;
+        // only lines that start on the left have their labels in front of the columns
+        final boolean alignLabels = alignment == EnumTextAlignment.LEFT;
         int widestStart = 0;
         for (Line row : rows) {
             widestStart = Math.max(widestStart, row.startOf(index, font));
@@ -217,12 +306,18 @@ public final class NumberLines {
             final int start = row.startOf(index, font);
             final int end = (alignLabels ? widestStart : start) + width;
             final int spare = end - start - font.width(row.styled(index, shown.get(i)));
-            row.place(index, shown.get(i), spare);
+            if (index == 0 && alignment == EnumTextAlignment.CENTER && row.label != null) {
+                // a gap here would keep the value from meeting its label
+                row.trailing = spare;
+                row.place(index, shown.get(i), 0);
+            } else {
+                row.place(index, shown.get(i), spare);
+            }
             row.end = end;
         }
     }
 
-    private String widest(final Font font, final Line line, final int index) {
+    private String widestValue(final Font font, final Line line, final int index) {
         final Value value = line.values.get(index);
         if (value.widest == null) {
             return value.text;

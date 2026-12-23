@@ -19,7 +19,7 @@ public class HudRendererLibConfig implements ConfigData {
     public int backdropOpacity = 0;
 
     @ConfigEntry.Gui.Tooltip() public EnumNumberSpacing numberSpacing = EnumNumberSpacing.OFF;
-    public EnumTextAlignment textAlignment = EnumTextAlignment.LEFT;
+    @ConfigEntry.Gui.Tooltip() public EnumTextAlignment textAlignment = EnumTextAlignment.EDGES;
 
     @ConfigEntry.Gui.Tooltip() public boolean showVanillaStatusEffects = true;
     @ConfigEntry.Gui.Tooltip() public boolean adjustTopRightElementsWithStatusEffects = true;

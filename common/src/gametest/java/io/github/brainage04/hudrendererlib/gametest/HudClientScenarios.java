@@ -8,6 +8,7 @@ import io.github.brainage04.hudrendererlib.config.core.CoreSettingsIdAssigner;
 import io.github.brainage04.hudrendererlib.config.core.ElementCorners;
 import io.github.brainage04.hudrendererlib.config.core.EnumElementAnchor;
 import io.github.brainage04.hudrendererlib.config.core.EnumNumberSpacing;
+import io.github.brainage04.hudrendererlib.config.core.EnumTextAlignment;
 import io.github.brainage04.hudrendererlib.config.core.HudRendererLibConfig;
 import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
 import io.github.brainage04.hudrendererlib.config.overrides.core.EnumNumberSpacingOverride;
@@ -43,6 +44,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -140,6 +142,7 @@ public final class HudClientScenarios {
             configSaveAndUndo(driver);
             textWrapping(driver);
             numberSpacing(driver);
+            textAlignment(driver);
             anchorCycles(driver);
             editorLifecycle(driver);
             editorReplacement(driver);
@@ -147,7 +150,7 @@ public final class HudClientScenarios {
             missingElementName(driver);
             statusEffects(driver);
             System.out.println(
-                    "HUD_CLIENT_SCENARIOS_PASS: registration/order, F1, enabled, commands/keys, editor, mouse buttons, resize, modifier keys, save/undo, text wrapping, number spacing, padded/unpadded anchor cycles, status effects");
+                    "HUD_CLIENT_SCENARIOS_PASS: registration/order, F1, enabled, commands/keys, editor, mouse buttons, resize, modifier keys, save/undo, text wrapping, number spacing, text alignment, padded/unpadded anchor cycles, status effects");
         } finally {
             driver.onClient(
                     client -> {
@@ -458,6 +461,7 @@ public final class HudClientScenarios {
                                     .equals(List.of("X: 7.5", "Tea: 3", "Bread: 12", "on")),
                             "Numbers must have no spacing by default");
                     global.numberSpacing = EnumNumberSpacing.SPACES;
+                    settings.elementOverrides.textAlignment = EnumTextAlignmentOverride.LEFT;
                     check(
                             valueEnds(client, settings)
                                     .equals(
@@ -482,8 +486,8 @@ public final class HudClientScenarios {
                             "An element that is off must not follow the global setting");
                     settings.elementOverrides.numberSpacing = EnumNumberSpacingOverride.SPACES;
                     final NumberLines counts = new NumberLines(settings);
-                    counts.line("counts").text("Tea: ").value("3").text(" ").value("4", "0");
-                    counts.line("counts").text("Golden: ").value("120").text(" ").value("56", "0");
+                    counts.line("counts").label("Tea: ").value("3").text(" ").value("4", "0");
+                    counts.line("counts").label("Golden: ").value("120").text(" ").value("56", "0");
                     counts.build();
                     counts.truncate(1);
                     check(
@@ -492,8 +496,8 @@ public final class HudClientScenarios {
                             "Dropped lines must not widen the columns of the others");
                     settings.elementOverrides.numberSpacing = EnumNumberSpacingOverride.FILL;
                     final NumberLines units = new NumberLines(settings);
-                    units.line("units").text("CPU: ").value("7", "100").text("%");
-                    units.line("units").text("GPU: ").value("7.5", "999.9").text(" ms");
+                    units.line("units").label("CPU: ").value("7", "100").text("%");
+                    units.line("units").label("GPU: ").value("7.5", "999.9").text(" ms");
                     final List<String> filled =
                             units.build().stream()
                                     .map(line -> line.getString().replaceAll("[\u2000-\u2008]", ""))
@@ -514,11 +518,82 @@ public final class HudClientScenarios {
                 });
     }
 
+    private static void textAlignment(final IDriver driver) {
+        driver.onClient(
+                client -> {
+                    final CoreSettings settings =
+                            new CoreSettings("Sides", true, 0, 0, EnumElementAnchor.TOP_RIGHT);
+                    final int x = client.font.width("X: ");
+                    final int bread = client.font.width("Bread: ");
+                    final int twelve = client.font.width("12");
+                    final int heading = client.font.width("The longest heading");
+
+                    ConfigUtils.getConfig().textAlignment = EnumTextAlignment.EDGES;
+                    checkSides(client, settings, List.of(0, heading, 0, heading, 0, heading));
+                    settings.elementOverrides.textAlignment = EnumTextAlignmentOverride.CENTER;
+                    final int middle = (heading - bread - twelve) / 2 + bread;
+                    checkSides(
+                            client,
+                            settings,
+                            List.of(
+                                    middle - x,
+                                    middle + client.font.width("7"),
+                                    middle - bread,
+                                    middle + twelve,
+                                    0,
+                                    heading));
+                    settings.elementOverrides.textAlignment = EnumTextAlignmentOverride.LEFT;
+                    checkSides(
+                            client,
+                            settings,
+                            List.of(0, x + client.font.width("7"), 0, bread + twelve, 0, heading));
+                    check(
+                            new CoreSettings("Middle", true, 0, 0, EnumElementAnchor.CENTER)
+                                            .elementOverrides
+                                            .textAlignment
+                                    == EnumTextAlignmentOverride.CENTER,
+                            "An element in the middle of the screen must meet in its middle");
+                });
+    }
+
+    /** Compares where each line of text starts and ends. */
+    private static void checkSides(
+            final Minecraft client, final CoreSettings settings, final List<Integer> expected) {
+        final NumberLines lines = new NumberLines(settings);
+        lines.line("x").label("X: ").value("7");
+        lines.line("bread").label("Bread: ").value("12");
+        lines.line("heading").text("The longest heading");
+        final List<Integer> sides = new ArrayList<>();
+        for (Component line : lines.build()) {
+            final String text = line.getString();
+            int width = 0;
+            int start = -1;
+            int end = 0;
+            for (int i = 0; i < text.length(); i++) {
+                final int spacing = text.charAt(i) - '\u2000';
+                final boolean isSpacing = spacing >= 0 && spacing <= 8;
+                if (!isSpacing && start < 0) {
+                    start = width;
+                }
+                width += isSpacing ? 1 << spacing : client.font.width(text.substring(i, i + 1));
+                if (!isSpacing) {
+                    end = width;
+                }
+            }
+            sides.add(start);
+            sides.add(end);
+        }
+        check(
+                sides.equals(expected),
+                "%s must put the lines at %s, put them at %s"
+                        .formatted(settings.elementOverrides.textAlignment, expected, sides));
+    }
+
     private static TextList numberLines(final CoreSettings settings) {
         final NumberLines lines = new NumberLines(settings);
-        lines.line("x").text("X: ").value("7.5", "000.0");
-        lines.line("counts").text("Tea: ").value("3");
-        lines.line("counts").text("Bread: ").value("12");
+        lines.line("x").label("X: ").value("7.5", "000.0");
+        lines.line("counts").label("Tea: ").value("3");
+        lines.line("counts").label("Bread: ").value("12");
         lines.line("state").value("on");
         return lines.build();
     }

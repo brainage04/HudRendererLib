@@ -5,8 +5,9 @@ import org.jetbrains.annotations.Nullable;
 
 public enum EnumTextAlignmentOverride {
     GLOBAL("Global", null),
-    LEFT(EnumTextAlignment.LEFT),
+    EDGES(EnumTextAlignment.EDGES),
     CENTER(EnumTextAlignment.CENTER),
+    LEFT(EnumTextAlignment.LEFT),
     RIGHT(EnumTextAlignment.RIGHT);
 
     private final String name;

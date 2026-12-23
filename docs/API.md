@@ -202,33 +202,43 @@ For more examples, please see my mods that use this library:
 
 ## Numbers and text alignment
 
-Every element follows two settings that players can change for all elements or for one: Number Spacing (off, spaces or leading zeros) and Text Alignment (left, center or right).
+Every element follows two settings that players can change for all elements or for one: Number Spacing (off, spaces or leading zeros) and Text Alignment.
 
-Build lines that hold numbers with `NumberLines`, which applies Number Spacing:
+Text Alignment places the name and the value of each line in the element's box, which is as wide as its widest line:
+
+- Edges: the name at the left edge, the value at the right edge
+- Center: names and values meet at one line in the middle
+- Left: both on the left
+- Right: both on the right
+
+A line without a name goes to the side of the names, or to the middle with Center.
+
+Build the lines with `NumberLines`, which applies both settings:
 
 ```java
 @Override
 public TextList getLines() {
     NumberLines lines = new NumberLines(getElementConfig().getCoreSettings());
 
-    // often changes its width, so the column always has room for the widest value
-    lines.line("speed").text("Speed: ").value("%.2f".formatted(speed), "999.99").text(" m/s");
+    // often changes its width, so it always has room for the widest value
+    lines.line("speed").label("Speed: ").value("%.2f".formatted(speed), "999.99").text(" m/s");
 
-    // seldom changes its width, so the column is as wide as the widest value now
-    lines.line("counts").text("Arrows: ").value("64");
-    lines.line("counts").text("Snowballs: ").value("8");
+    // seldom changes its width, so it only has room for the widest value now
+    lines.line("counts").label("Arrows: ").value("64");
+    lines.line("counts").label("Snowballs: ").value("8");
 
+    lines.line("state").text("Sprinting");
     return lines.build();
 }
 ```
 
-Lines with the same name share their columns.
+Lines with the same name in `line(...)` share their number columns. Add every line of the element to the same `NumberLines`, or the edges will not be those of the widest line.
 
-Number Spacing is off by default. To give an element another default, pass an `EnumNumberSpacingOverride` as the last argument of the `CoreSettings` constructor. A config file from before 2.0.0 gets that default too.
+Number Spacing is off by default. To give an element another default, pass an `EnumNumberSpacingOverride` as the last argument of the `CoreSettings` constructor. Text Alignment is Edges by default, and Center for an element whose default anchor is in the middle of the screen. A config file from before 2.0.0 gets these defaults too.
 
-`HudRenderer.renderElement(...)` applies Text Alignment. In a custom layout, `HudRenderer.alignContentX(...)` gives the X coordinate for content that is narrower than its element.
+`HudRenderer.renderElement(...)` places plain lines by the same setting. In a custom layout, `HudRenderer.alignContentX(...)` gives the X coordinate for content that is narrower than its element.
 
-Your mod provides the translations `...coreSettings.elementOverrides.numberSpacing`, `...numberSpacing.@Tooltip` and `...textAlignment`, as for the other overrides.
+Your mod provides the translations `...coreSettings.elementOverrides.numberSpacing` and `...textAlignment`, both with a `.@Tooltip`, as for the other overrides.
 
 ## Vanilla status effect icons
 

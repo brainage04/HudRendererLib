@@ -233,7 +233,7 @@ public class HudRenderer {
             final int elementWidth,
             final int contentWidth) {
         return switch (HudRendererLib.getTextAlignment(coreSettings)) {
-            case LEFT -> elementX;
+            case EDGES, LEFT -> elementX;
             case CENTER -> elementX + (elementWidth - contentWidth) / 2;
             case RIGHT -> elementX + elementWidth - contentWidth;
         };
