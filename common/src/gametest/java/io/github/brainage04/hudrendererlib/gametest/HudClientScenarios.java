@@ -477,23 +477,14 @@ public final class HudClientScenarios {
     }
 
     private static void nestedSettings(final IDriver driver) {
-        final ConfigBuilder builder = ConfigBuilder.create().setTitle(Component.literal("Nested"));
-        final ConfigEntryBuilder entries = builder.entryBuilder();
-        final AbstractConfigListEntry<Integer> slider =
-                entries.startIntSlider(Component.literal("Slider"), 0, 0, 100).build();
-        final AbstractConfigListEntry<Integer> field =
-                entries.startIntField(Component.literal("Field"), 5).build();
-        final var inner = entries.startSubCategory(Component.literal("Inner")).setExpanded(true);
-        inner.add(slider);
-        inner.add(field);
-        final var outer = entries.startSubCategory(Component.literal("Outer")).setExpanded(true);
-        outer.add(inner.build());
-        builder.getOrCreateCategory(Component.literal("Category")).addEntry(outer.build());
-        driver.onClient(client -> client.setScreenAndShow(builder.build()));
+        final List<AbstractConfigListEntry<Integer>> settings = new ArrayList<>();
+        driver.onClient(client -> client.setScreenAndShow(nestedScreen(settings)));
         driver.waitTicks(5);
         driver.onClient(
                 client -> {
                     final Screen screen = client.gui.screen();
+                    final AbstractConfigListEntry<Integer> slider = settings.getFirst();
+                    final AbstractConfigListEntry<Integer> field = settings.getLast();
                     for (int round = 1; round <= 2; round++) {
                         final AbstractWidget bar = (AbstractWidget) slider.children().getFirst();
                         final int y = bar.getY() + bar.getHeight() / 2;
@@ -524,6 +515,19 @@ public final class HudClientScenarios {
                     client.setScreenAndShow(null);
                 });
         driver.waitTicks(2);
+    }
+
+    private static Screen nestedScreen(final List<AbstractConfigListEntry<Integer>> settings) {
+        final ConfigBuilder builder = ConfigBuilder.create().setTitle(Component.literal("Nested"));
+        final ConfigEntryBuilder entries = builder.entryBuilder();
+        settings.add(entries.startIntSlider(Component.literal("Slider"), 0, 0, 100).build());
+        settings.add(entries.startIntField(Component.literal("Field"), 5).build());
+        final var inner = entries.startSubCategory(Component.literal("Inner")).setExpanded(true);
+        inner.addAll(settings);
+        final var outer = entries.startSubCategory(Component.literal("Outer")).setExpanded(true);
+        outer.add(inner.build());
+        builder.getOrCreateCategory(Component.literal("Category")).addEntry(outer.build());
+        return builder.build();
     }
 
     private static void longTooltip(final IDriver driver) {
