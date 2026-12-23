@@ -109,6 +109,10 @@ public final class VanillaHud {
             return this.top != other.top ? this.top < other.top : this.right > other.right;
         }
 
+        boolean isTriedWith(final Element first) {
+            return this.block == first && !this.isPlaced && !this.isSkipped;
+        }
+
         boolean isInRowOf(final Element other, final int margin) {
             return this.settings.movesAsRow
                     && other.settings.movesAsRow
@@ -296,7 +300,7 @@ public final class VanillaHud {
 
     /** Keeps a block where it is, if the game leaves room there for at least one element. */
     private static void keepBlock(final Element first, final int start, final int vanillaCount) {
-        while (!first.blockBox.isEmpty() && !isFree(first.blockBox, 0, 0, vanillaCount)) {
+        while (!first.blockBox.isEmpty() && !fits(first, start, 0, 0, vanillaCount)) {
             nextToLeaveOut(first, start).isSkipped = true;
             measureBlock(first, start);
         }
@@ -322,7 +326,7 @@ public final class VanillaHud {
         Element next = null;
         for (int i = start; i < elementCount; i++) {
             final Element element = ELEMENTS.get(i);
-            if (element.block != first || element.isPlaced || element.isSkipped) {
+            if (!element.isTriedWith(first)) {
                 continue;
             }
             final int order = element.settings.leaveOutOrder;
@@ -340,7 +344,7 @@ public final class VanillaHud {
         first.blockBox.clear();
         for (int i = start; i < elementCount; i++) {
             final Element element = ELEMENTS.get(i);
-            if (element.block == first && !element.isPlaced && !element.isSkipped) {
+            if (element.isTriedWith(first)) {
                 first.blockBox.add(element.left, element.top, element.right, element.bottom);
             }
         }
@@ -348,7 +352,7 @@ public final class VanillaHud {
 
     /** Leaves out one element after the other until the rest has a place. */
     private static void placeBlock(final Element first, final int start, final int margin) {
-        while (!findPlace(first.blockBox, first.settings.elementAnchor, margin)) {
+        while (!findPlace(first, start, margin)) {
             leaveOut(nextToLeaveOut(first, start));
             measureBlock(first, start);
             if (first.blockBox.isEmpty()) {
@@ -391,40 +395,44 @@ public final class VanillaHud {
     }
 
     /** Looks for the shortest way to a free place: only edges of obstacles can end it. */
-    private static boolean findPlace(
-            final Box box, final EnumElementAnchor anchor, final int margin) {
+    private static boolean findPlace(final Element first, final int start, final int margin) {
+        final Box box = first.blockBox;
         hasBest = false;
-        if (isFree(box, 0, 0, obstacleCount)) {
+        if (fits(first, start, 0, 0, obstacleCount)) {
             bestX = 0;
             bestY = 0;
             return true;
         }
         for (int i = -1; i < obstacleCount; i++) {
             if (i < 0) {
-                tryColumns(box, anchor, 0, margin);
+                tryColumns(first, start, 0, margin);
             } else {
-                tryColumns(box, anchor, OBSTACLES.get(i).left - box.right, margin);
-                tryColumns(box, anchor, OBSTACLES.get(i).right - box.left, margin);
+                tryColumns(first, start, OBSTACLES.get(i).left - box.right, margin);
+                tryColumns(first, start, OBSTACLES.get(i).right - box.left, margin);
             }
         }
         return hasBest;
     }
 
     private static void tryColumns(
-            final Box box, final EnumElementAnchor anchor, final int x, final int margin) {
+            final Element first, final int start, final int x, final int margin) {
+        final Box box = first.blockBox;
+        final EnumElementAnchor anchor = first.settings.elementAnchor;
         final int centre = box.left + box.right + x * 2;
         final int middle = HudRenderer.getScaledWidth();
         if (x != 0 && (anchor.isRight() && centre < middle || anchor.isLeft() && centre > middle)) {
             return;
         }
-        tryPlace(box, x, 0, margin);
+        tryPlace(first, start, x, 0, margin);
         for (int i = 0; i < obstacleCount; i++) {
-            tryPlace(box, x, OBSTACLES.get(i).top - box.bottom, margin);
-            tryPlace(box, x, OBSTACLES.get(i).bottom - box.top, margin);
+            tryPlace(first, start, x, OBSTACLES.get(i).top - box.bottom, margin);
+            tryPlace(first, start, x, OBSTACLES.get(i).bottom - box.top, margin);
         }
     }
 
-    private static void tryPlace(final Box box, final int x, final int y, final int margin) {
+    private static void tryPlace(
+            final Element first, final int start, final int x, final int y, final int margin) {
+        final Box box = first.blockBox;
         if (hasBest && Math.abs(x) + Math.abs(y) >= Math.abs(bestX) + Math.abs(bestY)) {
             return;
         }
@@ -438,13 +446,31 @@ public final class VanillaHud {
                 || top < Math.min(margin, box.top)
                 || right > Math.max(width - margin, box.right)
                 || bottom > Math.max(height - margin, box.bottom)
-                || isInTheMiddle(left, top, right, bottom, width, height)
-                || !isFree(box, x, y, obstacleCount)) {
+                || isInTheMiddle(first, start, x, y)
+                || !fits(first, start, x, y, obstacleCount)) {
             return;
         }
         hasBest = true;
         bestX = x;
         bestY = y;
+    }
+
+    private static boolean isInTheMiddle(
+            final Element first, final int start, final int x, final int y) {
+        for (int i = start; i < elementCount; i++) {
+            final Element element = ELEMENTS.get(i);
+            if (element.isTriedWith(first)
+                    && isInTheMiddle(
+                            element.left + x,
+                            element.top + y,
+                            element.right + x,
+                            element.bottom + y,
+                            HudRenderer.getScaledWidth(),
+                            HudRenderer.getScaledHeight())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean isInTheMiddle(
@@ -462,6 +488,18 @@ public final class VanillaHud {
                 || bottom > height / 2 - AIM_TOP
                         && left < (width + AIM_WIDTH) / 2
                         && right > (width - AIM_WIDTH) / 2;
+    }
+
+    /** By element, as one of a row may be lower than the others. */
+    private static boolean fits(
+            final Element first, final int start, final int x, final int y, final int count) {
+        for (int i = start; i < elementCount; i++) {
+            final Element element = ELEMENTS.get(i);
+            if (element.isTriedWith(first) && !isFree(element, x, y, count)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static boolean isFree(final Box box, final int x, final int y, final int count) {

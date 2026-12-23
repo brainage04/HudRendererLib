@@ -35,26 +35,27 @@ public final class LineSettingsGui {
         final List<AbstractConfigListEntry> lines = new ArrayList<>();
         for (Map.Entry<String, LineSettings.Line> entry : settings.all().entrySet()) {
             final LineSettings.Line line = entry.getValue();
-            final AbstractConfigListEntry<?> showName =
-                    builder.startBooleanToggle(Component.translatable(TEXT + "name"), line.showName)
-                            .setDefaultValue(defaultSettings.showsName(entry.getKey()))
-                            .setSaveConsumer(value -> line.showName = value)
-                            .build();
-            final AbstractConfigListEntry<?> gap =
-                    builder.startIntSlider(
-                                    Component.translatable(TEXT + "gap"),
-                                    line.gap,
-                                    LineSettings.DEFAULT_GAP,
-                                    WIDEST_GAP)
-                            .setDefaultValue(defaultSettings.gap(entry.getKey()))
-                            .setTextGetter(LineSettingsGui::gapText)
-                            .setTooltip(Component.translatable(TEXT + "gap.@Tooltip"))
-                            .setSaveConsumer(value -> line.gap = value)
-                            .build();
             lines.add(
                     builder.startSubCategory(
                                     Component.translatable(name + "." + entry.getKey()),
-                                    List.of(showName, gap))
+                                    defaultSettings.isResizable(entry.getKey())
+                                            ? List.of(
+                                                    size(
+                                                            builder,
+                                                            entry.getKey(),
+                                                            line,
+                                                            defaultSettings))
+                                            : List.of(
+                                                    name(
+                                                            builder,
+                                                            entry.getKey(),
+                                                            line,
+                                                            defaultSettings),
+                                                    gap(
+                                                            builder,
+                                                            entry.getKey(),
+                                                            line,
+                                                            defaultSettings)))
                             .build());
         }
         return lines.isEmpty()
@@ -62,6 +63,51 @@ public final class LineSettingsGui {
                 : List.of(
                         builder.startSubCategory(Component.translatable(TEXT + "title"), lines)
                                 .build());
+    }
+
+    private static AbstractConfigListEntry<?> name(
+            final ConfigEntryBuilder builder,
+            final String lineName,
+            final LineSettings.Line line,
+            final LineSettings defaults) {
+        return builder.startBooleanToggle(Component.translatable(TEXT + "name"), line.showName)
+                .setDefaultValue(defaults.showsName(lineName))
+                .setSaveConsumer(value -> line.showName = value)
+                .build();
+    }
+
+    private static AbstractConfigListEntry<?> gap(
+            final ConfigEntryBuilder builder,
+            final String lineName,
+            final LineSettings.Line line,
+            final LineSettings defaults) {
+        return builder.startIntSlider(
+                        Component.translatable(TEXT + "gap"),
+                        line.gap,
+                        LineSettings.DEFAULT_GAP,
+                        WIDEST_GAP)
+                .setDefaultValue(defaults.gap(lineName))
+                .setTextGetter(LineSettingsGui::gapText)
+                .setTooltip(Component.translatable(TEXT + "gap.@Tooltip"))
+                .setSaveConsumer(value -> line.gap = value)
+                .build();
+    }
+
+    private static AbstractConfigListEntry<?> size(
+            final ConfigEntryBuilder builder,
+            final String lineName,
+            final LineSettings.Line line,
+            final LineSettings defaults) {
+        return builder.startIntSlider(
+                        Component.translatable(TEXT + "size"),
+                        line.size,
+                        LineSettings.SMALLEST_SIZE,
+                        LineSettings.FULL_SIZE)
+                .setDefaultValue(defaults.size(lineName))
+                .setTextGetter(value -> Component.translatable(TEXT + "size.percent", value))
+                .setTooltip(Component.translatable(TEXT + "size.@Tooltip"))
+                .setSaveConsumer(value -> line.size = value)
+                .build();
     }
 
     private static Component gapText(final int gap) {

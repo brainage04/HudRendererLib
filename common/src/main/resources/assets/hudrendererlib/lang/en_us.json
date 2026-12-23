@@ -22,5 +22,8 @@
   "text.hudrendererlib.line.gap.default": "Default",
   "text.hudrendererlib.line.gap.spaces": "Spaces: %s",
   "text.hudrendererlib.line.name": "Show Name",
+  "text.hudrendererlib.line.size": "Size",
+  "text.hudrendererlib.line.size.@Tooltip": "The size in percent of other text.",
+  "text.hudrendererlib.line.size.percent": "%s%%",
   "text.hudrendererlib.line.title": "Lines"
 }

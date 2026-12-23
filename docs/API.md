@@ -249,6 +249,8 @@ coreSettings.elementOverrides.lines
         .with("position", true, 1); // the name is shown, with one space behind it
 ```
 
+`withSize(name, percent)` lists text that your element draws itself in the size that `lines.size(name)` returns.
+
 Your mod provides the translation `...coreSettings.elementOverrides.lines.<name>` for each.
 
 `HudRenderer.renderElement(...)` places plain lines by the same setting. In a custom layout, `HudRenderer.alignContentX(...)` gives the X coordinate for content that is narrower than its element.
