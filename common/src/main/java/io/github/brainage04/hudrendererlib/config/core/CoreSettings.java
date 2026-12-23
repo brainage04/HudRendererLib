@@ -20,6 +20,9 @@ public class CoreSettings {
     /** Set from the element, which {@code ICoreHudElement#listsNamesAndValues} describes. */
     @ConfigEntry.Gui.Excluded public transient boolean listsNamesAndValues;
 
+    /** {@code ICoreHudElement.movesAsRow()} of the element. */
+    @ConfigEntry.Gui.Excluded public transient boolean movesAsRow;
+
     /** {@code ICoreHudElement.leaveOutOrder()} of the element. */
     @ConfigEntry.Gui.Excluded public transient int leaveOutOrder;
 

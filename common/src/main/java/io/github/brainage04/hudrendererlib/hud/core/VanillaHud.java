@@ -15,11 +15,11 @@ import net.minecraft.client.Minecraft;
  * BossHealthOverlayMixin} report every rectangle as the game draws it, and the next frame uses
  * them.
  *
- * <p>Elements with the same anchor that lie directly below each other are one block. A block that
- * is closer to one of those rectangles than the screen margin goes to the nearest free place that
- * keeps the margin, on the same side of the screen. If there is none for the whole block, some of
- * its elements are not drawn. A block at the bottom rather leaves elements out than move. Blocks
- * that start level and both move are level again after it.
+ * <p>Elements with the same anchor that lie directly below each other are one block, and so are
+ * those that say that they move as a row. A block that is closer to one of those rectangles than
+ * the screen margin goes to the nearest free place that keeps the margin, on the same side of the
+ * screen. If there is none for the whole block, some of its elements are not drawn. A block at the
+ * bottom rather leaves elements out than move.
  */
 public final class VanillaHud {
     public enum EnumRegion {
@@ -107,6 +107,13 @@ public final class VanillaHud {
 
         boolean comesBefore(final Element other) {
             return this.top != other.top ? this.top < other.top : this.right > other.right;
+        }
+
+        boolean isInRowOf(final Element other, final int margin) {
+            return this.settings.movesAsRow
+                    && other.settings.movesAsRow
+                    && this.settings.elementAnchor == other.settings.elementAnchor
+                    && Math.abs(this.top - other.top) <= margin;
         }
 
         boolean isDirectlyBelow(final Element other, final int margin) {
@@ -258,7 +265,7 @@ public final class VanillaHud {
             element.block = element;
             for (int j = i - 1; j >= 0; j--) {
                 final Element above = ELEMENTS.get(j);
-                if (element.isDirectlyBelow(above, margin)) {
+                if (element.isInRowOf(above, margin) || element.isDirectlyBelow(above, margin)) {
                     element.block = above.block;
                     break;
                 }
@@ -289,7 +296,7 @@ public final class VanillaHud {
 
     /** Keeps a block where it is, if the game leaves room there for at least one element. */
     private static void keepBlock(final Element first, final int start, final int vanillaCount) {
-        while (!first.blockBox.isEmpty() && !isFree(first.blockBox, 0, 0, vanillaCount, null)) {
+        while (!first.blockBox.isEmpty() && !isFree(first.blockBox, 0, 0, vanillaCount)) {
             nextToLeaveOut(first, start).isSkipped = true;
             measureBlock(first, start);
         }
@@ -354,43 +361,6 @@ public final class VanillaHud {
                 setPlace(element, bestX, bestY);
             }
         }
-        if (bestY > 0) {
-            lowerLevelBlocks(first, bestY, margin);
-        }
-    }
-
-    /** Moves the blocks that started level with {@code moved}, and had to move too, down to it. */
-    private static void lowerLevelBlocks(final Element moved, final int y, final int margin) {
-        for (int i = 0; i < elementCount; i++) {
-            final Element first = ELEMENTS.get(i);
-            final CoreSettings settings = first.settings;
-            if (first.block != first
-                    || first == moved
-                    || !first.isPlaced
-                    || settings.hasNoRoom
-                    || settings.elementAnchor != moved.settings.elementAnchor
-                    || first.top != moved.top
-                    || settings.shiftX == 0 && settings.shiftY == 0
-                    || settings.shiftY >= y) {
-                continue;
-            }
-            final int x = settings.shiftX;
-            if (first.blockBox.bottom + y <= HudRenderer.getScaledHeight() - margin
-                    && isFree(first.blockBox, x, y, obstacleCount, first)) {
-                for (int j = 0; j < obstacleCount; j++) {
-                    final Obstacle obstacle = OBSTACLES.get(j);
-                    final Element element = obstacle.element;
-                    if (element != null && element.block == first) {
-                        element.settings.shiftY = y;
-                        obstacle.set(
-                                element.left + x,
-                                element.top + y,
-                                element.right + x,
-                                element.bottom + y);
-                    }
-                }
-            }
-        }
     }
 
     private static void setPlace(final Element element, final int x, final int y) {
@@ -424,7 +394,7 @@ public final class VanillaHud {
     private static boolean findPlace(
             final Box box, final EnumElementAnchor anchor, final int margin) {
         hasBest = false;
-        if (isFree(box, 0, 0, obstacleCount, null)) {
+        if (isFree(box, 0, 0, obstacleCount)) {
             bestX = 0;
             bestY = 0;
             return true;
@@ -469,7 +439,7 @@ public final class VanillaHud {
                 || right > Math.max(width - margin, box.right)
                 || bottom > Math.max(height - margin, box.bottom)
                 || isInTheMiddle(left, top, right, bottom, width, height)
-                || !isFree(box, x, y, obstacleCount, null)) {
+                || !isFree(box, x, y, obstacleCount)) {
             return;
         }
         hasBest = true;
@@ -494,14 +464,9 @@ public final class VanillaHud {
                         && right > (width - AIM_WIDTH) / 2;
     }
 
-    /** Whether nothing is there but {@code ownBlock}, which may be null. */
-    private static boolean isFree(
-            final Box box, final int x, final int y, final int count, final Element ownBlock) {
+    private static boolean isFree(final Box box, final int x, final int y, final int count) {
         for (int i = 0; i < count; i++) {
             final Obstacle obstacle = OBSTACLES.get(i);
-            if (obstacle.element != null && obstacle.element.block == ownBlock) {
-                continue;
-            }
             // the player may have put two elements over each other
             final boolean overlapsAnyway =
                     obstacle.element != null

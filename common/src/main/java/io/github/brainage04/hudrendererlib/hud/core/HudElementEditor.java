@@ -81,6 +81,7 @@ public class HudElementEditor extends Screen {
                 continue;
             }
             settings.listsNamesAndValues = coreHudElement.listsNamesAndValues();
+            settings.movesAsRow = coreHudElement.movesAsRow();
             settings.leaveOutOrder = coreHudElement.leaveOutOrder();
             final CoreSettingsElement element =
                     new CoreSettingsElement(new ElementCorners(), settings);

@@ -15,6 +15,14 @@ public interface ICoreHudElement<T extends ICoreSettingsContainer> {
     }
 
     /**
+     * Whether the game's own HUD moves this element together with the others of its anchor that
+     * start level with it and return {@code true} here too.
+     */
+    default boolean movesAsRow() {
+        return false;
+    }
+
+    /**
      * When the game's own HUD leaves too little room for a block of elements, the one with the
      * highest number is left out first. Among equals it is the one at the end that grows.
      */
