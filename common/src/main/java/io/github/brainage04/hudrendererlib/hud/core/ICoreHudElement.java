@@ -14,6 +14,14 @@ public interface ICoreHudElement<T extends ICoreSettingsContainer> {
         return false;
     }
 
+    /**
+     * When the game's own HUD leaves too little room for a block of elements, the one with the
+     * highest number is left out first. Among equals it is the one at the end that grows.
+     */
+    default int leaveOutOrder() {
+        return 0;
+    }
+
     default LayerInfo getLayerInfo() {
         return new LayerInfo(EnumVanillaHudLayer.CHAT, true);
     }

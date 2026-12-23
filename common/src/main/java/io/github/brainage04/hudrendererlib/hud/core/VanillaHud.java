@@ -17,8 +17,9 @@ import net.minecraft.client.Minecraft;
  *
  * <p>Elements with the same anchor that lie directly below each other are one block. A block that
  * is closer to one of those rectangles than the screen margin goes to the nearest free place that
- * keeps the margin, on the same side of the screen. If there is none for the whole block, its last
- * elements are not drawn. Blocks that start level and both move are level again after it.
+ * keeps the margin, on the same side of the screen. If there is none for the whole block, some of
+ * its elements are not drawn. A block at the bottom rather leaves elements out than move. Blocks
+ * that start level and both move are level again after it.
  */
 public final class VanillaHud {
     public enum EnumRegion {
@@ -95,6 +96,9 @@ public final class VanillaHud {
         private final Box blockBox = new Box();
 
         private boolean isPlaced;
+
+        /** Whether the rest of its block is tried without it. */
+        private boolean isSkipped;
 
         /** The crosshair's elements keep their places, and others may be moved over them. */
         boolean isFixed() {
@@ -233,6 +237,7 @@ public final class VanillaHud {
         element.settings = coreSettingsElement.coreSettings;
         element.corners = coreSettingsElement.corners;
         element.isPlaced = false;
+        element.isSkipped = false;
         element.set(
                 element.corners.left - element.settings.shiftX,
                 element.corners.top - element.settings.shiftY,
@@ -270,9 +275,8 @@ public final class VanillaHud {
             final Element element = ELEMENTS.get(i);
             if (element.isFixed()) {
                 setPlace(element, 0, 0);
-            } else if (element.settings.elementAnchor.isBottom()
-                    && isFree(element.block.blockBox, 0, 0, vanillaCount, null)) {
-                setPlace(element, 0, 0);
+            } else if (element.block == element && element.settings.elementAnchor.isBottom()) {
+                keepBlock(element, i, vanillaCount);
             }
         }
         for (int i = 0; i < elementCount; i++) {
@@ -283,28 +287,63 @@ public final class VanillaHud {
         }
     }
 
-    /**
-     * Leaves out one element after the other, from the end that grows, until the rest has a place.
-     */
+    /** Keeps a block where it is, if the game leaves room there for at least one element. */
+    private static void keepBlock(final Element first, final int start, final int vanillaCount) {
+        while (!first.blockBox.isEmpty() && !isFree(first.blockBox, 0, 0, vanillaCount, null)) {
+            nextToLeaveOut(first, start).isSkipped = true;
+            measureBlock(first, start);
+        }
+        final boolean isKept = !first.blockBox.isEmpty();
+        for (int i = start; i < elementCount; i++) {
+            final Element element = ELEMENTS.get(i);
+            if (element.block != first) {
+                continue;
+            }
+            if (isKept && element.isSkipped) {
+                leaveOut(element);
+            } else if (isKept) {
+                setPlace(element, 0, 0);
+            }
+            element.isSkipped = false;
+        }
+        if (!isKept) {
+            measureBlock(first, start);
+        }
+    }
+
+    private static Element nextToLeaveOut(final Element first, final int start) {
+        Element next = null;
+        for (int i = start; i < elementCount; i++) {
+            final Element element = ELEMENTS.get(i);
+            if (element.block != first || element.isPlaced || element.isSkipped) {
+                continue;
+            }
+            final int order = element.settings.leaveOutOrder;
+            if (next == null
+                    || order > next.settings.leaveOutOrder
+                    || order == next.settings.leaveOutOrder
+                            && !first.settings.elementAnchor.isBottom()) {
+                next = element;
+            }
+        }
+        return next;
+    }
+
+    private static void measureBlock(final Element first, final int start) {
+        first.blockBox.clear();
+        for (int i = start; i < elementCount; i++) {
+            final Element element = ELEMENTS.get(i);
+            if (element.block == first && !element.isPlaced && !element.isSkipped) {
+                first.blockBox.add(element.left, element.top, element.right, element.bottom);
+            }
+        }
+    }
+
+    /** Leaves out one element after the other until the rest has a place. */
     private static void placeBlock(final Element first, final int start, final int margin) {
         while (!findPlace(first.blockBox, first.settings.elementAnchor, margin)) {
-            Element last = null;
-            first.blockBox.clear();
-            for (int i = start; i < elementCount; i++) {
-                final Element element = ELEMENTS.get(i);
-                if (element.block != first || element.isPlaced) {
-                    continue;
-                }
-                if (last == null) {
-                    last = element;
-                } else if (first.settings.elementAnchor.isBottom()) {
-                    first.blockBox.add(element.left, element.top, element.right, element.bottom);
-                } else {
-                    first.blockBox.add(last.left, last.top, last.right, last.bottom);
-                    last = element;
-                }
-            }
-            leaveOut(last);
+            leaveOut(nextToLeaveOut(first, start));
+            measureBlock(first, start);
             if (first.blockBox.isEmpty()) {
                 return;
             }

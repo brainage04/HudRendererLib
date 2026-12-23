@@ -80,6 +80,8 @@ public final class NumberLines {
         /** The spaces behind the label, or 0 for what the text alignment gives. */
         private int gap;
 
+        private int leastGap = EDGE_GAP_SPACES;
+
         /** How much wider the line is with its widest values. */
         private int room;
 
@@ -105,6 +107,15 @@ public final class NumberLines {
         public Line label(final String text, final String widest) {
             this.widestLabel = widest;
             return this.label(text);
+        }
+
+        /**
+         * The spaces that this line needs behind its label at the edges, one of them in the label.
+         * Less than {@link #EDGE_GAP_SPACES} keeps an element narrow whose widest line this is.
+         */
+        public Line leastGap(final int spaces) {
+            this.leastGap = spaces;
+            return this;
         }
 
         /** The label, unless the player hides the names of these lines. */
@@ -277,14 +288,12 @@ public final class NumberLines {
      * width, and spacing must not push a line past it.
      */
     private int width(final Font font, final EnumTextAlignment alignment) {
-        final int gap =
-                alignment == EnumTextAlignment.EDGES ? font.width(" ") * (EDGE_GAP_SPACES - 1) : 0;
+        final boolean atEdges = alignment == EnumTextAlignment.EDGES;
         int width = 0;
         for (Line line : this.lines) {
-            final int ownGap =
-                    line.gap == 0
-                            ? line.name() == null ? 0 : gap
-                            : font.width(" ") * (line.gap - 1);
+            final int spaces =
+                    line.gap > 0 || !atEdges || line.name() == null ? line.gap : line.leastGap;
+            final int ownGap = font.width(" ") * Math.max(0, spaces - 1);
             width =
                     Math.max(
                             width,

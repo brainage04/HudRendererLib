@@ -237,6 +237,8 @@ Number Spacing reserves the room for the widest values outside the text, never b
 
 Number Spacing is off and Text Alignment is Automatic by default. To give an element another number spacing, pass an `EnumNumberSpacingOverride` to the `CoreSettings` constructor. A config file from before 2.0.0 gets these defaults too.
 
+At the edges, a value is at least three spaces behind its name. `leastGap(...)` on a line sets less, for the line that makes the element wide.
+
 To make several elements equally wide, pass the largest of their `NumberLines.width()` to `build(...)`.
 
 Players can hide the name of a line and change the gap behind it when the element lists that line in its settings, by the name in `line(...)`:
@@ -255,7 +257,7 @@ Your mod provides the translations `...coreSettings.elementOverrides.numberSpaci
 
 ## The game's own HUD
 
-An element that is closer than the screen margin to the game's status effect icons, a boss bar, the scoreboard or the demo's remaining time moves to the nearest free place on its side of the screen. Elements with the same anchor that lie directly below each other move as one block, and those that start level with each other are level again if both have to move. Those that find no place are not drawn for that time. Avoid Vanilla HUD in HudRendererLib's config editor turns this off. A custom element takes part when it gets its place from `HudRenderer.getPosX(...)` and `HudRenderer.getPosY(...)` and reports its bounds.
+An element that is closer than the screen margin to the game's status effect icons, a boss bar, the scoreboard or the demo's remaining time moves to the nearest free place on its side of the screen. Elements with the same anchor that lie directly below each other move as one block, and those that start level with each other are level again if both have to move. Those that find no place are not drawn for that time. A block at the bottom of the screen stays where it is if leaving out some of its elements is enough. `leaveOutOrder()` says which elements of a block are left out first. Avoid Vanilla HUD in HudRendererLib's config editor turns this off. A custom element takes part when it gets its place from `HudRenderer.getPosX(...)` and `HudRenderer.getPosY(...)` and reports its bounds.
 
 Show Vanilla Status Effects hides the icons for every mod.
 

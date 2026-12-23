@@ -81,6 +81,7 @@ public class HudElementEditor extends Screen {
                 continue;
             }
             settings.listsNamesAndValues = coreHudElement.listsNamesAndValues();
+            settings.leaveOutOrder = coreHudElement.leaveOutOrder();
             final CoreSettingsElement element =
                     new CoreSettingsElement(new ElementCorners(), settings);
             CORE_SETTINGS_ELEMENTS.put(settings.elementId, element);
@@ -120,10 +121,10 @@ public class HudElementEditor extends Screen {
     public int mouseInElement(final double mouseX, final double mouseY) {
         for (int i : CORE_SETTINGS_ELEMENTS.keySet()) {
             final CoreSettingsElement element = CORE_SETTINGS_ELEMENTS.get(i);
-            if (!element.coreSettings.enabled) {
+            final ElementCorners corners = element.corners;
+            if (!element.coreSettings.enabled || corners.right <= corners.left) {
                 continue;
             }
-            final ElementCorners corners = element.corners;
 
             if (mouseInRect(
                     corners.left, corners.top, corners.right, corners.bottom, mouseX, mouseY)) {
