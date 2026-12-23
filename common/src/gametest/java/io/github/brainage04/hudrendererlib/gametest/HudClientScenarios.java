@@ -584,7 +584,7 @@ public final class HudClientScenarios {
                         settings.elementOverrides.textAlignment = alignment;
                         final NumberLines narrow = new NumberLines(settings);
                         narrow.line("narrow").label("X: ").value("7.5", "000.0");
-                        final Component line = narrow.build().getFirst();
+                        final Component line = narrow.build(narrow.width() * 2).getFirst();
                         check(
                                 client.font
                                                         .split(

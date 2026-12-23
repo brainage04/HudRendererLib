@@ -156,6 +156,8 @@ public final class VanillaHud {
 
     private static final Box AIM = new Box();
 
+    private static final Box[] MIDDLE = {BARS, AIM};
+
     private static final List<Element> ELEMENTS = new ArrayList<>();
     private static final List<Obstacle> OBSTACLES = new ArrayList<>();
     private static int elementCount;
@@ -452,7 +454,7 @@ public final class VanillaHud {
             if (!element.isTriedWith(first)) {
                 continue;
             }
-            for (int j = -2; j < obstacleCount; j++) {
+            for (int j = 0; j < MIDDLE.length + obstacleCount; j++) {
                 tryColumn(first, start, edge(j).left - element.right, margin);
                 tryColumn(first, start, edge(j).right - element.left, margin);
             }
@@ -462,11 +464,7 @@ public final class VanillaHud {
 
     /** What an element can end next to: the two places in the middle, then the obstacles. */
     private static Box edge(final int index) {
-        return switch (index) {
-            case -2 -> BARS;
-            case -1 -> AIM;
-            default -> OBSTACLES.get(index);
-        };
+        return index < MIDDLE.length ? MIDDLE[index] : OBSTACLES.get(index - MIDDLE.length);
     }
 
     private static void tryColumn(
@@ -487,7 +485,7 @@ public final class VanillaHud {
             if (!element.isTriedWith(first)) {
                 continue;
             }
-            for (int j = -2; j < obstacleCount; j++) {
+            for (int j = 0; j < MIDDLE.length + obstacleCount; j++) {
                 tryPlace(first, start, x, edge(j).top - element.bottom, margin);
                 tryPlace(first, start, x, edge(j).bottom - element.top, margin);
             }

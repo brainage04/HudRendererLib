@@ -18,7 +18,6 @@ public class CoreSettings {
     /** Whether the game's own HUD leaves no place for the element in this frame. */
     @ConfigEntry.Gui.Excluded public transient boolean hasNoRoom;
 
-    // set from the methods with these names in ICoreHudElement
     @ConfigEntry.Gui.Excluded public transient boolean listsNamesAndValues;
 
     @ConfigEntry.Gui.Excluded public transient boolean placesItself;
