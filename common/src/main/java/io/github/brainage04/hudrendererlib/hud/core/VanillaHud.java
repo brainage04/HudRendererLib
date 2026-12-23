@@ -12,8 +12,8 @@ import net.minecraft.client.Minecraft;
  * BossHealthOverlayMixin} report every rectangle as the game draws it, and the next frame uses
  * them.
  *
- * <p>An element that touches the scoreboard goes to its left, and one that touches anything else
- * goes below it. The elements under or beside a moved one make way for it in turn.
+ * <p>An element that touches the scoreboard goes to its left, unless it is anchored there, and one
+ * that touches anything else goes below it. The elements under or beside a moved one make way for it in turn.
  */
 public final class VanillaHud {
     public enum EnumRegion {
@@ -91,6 +91,7 @@ public final class VanillaHud {
 
     private static final List<Placed> PLACED = new ArrayList<>();
     private static int placedCount;
+    private static boolean isAvoided;
 
     private VanillaHud() {}
 
@@ -138,7 +139,7 @@ public final class VanillaHud {
             region.drawing.clear();
             isEmpty &= region.drawn.isEmpty();
         }
-        final boolean avoids =
+        isAvoided =
                 !isEmpty
                         && ConfigUtils.getConfig().avoidVanillaHud
                         && !(Minecraft.getInstance().gui.screen() instanceof HudElementEditor);
@@ -146,7 +147,7 @@ public final class VanillaHud {
         for (int i = 0; i < HudElementEditor.ELEMENTS.size(); i++) {
             final CoreSettingsElement element = HudElementEditor.ELEMENTS.get(i);
             final CoreSettings settings = element.coreSettings;
-            if (avoids
+            if (isAvoided
                     && settings.enabled
                     && element.corners.right > element.corners.left
                     && settings.elementAnchor != null) {
@@ -162,6 +163,22 @@ public final class VanillaHud {
             placed.settings.shiftX = placed.left - placed.home.left;
             placed.settings.shiftY = placed.top - placed.home.top;
         }
+    }
+
+    /**
+     * Where the lowest rectangle ends that the game draws between {@code left} and {@code right}, or
+     * 0. An element that grows up from the bottom of the screen can end there.
+     */
+    public static int bottomBetween(final int left, final int right) {
+        int bottom = 0;
+        if (isAvoided) {
+            for (EnumRegion region : EnumRegion.ALL) {
+                if (region.drawn.left < right && region.drawn.right > left) {
+                    bottom = Math.max(bottom, region.drawn.bottom);
+                }
+            }
+        }
+        return bottom;
     }
 
     /** Keeps the elements in order from the top down, and from the right in one row. */
@@ -219,7 +236,12 @@ public final class VanillaHud {
 
     private static void leave(final Placed placed, final Box box, final boolean toTheLeft) {
         final int x = box.left - placed.right;
-        if (toTheLeft && placed.left + x >= 0) {
+        final boolean isOnLeftSide =
+                switch (placed.settings.elementAnchor) {
+                    case TOP_LEFT, LEFT, BOTTOM_LEFT -> true;
+                    default -> false;
+                };
+        if (toTheLeft && !isOnLeftSide && placed.left + x >= 0) {
             placed.move(x, 0);
         } else {
             placed.move(0, box.bottom - placed.top);
