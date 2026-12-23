@@ -119,8 +119,8 @@ public final class NumberLines {
         }
 
         /**
-         * A value that often changes its width: its line always has room for {@code widest}, and for
-         * the widest value so far once one was wider.
+         * A value that often changes its width: its line always has room for {@code widest}, and
+         * for the widest value so far once one was wider.
          */
         public Line value(final String value, final String widest) {
             return this.add(value, widest);
