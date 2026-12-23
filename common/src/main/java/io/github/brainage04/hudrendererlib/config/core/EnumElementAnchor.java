@@ -21,6 +21,14 @@ public enum EnumElementAnchor {
         return this == BOTTOM_LEFT || this == BOTTOM || this == BOTTOM_RIGHT;
     }
 
+    public boolean isLeft() {
+        return this == TOP_LEFT || this == LEFT || this == BOTTOM_LEFT;
+    }
+
+    public boolean isRight() {
+        return this == TOP_RIGHT || this == RIGHT || this == BOTTOM_RIGHT;
+    }
+
     @Override
     public String toString() {
         return this.name;

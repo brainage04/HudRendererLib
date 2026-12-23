@@ -17,7 +17,8 @@ import net.minecraft.client.Minecraft;
  *
  * <p>Elements with the same anchor that lie directly below each other are one block. A block that
  * is closer to one of those rectangles than the screen margin goes to the nearest free place that
- * keeps the margin. If there is none for the whole block, its last elements are not drawn.
+ * keeps the margin, on the same side of the screen. If there is none for the whole block, its last
+ * elements are not drawn. Blocks that start level and both move are level again after it.
  */
 public final class VanillaHud {
     public enum EnumRegion {
@@ -270,7 +271,7 @@ public final class VanillaHud {
             if (element.isFixed()) {
                 setPlace(element, 0, 0);
             } else if (element.settings.elementAnchor.isBottom()
-                    && isFree(element.block.blockBox, 0, 0, vanillaCount)) {
+                    && isFree(element.block.blockBox, 0, 0, vanillaCount, null)) {
                 setPlace(element, 0, 0);
             }
         }
@@ -286,7 +287,7 @@ public final class VanillaHud {
      * Leaves out one element after the other, from the end that grows, until the rest has a place.
      */
     private static void placeBlock(final Element first, final int start, final int margin) {
-        while (!findPlace(first.blockBox, margin)) {
+        while (!findPlace(first.blockBox, first.settings.elementAnchor, margin)) {
             Element last = null;
             first.blockBox.clear();
             for (int i = start; i < elementCount; i++) {
@@ -312,6 +313,43 @@ public final class VanillaHud {
             final Element element = ELEMENTS.get(i);
             if (element.block == first && !element.isPlaced) {
                 setPlace(element, bestX, bestY);
+            }
+        }
+        if (bestY > 0) {
+            lowerLevelBlocks(first, bestY, margin);
+        }
+    }
+
+    /** Moves the blocks that started level with {@code moved}, and had to move too, down to it. */
+    private static void lowerLevelBlocks(final Element moved, final int y, final int margin) {
+        for (int i = 0; i < elementCount; i++) {
+            final Element first = ELEMENTS.get(i);
+            final CoreSettings settings = first.settings;
+            if (first.block != first
+                    || first == moved
+                    || !first.isPlaced
+                    || settings.hasNoRoom
+                    || settings.elementAnchor != moved.settings.elementAnchor
+                    || first.top != moved.top
+                    || settings.shiftX == 0 && settings.shiftY == 0
+                    || settings.shiftY >= y) {
+                continue;
+            }
+            final int x = settings.shiftX;
+            if (first.blockBox.bottom + y <= HudRenderer.getScaledHeight() - margin
+                    && isFree(first.blockBox, x, y, obstacleCount, first)) {
+                for (int j = 0; j < obstacleCount; j++) {
+                    final Obstacle obstacle = OBSTACLES.get(j);
+                    final Element element = obstacle.element;
+                    if (element != null && element.block == first) {
+                        element.settings.shiftY = y;
+                        obstacle.set(
+                                element.left + x,
+                                element.top + y,
+                                element.right + x,
+                                element.bottom + y);
+                    }
+                }
             }
         }
     }
@@ -344,25 +382,32 @@ public final class VanillaHud {
     }
 
     /** Looks for the shortest way to a free place: only edges of obstacles can end it. */
-    private static boolean findPlace(final Box box, final int margin) {
+    private static boolean findPlace(
+            final Box box, final EnumElementAnchor anchor, final int margin) {
         hasBest = false;
-        if (isFree(box, 0, 0, obstacleCount)) {
+        if (isFree(box, 0, 0, obstacleCount, null)) {
             bestX = 0;
             bestY = 0;
             return true;
         }
         for (int i = -1; i < obstacleCount; i++) {
             if (i < 0) {
-                tryColumns(box, 0, margin);
+                tryColumns(box, anchor, 0, margin);
             } else {
-                tryColumns(box, OBSTACLES.get(i).left - box.right, margin);
-                tryColumns(box, OBSTACLES.get(i).right - box.left, margin);
+                tryColumns(box, anchor, OBSTACLES.get(i).left - box.right, margin);
+                tryColumns(box, anchor, OBSTACLES.get(i).right - box.left, margin);
             }
         }
         return hasBest;
     }
 
-    private static void tryColumns(final Box box, final int x, final int margin) {
+    private static void tryColumns(
+            final Box box, final EnumElementAnchor anchor, final int x, final int margin) {
+        final int centre = box.left + box.right + x * 2;
+        final int middle = HudRenderer.getScaledWidth();
+        if (x != 0 && (anchor.isRight() && centre < middle || anchor.isLeft() && centre > middle)) {
+            return;
+        }
         tryPlace(box, x, 0, margin);
         for (int i = 0; i < obstacleCount; i++) {
             tryPlace(box, x, OBSTACLES.get(i).top - box.bottom, margin);
@@ -385,7 +430,7 @@ public final class VanillaHud {
                 || right > Math.max(width - margin, box.right)
                 || bottom > Math.max(height - margin, box.bottom)
                 || isInTheMiddle(left, top, right, bottom, width, height)
-                || !isFree(box, x, y, obstacleCount)) {
+                || !isFree(box, x, y, obstacleCount, null)) {
             return;
         }
         hasBest = true;
@@ -410,9 +455,14 @@ public final class VanillaHud {
                         && right > (width - AIM_WIDTH) / 2;
     }
 
-    private static boolean isFree(final Box box, final int x, final int y, final int count) {
+    /** Whether nothing is there but {@code ownBlock}, which may be null. */
+    private static boolean isFree(
+            final Box box, final int x, final int y, final int count, final Element ownBlock) {
         for (int i = 0; i < count; i++) {
             final Obstacle obstacle = OBSTACLES.get(i);
+            if (obstacle.element != null && obstacle.element.block == ownBlock) {
+                continue;
+            }
             // the player may have put two elements over each other
             final boolean overlapsAnyway =
                     obstacle.element != null
