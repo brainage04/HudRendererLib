@@ -1,5 +1,6 @@
 package io.github.brainage04.hudrendererlib.config.core;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import com.google.gson.Gson;
@@ -29,5 +30,16 @@ class CoreSettingsGsonTest {
         final CoreSettings coreSettings = GSON.fromJson(saved, CoreSettings.class);
 
         assertNotNull(coreSettings.elementOverrides);
+    }
+
+    @Test
+    void keepsTheChoiceNotToMoveElementsFromVersion111() {
+        final HudRendererLibConfig config =
+                new Gson()
+                        .fromJson(
+                                "{\"adjustTopRightElementsWithStatusEffects\": false}",
+                                HudRendererLibConfig.class);
+
+        assertFalse(config.avoidVanillaHud);
     }
 }

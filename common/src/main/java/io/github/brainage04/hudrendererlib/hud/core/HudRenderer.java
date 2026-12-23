@@ -19,9 +19,14 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
+import org.jetbrains.annotations.Nullable;
 
 public class HudRenderer {
     private static final int ALPHA_SHIFT = 24;
+
+    private static final GuiRenderState UNSEEN_STATE = new GuiRenderState();
+    private static @Nullable GuiGraphicsExtractor unseen;
 
     public static final List<ICoreHudElement<? extends ICoreSettingsContainer>>
             REGISTERED_ELEMENTS = new ArrayList<>();
@@ -193,10 +198,26 @@ public class HudRenderer {
             final DeltaTracker tickCounter,
             final ICoreHudElement<? extends ICoreSettingsContainer> coreHudElement) {
         final CoreSettings settings = usableSettings(coreHudElement);
-        if (settings == null || !settings.enabled || settings.hasNoRoom) {
+        if (settings == null || !settings.enabled) {
             return;
         }
+        if (settings.hasNoRoom) {
+            // out of sight, because it may have room again once its size changes
+            if (unseen == null) {
+                unseen = new GuiGraphicsExtractor(Minecraft.getInstance(), UNSEEN_STATE, 0, 0);
+            }
+            render(unseen, tickCounter, coreHudElement, settings);
+            UNSEEN_STATE.reset();
+        } else {
+            render(drawContext, tickCounter, coreHudElement, settings);
+        }
+    }
 
+    private static void render(
+            final GuiGraphicsExtractor drawContext,
+            final DeltaTracker tickCounter,
+            final ICoreHudElement<? extends ICoreSettingsContainer> coreHudElement,
+            final CoreSettings settings) {
         if (coreHudElement instanceof IBasicCoreHudElement<?> basicHudElement) {
             renderElement(
                     Minecraft.getInstance().font,

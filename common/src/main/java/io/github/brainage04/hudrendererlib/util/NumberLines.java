@@ -214,7 +214,7 @@ public final class NumberLines {
         final Font font = Minecraft.getInstance().font;
         this.join(font);
         final EnumTextAlignment alignment = HudRendererLib.getTextAlignment(this.settings);
-        final int width = Math.max(leastWidth, this.width(font, alignment));
+        final int width = this.limit(Math.max(leastWidth, this.width(font, alignment)));
         final TextList list = new TextList();
         // every line takes the whole width, so the renderer has nothing left to align or to round
         for (Line line : this.lines) {
@@ -299,6 +299,10 @@ public final class NumberLines {
                             width,
                             line.labelWidth(font) + ownGap + font.width(line.built) + line.room);
         }
+        return this.limit(width);
+    }
+
+    private int limit(final int width) {
         final int maxWidth = HudRendererLib.getMaxWidth(this.settings);
         return maxWidth > 0 ? Math.min(width, maxWidth) : width;
     }

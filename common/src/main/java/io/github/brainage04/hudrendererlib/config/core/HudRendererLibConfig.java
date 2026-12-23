@@ -1,5 +1,6 @@
 package io.github.brainage04.hudrendererlib.config.core;
 
+import com.google.gson.annotations.SerializedName;
 import io.github.brainage04.hudrendererlib.HudRendererLib;
 import me.shedaniel.autoconfig.ConfigData;
 import me.shedaniel.autoconfig.annotation.Config;
@@ -22,5 +23,11 @@ public class HudRendererLibConfig implements ConfigData {
     @ConfigEntry.Gui.Tooltip() public EnumTextAlignment textAlignment = EnumTextAlignment.AUTOMATIC;
 
     @ConfigEntry.Gui.Tooltip() public boolean showVanillaStatusEffects = true;
-    @ConfigEntry.Gui.Tooltip() public boolean avoidVanillaHud = true;
+
+    // the name in the config files of 1.1.1
+    @SerializedName(
+            value = "avoidVanillaHud",
+            alternate = "adjustTopRightElementsWithStatusEffects")
+    @ConfigEntry.Gui.Tooltip()
+    public boolean avoidVanillaHud = true;
 }

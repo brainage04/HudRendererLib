@@ -18,16 +18,13 @@ public class CoreSettings {
     /** Whether the game's own HUD leaves no place for the element in this frame. */
     @ConfigEntry.Gui.Excluded public transient boolean hasNoRoom;
 
-    /** Set from the element, which {@code ICoreHudElement#listsNamesAndValues} describes. */
+    // set from the methods with these names in ICoreHudElement
     @ConfigEntry.Gui.Excluded public transient boolean listsNamesAndValues;
 
-    /** {@code ICoreHudElement.placesItself()} of the element. */
     @ConfigEntry.Gui.Excluded public transient boolean placesItself;
 
-    /** {@code ICoreHudElement.movesAsRow()} of the element. */
     @ConfigEntry.Gui.Excluded public transient boolean movesAsRow;
 
-    /** {@code ICoreHudElement.leaveOutOrder()} of the element. */
     @ConfigEntry.Gui.Excluded public transient int leaveOutOrder;
 
     public final String elementName;

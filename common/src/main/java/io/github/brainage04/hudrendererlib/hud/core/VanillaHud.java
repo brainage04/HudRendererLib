@@ -27,7 +27,8 @@ public final class VanillaHud {
         SECOND_EFFECT_ROW,
         BOSS_BARS,
         DEMO_TIME,
-        SCOREBOARD;
+        SCOREBOARD,
+        HOTBAR;
 
         private static final EnumRegion[] ALL = values();
 
@@ -103,7 +104,14 @@ public final class VanillaHud {
 
         /** The crosshair's elements keep their places, and others may be moved over them. */
         boolean isFixed() {
-            return this.settings.elementAnchor == EnumElementAnchor.CENTER;
+            return this.settings.elementAnchor == EnumElementAnchor.CENTER
+                    && isInTheMiddle(
+                            this.left,
+                            this.top,
+                            this.right,
+                            this.bottom,
+                            HudRenderer.getScaledWidth(),
+                            HudRenderer.getScaledHeight());
         }
 
         boolean comesBefore(final Element other) {
@@ -417,30 +425,42 @@ public final class VanillaHud {
             bestY = 0;
             return true;
         }
-        for (int i = -1; i < obstacleCount; i++) {
-            if (i < 0) {
-                tryColumns(first, start, 0, margin);
-            } else {
-                tryColumns(first, start, OBSTACLES.get(i).left - box.right, margin);
-                tryColumns(first, start, OBSTACLES.get(i).right - box.left, margin);
+        tryColumn(first, start, 0, margin);
+        for (int i = start; i < elementCount; i++) {
+            final Element element = ELEMENTS.get(i);
+            if (!element.isTriedWith(first)) {
+                continue;
+            }
+            for (int j = 0; j < obstacleCount; j++) {
+                tryColumn(first, start, OBSTACLES.get(j).left - element.right, margin);
+                tryColumn(first, start, OBSTACLES.get(j).right - element.left, margin);
             }
         }
         return hasBest;
     }
 
-    private static void tryColumns(
+    private static void tryColumn(
             final Element first, final int start, final int x, final int margin) {
         final Box box = first.blockBox;
         final EnumElementAnchor anchor = first.settings.elementAnchor;
         final int centre = box.left + box.right + x * 2;
         final int middle = HudRenderer.getScaledWidth();
-        if (x != 0 && (anchor.isRight() && centre < middle || anchor.isLeft() && centre > middle)) {
+        if (hasBest && Math.abs(x) >= Math.abs(bestX) + Math.abs(bestY)
+                || x != 0
+                        && (anchor.isRight() && centre < middle
+                                || anchor.isLeft() && centre > middle)) {
             return;
         }
         tryPlace(first, start, x, 0, margin);
-        for (int i = 0; i < obstacleCount; i++) {
-            tryPlace(first, start, x, OBSTACLES.get(i).top - box.bottom, margin);
-            tryPlace(first, start, x, OBSTACLES.get(i).bottom - box.top, margin);
+        for (int i = start; i < elementCount; i++) {
+            final Element element = ELEMENTS.get(i);
+            if (!element.isTriedWith(first)) {
+                continue;
+            }
+            for (int j = 0; j < obstacleCount; j++) {
+                tryPlace(first, start, x, OBSTACLES.get(j).top - element.bottom, margin);
+                tryPlace(first, start, x, OBSTACLES.get(j).bottom - element.top, margin);
+            }
         }
     }
 

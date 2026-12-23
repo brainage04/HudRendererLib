@@ -18,6 +18,7 @@ import io.github.brainage04.hudrendererlib.hud.core.HudElementEditor;
 import io.github.brainage04.hudrendererlib.hud.core.HudRenderer;
 import io.github.brainage04.hudrendererlib.hud.core.IBasicCoreHudElement;
 import io.github.brainage04.hudrendererlib.hud.core.ICoreHudElement;
+import io.github.brainage04.hudrendererlib.hud.core.VanillaHud;
 import io.github.brainage04.hudrendererlib.keys.ModKeys;
 import io.github.brainage04.hudrendererlib.util.ConfigUtils;
 import io.github.brainage04.hudrendererlib.util.EnumVanillaHudLayer;
@@ -102,7 +103,12 @@ public final class HudClientScenarios {
     private static final int SCOREBOARD_LOWER_PART = 45;
 
     private static final int SCOREBOARD_PADDING = 5;
-    private static final String WIDEST_SCORE = "Player number A: 100";
+    private static final int NARROW_WIDTH = 60;
+
+    /** Room for a line with its padding, and not for the long text. */
+    private static final int SHORT_HEIGHT = 35;
+
+    private static final String WIDEST_SCORE = "Player A: 100";
     private static final String OBJECTIVE = "scores";
 
     private HudClientScenarios() {}
@@ -1173,17 +1179,12 @@ public final class HudClientScenarios {
         assertPlaces(driver, "two boss bars", 0, BOSS_BAR_BOTTOM + BOSS_BAR_HEIGHT);
         driver.onClient(
                 client -> {
-                    for (BossEvent boss : bosses) {
-                        client.gui
-                                .hud
-                                .getBossOverlay()
-                                .update(
-                                        ClientboundBossEventPacket.createRemovePacket(
-                                                boss.getId()));
-                    }
+                    removeBosses(client, bosses);
                     final CoreSettings text = TEXT.getElementConfig().getCoreSettings();
                     text.elementAnchor = EnumElementAnchor.TOP_RIGHT;
                     text.x = -5;
+                    // beside the scoreboard and still clear of the crosshair
+                    text.elementOverrides.maxWidth = new IntegerOverride(true, NARROW_WIDTH);
                     // beside the lower lines of the scoreboard, and below the elements on the left
                     text.y = HudRenderer.getScaledHeight() / 2 + 15;
                     PADDED.getElementConfig().getCoreSettings().y = 5;
@@ -1195,15 +1196,78 @@ public final class HudClientScenarios {
                 client -> scoreboard[0] = client.font.width(WIDEST_SCORE) + SCOREBOARD_PADDING);
         assertPlaces(driver, "a scoreboard", -scoreboard[0], 0);
         blockAtBottom(driver);
-        driver.onClient(
-                client -> {
-                    final var scores = client.level.getScoreboard();
-                    scores.removeObjective(scores.getObjective(OBJECTIVE));
-                });
+        driver.onClient(HudClientScenarios::removeScoreboard);
         assertPlaces(driver, "no scoreboard", 0, 0);
+        everythingAtOnce(driver);
+        driver.onClient(
+                _ ->
+                        TEXT.getElementConfig()
+                                        .getCoreSettings()
+                                        .elementOverrides
+                                        .maxWidth
+                                        .enabled =
+                                false);
     }
 
-    /** Under the scoreboard there is room for the lower element of a block, and not for both. */
+    /** Effects, boss bars and a scoreboard at once: both elements keep the margin to all. */
+    private static void everythingAtOnce(final IDriver driver) {
+        final List<BossEvent> bosses = new ArrayList<>();
+        driver.onClient(
+                client -> {
+                    placeInCorner();
+                    addEffects(client, MobEffects.SPEED, MobEffects.POISON);
+                    addBoss(client, bosses);
+                    addBoss(client, bosses);
+                    showScoreboard(client);
+                });
+        driver.waitTicks(3);
+        driver.onClient(
+                client -> {
+                    final List<ElementCorners> drawn = new ArrayList<>();
+                    VanillaHud.collectDrawn(drawn);
+                    // two rows of effects, the bars, the scoreboard and the hotbar
+                    check(drawn.size() == 5, "The game must draw five parts, drew " + drawn.size());
+                    for (CoreSettings settings :
+                            List.of(
+                                    TEXT.getElementConfig().getCoreSettings(),
+                                    PADDED.getElementConfig().getCoreSettings())) {
+                        final ElementCorners own = corners(settings);
+                        check(!settings.hasNoRoom, settings.elementName + " must have a place");
+                        for (ElementCorners other : drawn) {
+                            check(
+                                    own.right <= other.left
+                                            || other.right <= own.left
+                                            || own.bottom <= other.top
+                                            || other.bottom <= own.top,
+                                    settings.elementName + " is closer than the margin");
+                        }
+                    }
+                    removeBosses(client, bosses);
+                    client.player.removeEffect(MobEffects.SPEED);
+                    client.player.removeEffect(MobEffects.POISON);
+                    removeScoreboard(client);
+                });
+        assertPlaces(driver, "nothing after everything", 0, 0);
+    }
+
+    private static void removeBosses(final Minecraft client, final List<BossEvent> bosses) {
+        for (BossEvent boss : bosses) {
+            client.gui
+                    .hud
+                    .getBossOverlay()
+                    .update(ClientboundBossEventPacket.createRemovePacket(boss.getId()));
+        }
+    }
+
+    private static void removeScoreboard(final Minecraft client) {
+        final var scores = client.level.getScoreboard();
+        scores.removeObjective(scores.getObjective(OBJECTIVE));
+    }
+
+    /**
+     * Under the scoreboard there is room for the lower element of a block, and for both only once
+     * the upper one is short.
+     */
     private static void blockAtBottom(final IDriver driver) {
         final CoreSettings upper = TEXT.getElementConfig().getCoreSettings();
         final CoreSettings lower = PADDED.getElementConfig().getCoreSettings();
@@ -1217,7 +1281,10 @@ public final class HudClientScenarios {
         driver.waitTicks(3);
         driver.onClient(
                 _ -> {
-                    final int top = HudRenderer.getScaledHeight() / 2 + SCOREBOARD_LOWER_PART + 10;
+                    final int top =
+                            HudRenderer.getScaledHeight() / 2
+                                    + SCOREBOARD_LOWER_PART
+                                    + SHORT_HEIGHT;
                     lower.y += top - corners(lower).top;
                     upper.y += top - corners(upper).bottom;
                     ConfigUtils.getConfig().avoidVanillaHud = true;
@@ -1231,6 +1298,13 @@ public final class HudClientScenarios {
                     check(
                             lower.shiftX == 0 && lower.shiftY == 0,
                             "The lower element must stay when the upper one is left out");
+                    TEXT.isShort = true;
+                });
+        driver.waitTicks(3);
+        driver.onClient(
+                _ -> {
+                    check(!upper.hasNoRoom, "A short upper element must come back by itself");
+                    TEXT.isShort = false;
                     upper.elementAnchor = EnumElementAnchor.TOP_RIGHT;
                     lower.elementAnchor = EnumElementAnchor.TOP_RIGHT;
                     upper.x = places[0];
@@ -1320,7 +1394,7 @@ public final class HudClientScenarios {
                         null);
         for (int i = 0; i < 15; i++) {
             scores.getOrCreatePlayerScore(
-                            ScoreHolder.forNameOnly("Player number " + (char) ('A' + i)), objective)
+                            ScoreHolder.forNameOnly("Player " + (char) ('A' + i)), objective)
                     .set(100);
         }
         scores.setDisplayObjective(DisplaySlot.SIDEBAR, objective);
@@ -1370,6 +1444,7 @@ public final class HudClientScenarios {
 
     private static final class TextProbe implements IBasicCoreHudElement<Settings> {
         private boolean empty;
+        private boolean isShort;
 
         @Override
         public Settings getElementConfig() {
@@ -1380,6 +1455,10 @@ public final class HudClientScenarios {
         public TextList getLines() {
             final TextList lines = new TextList();
             if (this.empty) {
+                return lines;
+            }
+            if (this.isShort) {
+                lines.add("Short");
                 return lines;
             }
             lines.add("A long HUD line wraps into several short lines");

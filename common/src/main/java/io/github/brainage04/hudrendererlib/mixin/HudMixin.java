@@ -3,12 +3,16 @@ package io.github.brainage04.hudrendererlib.mixin;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import io.github.brainage04.hudrendererlib.HudRendererLib;
 import io.github.brainage04.hudrendererlib.hud.core.VanillaHud;
+import net.minecraft.client.AttackIndicatorStatus;
 import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Options;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.HumanoidArm;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -51,6 +55,45 @@ public class HudMixin {
             final int width,
             final int height) {
         VanillaHud.addEffect(x, y, x + width, y + height);
+        return x;
+    }
+
+    /** The attack indicator comes and goes with every attack, so its place is always taken. */
+    @Inject(method = "extractItemHotbar", at = @At("HEAD"))
+    private void extractItemHotbar$head(
+            final GuiGraphicsExtractor graphics,
+            final DeltaTracker deltaTracker,
+            final CallbackInfo ci) {
+        final Options options = Minecraft.getInstance().options;
+        if (options.attackIndicator().get() == AttackIndicatorStatus.HOTBAR) {
+            // Hud.java:615-624 (26.3)
+            final int middle = graphics.guiWidth() / 2;
+            final int left =
+                    options.mainHand().get() == HumanoidArm.LEFT
+                            ? middle - 91 - 22
+                            : middle + 91 + 6;
+            final int top = graphics.guiHeight() - 20;
+            VanillaHud.add(VanillaHud.EnumRegion.HOTBAR, left, top, left + 18, top + 18);
+        }
+    }
+
+    /** The bar, the selected slot and the off-hand slot. */
+    @ModifyArg(
+            method = "extractItemHotbar",
+            at =
+                    @At(
+                            value = "INVOKE",
+                            target =
+                                    "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V"),
+            index = 2)
+    private int extractItemHotbar$slots(
+            final RenderPipeline pipeline,
+            final Identifier sprite,
+            final int x,
+            final int y,
+            final int width,
+            final int height) {
+        VanillaHud.add(VanillaHud.EnumRegion.HOTBAR, x, y, x + width, y + height);
         return x;
     }
 
