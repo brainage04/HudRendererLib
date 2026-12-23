@@ -97,6 +97,10 @@ public final class HudClientScenarios {
     private static final int EFFECT_ROWS_BOTTOM = 51;
     private static final int BOSS_BAR_BOTTOM = 17;
     private static final int BOSS_BAR_HEIGHT = 19;
+
+    /** A third of 15 lines, each 9 high, is below the middle (26.3 Hud.java:680-722). */
+    private static final int SCOREBOARD_LOWER_PART = 45;
+
     private static final int SCOREBOARD_PADDING = 5;
     private static final String WIDEST_SCORE = "Player number A: 100";
     private static final String OBJECTIVE = "scores";
@@ -172,6 +176,7 @@ public final class HudClientScenarios {
             textWrapping(driver);
             numberSpacing(driver);
             textAlignment(driver);
+            driver.onClient(HudClientScenarios::leastGap);
             anchorCycles(driver);
             editorLifecycle(driver);
             editorReplacement(driver);
@@ -707,6 +712,24 @@ public final class HudClientScenarios {
                 });
     }
 
+    /** A wide line with a smaller least gap makes the element no wider than it needs. */
+    private static void leastGap(final Minecraft client) {
+        final CoreSettings settings =
+                new CoreSettings("Least gap", true, 0, 0, EnumElementAnchor.TOP_LEFT);
+        settings.elementOverrides.textAlignment = EnumTextAlignmentOverride.EDGES;
+        final NumberLines lines = new NumberLines(settings);
+        lines.line("wide").label("X: ").leastGap(1).value("-1234.5");
+        lines.line("short").label("C: ").value("1");
+        final int width = client.font.width("X: -1234.5");
+        for (Component line : lines.build()) {
+            check(
+                    client.font.width(line) == width
+                            && Character.isDigit(
+                                    line.getString().charAt(line.getString().length() - 1)),
+                    "Both values must end at the edge of the wide line, " + width);
+        }
+    }
+
     /** Compares where each line of text starts and ends. */
     private static void checkSides(
             final Minecraft client, final CoreSettings settings, final List<Integer> expected) {
@@ -1175,12 +1198,50 @@ public final class HudClientScenarios {
         driver.onClient(
                 client -> scoreboard[0] = client.font.width(WIDEST_SCORE) + SCOREBOARD_PADDING);
         assertPlaces(driver, "a scoreboard", 5 - scoreboard[0], 0);
+        blockAtBottom(driver);
         driver.onClient(
                 client -> {
                     final var scores = client.level.getScoreboard();
                     scores.removeObjective(scores.getObjective(OBJECTIVE));
                 });
         assertPlaces(driver, "no scoreboard", 0, 0);
+    }
+
+    /** Under the scoreboard there is room for the lower element of a block, and not for both. */
+    private static void blockAtBottom(final IDriver driver) {
+        final CoreSettings upper = TEXT.getElementConfig().getCoreSettings();
+        final CoreSettings lower = PADDED.getElementConfig().getCoreSettings();
+        final int[] places = {upper.x, upper.y, lower.x, lower.y};
+        driver.onClient(
+                _ -> {
+                    ConfigUtils.getConfig().avoidVanillaHud = false;
+                    upper.elementAnchor = EnumElementAnchor.BOTTOM_RIGHT;
+                    lower.elementAnchor = EnumElementAnchor.BOTTOM_RIGHT;
+                });
+        driver.waitTicks(3);
+        driver.onClient(
+                _ -> {
+                    final int top = HudRenderer.getScaledHeight() / 2 + SCOREBOARD_LOWER_PART + 10;
+                    lower.y += top - corners(lower).top;
+                    upper.y += top - corners(upper).bottom;
+                    ConfigUtils.getConfig().avoidVanillaHud = true;
+                });
+        driver.waitTicks(3);
+        driver.onClient(
+                _ -> {
+                    check(
+                            upper.hasNoRoom && !lower.hasNoRoom,
+                            "The scoreboard must take the room of the upper element only");
+                    check(
+                            lower.shiftX == 0 && lower.shiftY == 0,
+                            "The lower element must stay when the upper one is left out");
+                    upper.elementAnchor = EnumElementAnchor.TOP_RIGHT;
+                    lower.elementAnchor = EnumElementAnchor.TOP_RIGHT;
+                    upper.x = places[0];
+                    upper.y = places[1];
+                    lower.x = places[2];
+                    lower.y = places[3];
+                });
     }
 
     private static void placeInCorner() {
