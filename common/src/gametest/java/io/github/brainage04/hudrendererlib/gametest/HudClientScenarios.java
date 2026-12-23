@@ -110,7 +110,7 @@ public final class HudClientScenarios {
     private static final int SCOREBOARD_PADDING = 5;
     private static final int NARROW_WIDTH = 60;
 
-    /** Half the hotbar's width (26.3 Hud.java:571) and the margin after it. */
+    /** Half the hotbar's width (26.3 Hud.java:574) and the margin after it. */
     private static final int HOTBAR_SIDE = 91 + 5;
 
     /** Room for a line with its padding, and not for the long text. */
