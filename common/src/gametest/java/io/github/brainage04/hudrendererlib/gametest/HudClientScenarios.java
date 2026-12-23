@@ -496,10 +496,7 @@ public final class HudClientScenarios {
                     units.line("units").text("GPU: ").value("7.5", "999.9").text(" ms");
                     final List<String> filled =
                             units.build().stream()
-                                    .map(
-                                            line ->
-                                                    line.getString()
-                                                            .replaceAll("[\u2000-\u2008]", ""))
+                                    .map(line -> line.getString().replaceAll("[\u2000-\u2008]", ""))
                                     .toList();
                     check(
                             filled.equals(List.of("CPU: 007%", "GPU: 007.5 ms")),
