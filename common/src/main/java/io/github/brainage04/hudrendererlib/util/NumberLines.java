@@ -338,7 +338,7 @@ public final class NumberLines {
     }
 
     /** The number with leading zeros up to {@code length} characters, or any other text as is. */
-    private static String fill(final String text, final int length) {
+    public static String fill(final String text, final int length) {
         final Matcher number = NUMBER.matcher(text);
         return number.matches() && text.length() < length
                 ? number.group(1) + "0".repeat(length - text.length()) + number.group(2)
