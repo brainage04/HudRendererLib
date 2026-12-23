@@ -103,8 +103,8 @@ public final class VanillaHud {
         private boolean isSkipped;
 
         /**
-         * With the Center anchor and clear of the game's HUD: it stays, and others may be moved
-         * over it, so that they keep still while a target's text comes and goes.
+         * In a block with the Center anchor that is clear of the game's HUD: it stays, and others
+         * may be moved over it, so that they keep still while a target's text comes and goes.
          */
         private boolean isFixed;
 
@@ -283,9 +283,7 @@ public final class VanillaHud {
                 element.corners.top - element.settings.shiftY,
                 element.corners.right - element.settings.shiftX,
                 element.corners.bottom - element.settings.shiftY);
-        element.isFixed =
-                element.settings.elementAnchor == EnumElementAnchor.CENTER
-                        && isFree(element, 0, 0, obstacleCount);
+        element.isFixed = false;
         int index = elementCount;
         while (index > 0 && element.comesBefore(ELEMENTS.get(index - 1))) {
             ELEMENTS.set(index, ELEMENTS.get(index - 1));
@@ -301,10 +299,7 @@ public final class VanillaHud {
             element.block = element;
             for (int j = i - 1; j >= 0; j--) {
                 final Element above = ELEMENTS.get(j);
-                if (!element.isFixed
-                        && !above.isFixed
-                        && (element.isInRowOf(above, margin)
-                                || element.isDirectlyBelow(above, margin))) {
+                if (element.isInRowOf(above, margin) || element.isDirectlyBelow(above, margin)) {
                     element.block = above.block;
                     break;
                 }
@@ -319,16 +314,30 @@ public final class VanillaHud {
         final int vanillaCount = obstacleCount;
         for (int i = 0; i < elementCount; i++) {
             final Element element = ELEMENTS.get(i);
-            if (element.isFixed) {
-                setPlace(element, 0, 0);
-            } else if (element.block == element && element.settings.elementAnchor.isBottom()) {
+            if (element.block != element) {
+                continue;
+            }
+            if (element.settings.elementAnchor.isBottom()) {
                 keepBlock(element, i, vanillaCount);
+            } else if (element.settings.elementAnchor == EnumElementAnchor.CENTER
+                    && fits(element, i, 0, 0, vanillaCount)) {
+                fixBlock(element, i);
             }
         }
         for (int i = 0; i < elementCount; i++) {
             final Element first = ELEMENTS.get(i);
             if (first.block == first && !first.isPlaced) {
                 placeBlock(first, i, margin);
+            }
+        }
+    }
+
+    private static void fixBlock(final Element first, final int start) {
+        for (int i = start; i < elementCount; i++) {
+            final Element element = ELEMENTS.get(i);
+            if (element.block == first) {
+                element.isFixed = true;
+                setPlace(element, 0, 0);
             }
         }
     }
