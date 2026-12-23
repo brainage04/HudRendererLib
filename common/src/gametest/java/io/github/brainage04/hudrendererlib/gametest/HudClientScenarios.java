@@ -1198,7 +1198,6 @@ public final class HudClientScenarios {
         blockAtBottom(driver);
         driver.onClient(HudClientScenarios::removeScoreboard);
         assertPlaces(driver, "no scoreboard", 0, 0);
-        everythingAtOnce(driver);
         driver.onClient(
                 _ ->
                         TEXT.getElementConfig()
@@ -1207,6 +1206,7 @@ public final class HudClientScenarios {
                                         .maxWidth
                                         .enabled =
                                 false);
+        everythingAtOnce(driver);
     }
 
     /** Effects, boss bars and a scoreboard at once: both elements keep the margin to all. */
