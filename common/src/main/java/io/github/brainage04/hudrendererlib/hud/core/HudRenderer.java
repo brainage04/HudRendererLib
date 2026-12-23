@@ -77,7 +77,7 @@ public class HudRenderer {
 
         for (int i = 0; i < wrappedLines.size(); i++) {
             final WrappedLine line = wrappedLines.get(i);
-            final int linePosX = getPosX(coreSettings, line.width());
+            final int linePosX = alignContentX(coreSettings, posX, elementWidth, line.width());
 
             drawContext.text(
                     renderer,
@@ -226,15 +226,16 @@ public class HudRenderer {
         }
     }
 
+    /** Where content narrower than its element starts, by the element's text alignment. */
     public static int alignContentX(
             final CoreSettings coreSettings,
             final int elementX,
             final int elementWidth,
             final int contentWidth) {
-        return switch (coreSettings.elementAnchor) {
-            case TOP_RIGHT, RIGHT, BOTTOM_RIGHT -> elementX + elementWidth - contentWidth;
-            case TOP, CENTER, BOTTOM -> elementX + (elementWidth - contentWidth) / 2;
-            default -> elementX;
+        return switch (HudRendererLib.getTextAlignment(coreSettings)) {
+            case LEFT -> elementX;
+            case CENTER -> elementX + (elementWidth - contentWidth) / 2;
+            case RIGHT -> elementX + elementWidth - contentWidth;
         };
     }
 

@@ -6,7 +6,7 @@ HudRendererLib is a client-side Fabric and NeoForge mod for Minecraft 26.3 that 
 
 - Text-only and custom HUD elements, with configurable positions and anchors
 - A HUD Element Editor for selecting and dragging elements registered by other mods
-- Shared padding, text colour, text shadows, width and backdrop settings, with per-element overrides
+- Shared padding, text colour, text shadows, width, backdrop, number spacing and text alignment settings, with per-element overrides
 - Vanilla HUD layer anchors on both loaders
 - Top-right elements move down while the game's status effect icons are showing, so the two don't overlap
 - Elements on a vanilla layer hide with F1 and draw only when the game draws that layer (e.g. `HEALTH_BAR` only in survival and adventure mode), except `SLEEP`, which always draws, and `SUBTITLES`, which draws under F1 while an in-game screen is open
@@ -23,12 +23,14 @@ HudRendererLib is a client-side Fabric and NeoForge mod for Minecraft 26.3 that 
 
 - `/hudelementeditor`, `Numpad Plus` - opens the HUD Element Editor
 - `/hudrendererlibconfig`, `Numpad Enter` - opens the HudRendererLib Config Editor
-- In the element editor: click to select, drag to move, arrow keys for precise movement, `Ctrl` for x5, `Shift` for x10, and `Space` to cycle alignment
+- In the element editor: click to select, drag to move, arrow keys for precise movement, `Ctrl` for x5, `Shift` for x10, and `Space` to cycle the anchor
 - `Save & Close` saves positions, `Undo & Close` or `Escape` closes without saving
 
 ## Config
 
 The config editor controls the screen margin, element padding, maximum text width, text shadows, text colour and backdrop opacity.
+
+Number Spacing keeps the numbers of an element in columns, with spaces or with leading zeros. Text Alignment sets where lines start that are narrower than their element. Both can also be set for one element.
 
 Show Vanilla Status Effects controls the game's status effect icons, and the top-right adjustment settings control whether and how far elements move down for them.
 

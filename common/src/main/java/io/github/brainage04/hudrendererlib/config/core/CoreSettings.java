@@ -1,6 +1,7 @@
 package io.github.brainage04.hudrendererlib.config.core;
 
 import io.github.brainage04.hudrendererlib.config.overrides.core.ElementOverrides;
+import io.github.brainage04.hudrendererlib.config.overrides.core.EnumNumberSpacingOverride;
 import me.shedaniel.autoconfig.annotation.ConfigEntry;
 
 @SuppressWarnings("CanBeFinal")
@@ -23,12 +24,23 @@ public class CoreSettings {
             final int x,
             final int y,
             final EnumElementAnchor elementAnchor) {
+        this(elementName, enabled, x, y, elementAnchor, EnumNumberSpacingOverride.GLOBAL);
+    }
+
+    public CoreSettings(
+            final String elementName,
+            final boolean enabled,
+            final int x,
+            final int y,
+            final EnumElementAnchor elementAnchor,
+            final EnumNumberSpacingOverride numberSpacing) {
         this.elementName = elementName;
 
         this.enabled = enabled;
         this.x = x;
         this.y = y;
         this.elementAnchor = elementAnchor;
+        this.elementOverrides.numberSpacing = numberSpacing;
     }
 
     /**

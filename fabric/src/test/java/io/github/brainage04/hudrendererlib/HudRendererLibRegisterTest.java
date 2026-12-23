@@ -17,6 +17,8 @@ import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettingsIdAssigner;
 import io.github.brainage04.hudrendererlib.config.core.EnumElementAnchor;
 import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
+import io.github.brainage04.hudrendererlib.config.overrides.core.EnumNumberSpacingOverride;
+import io.github.brainage04.hudrendererlib.config.overrides.core.EnumTextAlignmentOverride;
 import io.github.brainage04.hudrendererlib.hud.core.HudElementEditor;
 import io.github.brainage04.hudrendererlib.hud.core.HudRenderer;
 import io.github.brainage04.hudrendererlib.hud.core.ICoreHudElement;
@@ -440,6 +442,25 @@ class HudRendererLibRegisterTest {
     }
 
     @Test
+    void aFileFromBeforeNumberSpacingLoadsTheElementsOwnDefault() {
+        final HudConfig config =
+                load(
+                        """
+                        { "keys": { "coreSettings": {
+                          "elementName": "Keys", "enabled": false, "x": -12, "y": 30,
+                          "elementAnchor": "LEFT",
+                          "elementOverrides": { "maxWidth": { "enabled": true, "value": 90 } }
+                        } } }
+                        """);
+
+        final CoreSettings settings = config.keys.coreSettings;
+        assertEquals(EnumNumberSpacingOverride.SPACES, settings.elementOverrides.numberSpacing);
+        assertEquals(EnumTextAlignmentOverride.GLOBAL, settings.elementOverrides.textAlignment);
+        assertEquals(-12, settings.x);
+        assertEquals(90, settings.elementOverrides.maxWidth.value);
+    }
+
+    @Test
     void unknownEnumNamesLoadTheDefaultsAndKeepTheOtherValues() {
         final HudConfig config =
                 load(
@@ -714,7 +735,13 @@ class HudRendererLibRegisterTest {
 
     static final class Element implements ICoreSettingsContainer {
         CoreSettings coreSettings =
-                new CoreSettings("Keys", true, 5, 5, EnumElementAnchor.TOP_RIGHT);
+                new CoreSettings(
+                        "Keys",
+                        true,
+                        5,
+                        5,
+                        EnumElementAnchor.TOP_RIGHT,
+                        EnumNumberSpacingOverride.SPACES);
         EnumFormat format = EnumFormat.BOTH;
 
         @Override

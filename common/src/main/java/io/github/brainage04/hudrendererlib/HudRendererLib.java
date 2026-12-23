@@ -3,8 +3,11 @@ package io.github.brainage04.hudrendererlib;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.brainage04.hudrendererlib.command.ModCommands;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
+import io.github.brainage04.hudrendererlib.config.core.EnumNumberSpacing;
+import io.github.brainage04.hudrendererlib.config.core.EnumTextAlignment;
 import io.github.brainage04.hudrendererlib.config.core.HudRendererLibConfig;
 import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
+import io.github.brainage04.hudrendererlib.config.overrides.core.EnumNumberSpacingOverride;
 import io.github.brainage04.hudrendererlib.hud.core.HudRenderer;
 import io.github.brainage04.hudrendererlib.hud.core.ICoreHudElement;
 import io.github.brainage04.hudrendererlib.keys.ModKeys;
@@ -224,6 +227,17 @@ public class HudRendererLib {
         } else {
             return OPAQUE_ALPHA + ConfigUtils.getConfig().textColour;
         }
+    }
+
+    public static EnumNumberSpacing getNumberSpacing(final CoreSettings coreSettings) {
+        final EnumNumberSpacing global = ConfigUtils.getConfig().numberSpacing;
+        final EnumNumberSpacingOverride spacing = coreSettings.elementOverrides.numberSpacing;
+        return spacing == null ? global : spacing.or(global);
+    }
+
+    public static EnumTextAlignment getTextAlignment(final CoreSettings coreSettings) {
+        return coreSettings.elementOverrides.textAlignment.or(
+                ConfigUtils.getConfig().textAlignment);
     }
 
     public static int getOpacity(final CoreSettings coreSettings) {

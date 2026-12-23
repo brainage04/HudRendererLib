@@ -4,7 +4,6 @@ import static io.github.brainage04.hudrendererlib.config.core.CoreSettingsIdAssi
 import static io.github.brainage04.hudrendererlib.util.ConfigUtils.getConfig;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import io.github.brainage04.hudrendererlib.HudRendererLib;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettingsElement;
 import io.github.brainage04.hudrendererlib.config.core.ElementCorners;
@@ -25,14 +24,20 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
+import org.joml.Vector2i;
 
 public class HudElementEditor extends Screen {
-    private static final int BUTTON_GAP = 20;
+    private static final int BUTTON_GAP = 4;
     private static final int BUTTON_BOTTOM_OFFSET = 40;
+    private static final int TOOLTIP_TEXT_WIDTH = 170;
+
+    /** The space a tooltip's frame takes around its text. */
+    private static final int TOOLTIP_MARGIN = 6;
+
+    private static final int PLACE_STEP = 8;
     private static final int SHIFT_STEP_MULTIPLIER = 10;
     private static final int CONTROL_STEP_MULTIPLIER = 5;
     private static final int HIGHLIGHT_COLOUR = 0x7fffffff;
-    private static final int LINES_TOP_MARGIN = 10;
     public static final Map<Integer, CoreSettingsElement> CORE_SETTINGS_ELEMENTS = new HashMap<>();
 
     static {
@@ -120,7 +125,6 @@ public class HudElementEditor extends Screen {
 
     public final Button button1 =
             Button.builder(Component.literal("Undo & Close"), button -> this.closeWithoutSaving())
-                    .size(Button.BIG_WIDTH, Button.DEFAULT_HEIGHT)
                     .tooltip(
                             Tooltip.create(
                                     Component.literal(
@@ -128,12 +132,13 @@ public class HudElementEditor extends Screen {
                     .build();
     public final Button button2 =
             Button.builder(Component.literal("Save & Close"), button -> this.onClose())
-                    .size(Button.BIG_WIDTH, Button.DEFAULT_HEIGHT)
                     .tooltip(
                             Tooltip.create(
                                     Component.literal(
                                             "Saves the current positions and closes the screen.")))
                     .build();
+
+    public final Button helpButton = Button.builder(Component.literal("Help"), _ -> {}).build();
 
     public void updateElementPosition(final int deltaX, final int deltaY) {
         final CoreSettingsElement coreSettingsElement =
@@ -189,15 +194,24 @@ public class HudElementEditor extends Screen {
     protected void init() {
         this.disableBlur();
         // init() runs again on every resize and GUI scale change, so place the buttons here.
-        final int buttonWidth = Math.min(Button.BIG_WIDTH, (this.width - BUTTON_GAP) / 2);
-        final int left = (this.width - (buttonWidth * 2 + BUTTON_GAP)) / 2;
-        this.button1.setWidth(buttonWidth);
-        this.button2.setWidth(buttonWidth);
-        this.button1.setPosition(left, this.height - BUTTON_BOTTOM_OFFSET);
-        this.button2.setPosition(
-                left + buttonWidth + BUTTON_GAP, this.height - BUTTON_BOTTOM_OFFSET);
+        // The text has the same space beside it as above and below it.
+        final int textPadding = (Button.DEFAULT_HEIGHT - this.font.lineHeight + 1) / 2;
+        final int buttonWidth =
+                Math.max(
+                                this.font.width(this.button1.getMessage()),
+                                this.font.width(this.button2.getMessage()))
+                        + textPadding * 2;
+        final int width = buttonWidth * 2 + BUTTON_GAP;
+        final int left = (this.width - width) / 2;
+        final int helpY = this.height - BUTTON_BOTTOM_OFFSET;
+        final int closeY = helpY - BUTTON_GAP - Button.DEFAULT_HEIGHT;
+        this.button1.setRectangle(buttonWidth, Button.DEFAULT_HEIGHT, left, closeY);
+        this.button2.setRectangle(
+                buttonWidth, Button.DEFAULT_HEIGHT, left + buttonWidth + BUTTON_GAP, closeY);
+        this.helpButton.setRectangle(width, Button.DEFAULT_HEIGHT, left, helpY);
         this.addRenderableWidget(this.button1);
         this.addRenderableWidget(this.button2);
+        this.addRenderableWidget(this.helpButton);
     }
 
     @Override
@@ -327,14 +341,6 @@ public class HudElementEditor extends Screen {
             final float delta) {
         this.highlightedElementIndex = this.mouseInElement(mouseX, mouseY);
 
-        final TextList lines = new TextList();
-        lines.addHeader(this.title);
-        lines.add("Click to select, hold click and drag to move");
-        lines.add("Arrow keys for precise movement, Ctrl = x5, Shift = x10");
-        lines.add("Space to cycle alignment");
-        lines.add("Escape to close without saving");
-        lines.addEmpty();
-
         if (this.highlightedElementIndex != INVALID_ID
                 && this.highlightedElementIndex == this.selectedElementIndex) {
             final ElementCorners corners =
@@ -357,40 +363,103 @@ public class HudElementEditor extends Screen {
             }
         }
 
-        if (this.highlightedElementIndex != INVALID_ID) {
-            final CoreSettingsElement coreSettingsElement =
-                    CORE_SETTINGS_ELEMENTS.get(this.highlightedElementIndex);
-            final CoreSettings coreSettings = coreSettingsElement.coreSettings;
-
-            lines.add(coreSettings.elementName);
-            lines.add("X: %d Y: %d".formatted(coreSettings.x, coreSettings.y));
-            lines.add("Anchor: %s".formatted(coreSettings.elementAnchor.toString()));
-
-            if (this.highlightedElementIndex == this.selectedElementIndex) {
-                lines.add("Highlighted & Selected");
-            } else {
-                lines.add("Highlighted");
-            }
-        } else if (this.selectedElementIndex != INVALID_ID) {
-            final CoreSettings coreSettings =
-                    CORE_SETTINGS_ELEMENTS.get(this.selectedElementIndex).coreSettings;
-
-            lines.add(coreSettings.elementName);
-            lines.add("X: %d Y: %d".formatted(coreSettings.x, coreSettings.y));
-            lines.add("Anchor: %s".formatted(coreSettings.elementAnchor.toString()));
-            lines.add("Selected");
-        }
-
-        for (int i = 0; i < lines.size(); i++) {
-            context.centeredText(
-                    this.font,
-                    lines.get(i),
-                    this.width / 2,
-                    LINES_TOP_MARGIN + (font.lineHeight + 2) * i,
-                    HudRendererLib.OPAQUE_ALPHA + getConfig().textColour);
-        }
-
         super.extractRenderState(context, mouseX, mouseY, delta);
+
+        final TextList lines = this.helpButton.isHovered() ? this.help() : this.details();
+        context.setTooltipForNextFrame(
+                this.font,
+                lines.stream()
+                        .flatMap(line -> this.font.split(line, TOOLTIP_TEXT_WIDTH).stream())
+                        .toList(),
+                (screenWidth, _, _, _, width, height) ->
+                        vacantPlace(
+                                width,
+                                height,
+                                (screenWidth - width) / 2,
+                                this.button1.getY() - TOOLTIP_MARGIN - height,
+                                screenWidth),
+                mouseX,
+                mouseY,
+                false);
+    }
+
+    private TextList help() {
+        final TextList lines = new TextList();
+        lines.addHeader(this.title);
+        lines.add("Click to select, hold click and drag to move");
+        lines.add("Arrow keys for precise movement, Ctrl = x5, Shift = x10");
+        lines.add("Space to cycle anchor");
+        lines.add("Escape to close without saving");
+        return lines;
+    }
+
+    private TextList details() {
+        final TextList lines = new TextList();
+        final boolean highlighted = this.highlightedElementIndex != INVALID_ID;
+        final int shown = highlighted ? this.highlightedElementIndex : this.selectedElementIndex;
+        if (shown == INVALID_ID) {
+            return lines;
+        }
+        final CoreSettings coreSettings = CORE_SETTINGS_ELEMENTS.get(shown).coreSettings;
+        lines.add(coreSettings.elementName);
+        lines.add("X: %d Y: %d".formatted(coreSettings.x, coreSettings.y));
+        lines.add("Anchor: %s".formatted(coreSettings.elementAnchor.toString()));
+        if (!highlighted) {
+            lines.add("Selected");
+        } else if (shown == this.selectedElementIndex) {
+            lines.add("Highlighted & Selected");
+        } else {
+            lines.add("Highlighted");
+        }
+        return lines;
+    }
+
+    /**
+     * The place nearest to {@code homeX}, {@code homeY}, and no lower, where a tooltip clears every
+     * shown element, or the one that covers the least of them.
+     */
+    private static Vector2i vacantPlace(
+            final int width,
+            final int height,
+            final int homeX,
+            final int homeY,
+            final int screenWidth) {
+        int bestX = homeX;
+        int bestY = homeY;
+        int bestArea = coveredArea(homeX, homeY, width, height);
+        int bestDistance = 0;
+        for (int y = homeY; y >= TOOLTIP_MARGIN && bestArea + bestDistance > 0; y -= PLACE_STEP) {
+            for (int x = TOOLTIP_MARGIN;
+                    x + width + TOOLTIP_MARGIN <= screenWidth;
+                    x += PLACE_STEP) {
+                final int area = coveredArea(x, y, width, height);
+                final int distance = Math.abs(x - homeX) + homeY - y;
+                if (area < bestArea || area == bestArea && distance < bestDistance) {
+                    bestX = x;
+                    bestY = y;
+                    bestArea = area;
+                    bestDistance = distance;
+                }
+            }
+        }
+        return new Vector2i(bestX, bestY);
+    }
+
+    private static int coveredArea(final int x, final int y, final int width, final int height) {
+        int area = 0;
+        for (CoreSettingsElement element : CORE_SETTINGS_ELEMENTS.values()) {
+            final ElementCorners corners = element.corners;
+            if (element.coreSettings.enabled) {
+                final int coveredWidth =
+                        Math.min(x + width + TOOLTIP_MARGIN, corners.right)
+                                - Math.max(x - TOOLTIP_MARGIN, corners.left);
+                final int coveredHeight =
+                        Math.min(y + height + TOOLTIP_MARGIN, corners.bottom)
+                                - Math.max(y - TOOLTIP_MARGIN, corners.top);
+                area += Math.max(0, coveredWidth) * Math.max(0, coveredHeight);
+            }
+        }
+        return area;
     }
 
     @Override

@@ -7,7 +7,11 @@ import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettingsIdAssigner;
 import io.github.brainage04.hudrendererlib.config.core.ElementCorners;
 import io.github.brainage04.hudrendererlib.config.core.EnumElementAnchor;
+import io.github.brainage04.hudrendererlib.config.core.EnumNumberSpacing;
+import io.github.brainage04.hudrendererlib.config.core.HudRendererLibConfig;
 import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
+import io.github.brainage04.hudrendererlib.config.overrides.core.EnumNumberSpacingOverride;
+import io.github.brainage04.hudrendererlib.config.overrides.core.EnumTextAlignmentOverride;
 import io.github.brainage04.hudrendererlib.hud.core.HudElementEditor;
 import io.github.brainage04.hudrendererlib.hud.core.HudRenderer;
 import io.github.brainage04.hudrendererlib.hud.core.IBasicCoreHudElement;
@@ -16,6 +20,7 @@ import io.github.brainage04.hudrendererlib.keys.ModKeys;
 import io.github.brainage04.hudrendererlib.util.ConfigUtils;
 import io.github.brainage04.hudrendererlib.util.EnumVanillaHudLayer;
 import io.github.brainage04.hudrendererlib.util.LayerInfo;
+import io.github.brainage04.hudrendererlib.util.NumberLines;
 import io.github.brainage04.hudrendererlib.util.TextList;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -133,6 +138,7 @@ public final class HudClientScenarios {
             editorDrag(driver);
             configSaveAndUndo(driver);
             textWrapping(driver);
+            numberSpacing(driver);
             anchorCycles(driver);
             editorLifecycle(driver);
             editorReplacement(driver);
@@ -140,7 +146,7 @@ public final class HudClientScenarios {
             missingElementName(driver);
             statusEffects(driver);
             System.out.println(
-                    "HUD_CLIENT_SCENARIOS_PASS: registration/order, F1, enabled, commands/keys, editor, mouse buttons, resize, modifier keys, save/undo, text wrapping, padded/unpadded anchor cycles, status effects");
+                    "HUD_CLIENT_SCENARIOS_PASS: registration/order, F1, enabled, commands/keys, editor, mouse buttons, resize, modifier keys, save/undo, text wrapping, number spacing, padded/unpadded anchor cycles, status effects");
         } finally {
             driver.onClient(
                     client -> {
@@ -201,75 +207,44 @@ public final class HudClientScenarios {
                             "Disabled elements must not remain selectable");
                     BEFORE_FIRST.getElementConfig().getCoreSettings().enabled = true;
                     editor.resize(600, 400);
-                    check(
-                            editor.button1.getX() == 90
-                                    && editor.button1.getY() == 360
-                                    && editor.button2.getX() == 310
-                                    && editor.button2.getY() == 360,
-                            "Resizing the editor must move the Undo and Save buttons with the screen");
-                    checkButtonsShareOneRow(editor);
+                    checkButtons(editor);
                     editor.resize(320, 240);
-                    checkButtonsShareOneRow(editor);
+                    checkButtons(editor);
                     editor.closeWithoutSaving();
                 });
     }
 
     /**
-     * The editor's two buttons sit on one row: one width, one y, one gap, the pair centred, and
-     * both inside the screen. At the default width the pair keeps vanilla's 200 px button width;
-     * below that each button shrinks.
-     *
-     * <p>The 20 px gap and 200 px width are literals on purpose. Reading {@code
-     * HudElementEditor.BUTTON_GAP} makes the check compile only against the fixed editor and turns
-     * it into a tautology, so the old layout could never be shown failing; a reader who swaps these
-     * back for the constant loses the reproduction.
+     * Undo and Save share the first row with one width, Help spans both below them, and the longer
+     * text has the 6 px beside it that a 20 px button leaves above it.
      */
-    private static void checkButtonsShareOneRow(final HudElementEditor editor) {
-        final int screenWidth = editor.width;
-        final Button left = editor.button1;
-        final Button right = editor.button2;
+    private static void checkButtons(final HudElementEditor editor) {
+        final Button undo = editor.button1;
+        final Button save = editor.button2;
+        final Button help = editor.helpButton;
+        final int textWidth =
+                Math.max(
+                        Minecraft.getInstance().font.width(undo.getMessage()),
+                        Minecraft.getInstance().font.width(save.getMessage()));
         check(
-                editor.children().contains(left) && editor.children().contains(right),
+                editor.children().containsAll(List.of(undo, save, help)),
                 "The editor buttons must be on the screen");
         check(
-                left.getWidth() == right.getWidth(),
-                "The editor buttons must be one width, found "
-                        + left.getWidth()
-                        + " and "
-                        + right.getWidth());
+                undo.getWidth() == textWidth + 12 && save.getWidth() == undo.getWidth(),
+                "The Undo and Save buttons are %d and %d wide, expected %d"
+                        .formatted(undo.getWidth(), save.getWidth(), textWidth + 12));
         check(
-                left.getY() == right.getY(),
-                "The editor buttons must sit on one row, found y "
-                        + left.getY()
-                        + " and "
-                        + right.getY());
-        final int gap = right.getX() - (left.getX() + left.getWidth());
-        check(gap == 20, "The gap between the editor buttons is " + gap + " px, expected 20");
-        final int pairCentre = left.getX() + (right.getX() + right.getWidth() - left.getX()) / 2;
+                save.getY() == undo.getY() && help.getY() - undo.getBottom() == 4,
+                "Help must sit 4 px below the row of Undo and Save");
         check(
-                Math.abs(pairCentre - screenWidth / 2) <= 1,
-                "The editor buttons are centred at "
-                        + pairCentre
-                        + " px, the screen at "
-                        + screenWidth / 2);
+                save.getX() - undo.getRight() == 4
+                        && help.getX() == undo.getX()
+                        && help.getRight() == save.getRight(),
+                "Help must be as wide as Undo, the gap and Save together");
         check(
-                left.getX() >= 0 && right.getX() + right.getWidth() <= screenWidth,
-                "The editor buttons span "
-                        + left.getX()
-                        + " to "
-                        + (right.getX() + right.getWidth())
-                        + " px, the screen is "
-                        + screenWidth
-                        + " wide");
-        final int expectedWidth = Math.min(200, (screenWidth - 20) / 2);
-        check(
-                left.getWidth() == expectedWidth,
-                "The editor buttons are "
-                        + left.getWidth()
-                        + " px wide at "
-                        + screenWidth
-                        + " px, expected "
-                        + expectedWidth);
+                Math.abs(help.getX() + help.getWidth() / 2 - editor.width / 2) <= 1
+                        && help.getBottom() == editor.height - 20,
+                "The editor buttons must be centred above the hotbar");
     }
 
     private static MouseButtonEvent mouse(final double x, final double y) {
@@ -463,6 +438,65 @@ public final class HudClientScenarios {
                             bounds.bottom - bounds.top > originalHeight[0],
                             "Wrapping must increase the text element's height");
                 });
+    }
+
+    private static void numberSpacing(final IDriver driver) {
+        driver.onClient(
+                client -> {
+                    final CoreSettings settings =
+                            new CoreSettings("Numbers", true, 0, 0, EnumElementAnchor.TOP_RIGHT);
+                    final HudRendererLibConfig global = ConfigUtils.getConfig();
+                    final int reserved = client.font.width("000.0");
+                    final int two = client.font.width("00");
+
+                    check(
+                            numbers(settings)
+                                    .equals(List.of("X: 7.5", "Tea: 3", "Bread: 12", "on")),
+                            "Numbers must have no spacing by default");
+                    global.numberSpacing = EnumNumberSpacing.SPACES;
+                    check(
+                            valueEnds(client, settings)
+                                    .equals(
+                                            List.of(
+                                                    client.font.width("X: ") + reserved,
+                                                    client.font.width("Bread: ") + two,
+                                                    client.font.width("Bread: ") + two)),
+                            "Numbers on the left must end in one column, ended at "
+                                    + valueEnds(client, settings));
+                    settings.elementOverrides.textAlignment = EnumTextAlignmentOverride.RIGHT;
+                    check(
+                            valueEnds(client, settings).get(1) == client.font.width("Tea: ") + two,
+                            "Numbers on the right must only fill their own column");
+                    settings.elementOverrides.numberSpacing = EnumNumberSpacingOverride.FILL;
+                    check(
+                            numbers(settings)
+                                    .equals(List.of("X: 007.5", "Tea: 03", "Bread: 12", "on")),
+                            "Fill must add leading zeros, gave " + numbers(settings));
+                    settings.elementOverrides.numberSpacing = EnumNumberSpacingOverride.OFF;
+                    check(
+                            numbers(settings).get(1).equals("Tea: 3"),
+                            "An element that is off must not follow the global setting");
+                    global.numberSpacing = EnumNumberSpacing.OFF;
+                });
+    }
+
+    private static TextList numberLines(final CoreSettings settings) {
+        final NumberLines lines = new NumberLines(settings);
+        lines.line("x").text("X: ").value("7.5", "000.0");
+        lines.line("counts").text("Tea: ").value("3");
+        lines.line("counts").text("Bread: ").value("12");
+        lines.line("state").value("on");
+        return lines.build();
+    }
+
+    private static List<String> numbers(final CoreSettings settings) {
+        return numberLines(settings).stream()
+                .map(line -> line.getString().replaceAll("[\u2000-\u2008]", ""))
+                .toList();
+    }
+
+    private static List<Integer> valueEnds(final Minecraft client, final CoreSettings settings) {
+        return numberLines(settings).subList(0, 3).stream().map(client.font::width).toList();
     }
 
     private static void editorLifecycle(final IDriver driver) {

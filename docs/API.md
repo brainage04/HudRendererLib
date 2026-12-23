@@ -2,11 +2,11 @@
 
 ## Setup
 
-HudRendererLib 1.1.1 targets Minecraft 26.3 on both loaders. The 1.0.x line is for Minecraft 26.2 and the 1.1.x line for Minecraft 26.3. See [Versions and key codes](#versions-and-key-codes) for the version table.
+HudRendererLib 2.0.0 targets Minecraft 26.3 on both loaders. The 1.0.x line is for Minecraft 26.2 and the 1.1.x line for Minecraft 26.3. See [Versions and key codes](#versions-and-key-codes) for the version table.
 
 ### Fabric Loom
 
-HudRendererLib 1.1.1 is published on Maven Central:
+HudRendererLib 2.0.0 is published on Maven Central:
 
 ```groovy
 repositories {
@@ -14,7 +14,7 @@ repositories {
 }
 
 dependencies {
-    implementation "io.github.brainage04:hudrendererlib:1.1.1"
+    implementation "io.github.brainage04:hudrendererlib:2.0.0"
 }
 ```
 
@@ -28,7 +28,7 @@ repositories {
 }
 
 dependencies {
-    implementation "io.github.brainage04:hudrendererlib-neoforge:1.1.1"
+    implementation "io.github.brainage04:hudrendererlib-neoforge:2.0.0"
 }
 ```
 
@@ -132,7 +132,7 @@ public class ExampleHud implements ICoreHudElement<ExampleHudConfig> {
 
 Call `HudRenderer.setElementBounds(...)` on every rendered frame with the element's current screen-space bounds, including any padding.
 The HUD Element Editor uses those bounds to select and drag custom elements. Text-only elements set them automatically.
-For padded custom layouts, pass the `ElementCorners` returned by `HudRenderer.getCornersWithPadding(...)` directly to `setElementBounds(...)`. It retains the padding information the editor needs when cycling alignment.
+For padded custom layouts, pass the `ElementCorners` returned by `HudRenderer.getCornersWithPadding(...)` directly to `setElementBounds(...)`. It retains the padding information the editor needs when cycling the anchor.
 
 If you wish to change the layer that a given element (basic or custom) is rendered with:
 ```java
@@ -199,6 +199,36 @@ The HudRendererLib Config Editor can be accessed with `/hudrendererlibconfig`, o
 
 For more examples, please see my mods that use this library:
 - [BrainageHUD](https://github.com/brainage04/BrainageHUD/tree/master/src/main/java/com/github/brainage04/brainagehud)
+
+## Numbers and text alignment
+
+Every element follows two settings that players can change for all elements or for one: Number Spacing (off, spaces or leading zeros) and Text Alignment (left, center or right).
+
+Build lines that hold numbers with `NumberLines`, which applies Number Spacing:
+
+```java
+@Override
+public TextList getLines() {
+    NumberLines lines = new NumberLines(getElementConfig().getCoreSettings());
+
+    // often changes its width, so the column always has room for the widest value
+    lines.line("speed").text("Speed: ").value("%.2f".formatted(speed), "999.99").text(" m/s");
+
+    // seldom changes its width, so the column is as wide as the widest value now
+    lines.line("counts").text("Arrows: ").value("64");
+    lines.line("counts").text("Snowballs: ").value("8");
+
+    return lines.build();
+}
+```
+
+Lines with the same name share their columns.
+
+Number Spacing is off by default. To give an element another default, pass an `EnumNumberSpacingOverride` as the last argument of the `CoreSettings` constructor. A config file from before 2.0.0 gets that default too.
+
+`HudRenderer.renderElement(...)` applies Text Alignment. In a custom layout, `HudRenderer.alignContentX(...)` gives the X coordinate for content that is narrower than its element.
+
+Your mod provides the translations `...coreSettings.elementOverrides.numberSpacing`, `...numberSpacing.@Tooltip` and `...textAlignment`, as for the other overrides.
 
 ## Vanilla status effect icons
 

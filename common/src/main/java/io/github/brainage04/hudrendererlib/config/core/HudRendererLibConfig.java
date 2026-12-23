@@ -18,6 +18,9 @@ public class HudRendererLibConfig implements ConfigData {
     @ConfigEntry.BoundedDiscrete(min = 0, max = 255)
     public int backdropOpacity = 0;
 
+    @ConfigEntry.Gui.Tooltip() public EnumNumberSpacing numberSpacing = EnumNumberSpacing.OFF;
+    public EnumTextAlignment textAlignment = EnumTextAlignment.LEFT;
+
     @ConfigEntry.Gui.Tooltip() public boolean showVanillaStatusEffects = true;
     @ConfigEntry.Gui.Tooltip() public boolean adjustTopRightElementsWithStatusEffects = true;
     public int adjustTopRightElementsWithStatusEffectsAmount =
