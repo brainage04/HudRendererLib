@@ -500,7 +500,7 @@ public final class HudClientScenarios {
                         final MouseButtonEvent end = leftButton(bar.getRight(), y);
                         screen.mouseClicked(leftButton(bar.getX() + bar.getWidth() / 4, y), false);
                         check(
-                                slider.getValue() < 100,
+                                slider.getValue() > 0 && slider.getValue() < 100,
                                 "Click %d must set the nested slider".formatted(round));
                         screen.mouseDragged(end, bar.getWidth(), 0);
                         screen.mouseReleased(end);
@@ -527,33 +527,54 @@ public final class HudClientScenarios {
     }
 
     private static void longTooltip(final IDriver driver) {
+        final int[] usual = new int[3];
         driver.onClient(
-                client ->
-                        client.setScreenAndShow(
-                                AutoConfigClient.getConfigScreen(HudRendererLibConfig.class, null)
-                                        .get()));
+                client -> {
+                    usual[0] = client.getWindow().getScreenWidth();
+                    usual[1] = client.getWindow().getScreenHeight();
+                    usual[2] = client.options.guiScale().get();
+                });
+        for (int scale = 2; scale <= 3; scale++) {
+            final int guiScale = scale;
+            showAt(driver, 1920, 1080, guiScale);
+            driver.onClient(
+                    client ->
+                            client.setScreenAndShow(
+                                    AutoConfigClient.getConfigScreen(
+                                                    HudRendererLibConfig.class, null)
+                                            .get()));
+            driver.waitTicks(5);
+            driver.onClient(client -> checkLongTooltip(client, guiScale));
+        }
+        showAt(driver, usual[0], usual[1], usual[2]);
+    }
+
+    private static void showAt(
+            final IDriver driver, final int width, final int height, final int guiScale) {
+        driver.onClient(client -> client.getWindow().setWindowed(width, height));
         driver.waitTicks(5);
         driver.onClient(
                 client -> {
-                    final Screen screen = client.gui.screen();
-                    for (int scale = 2; scale <= 3; scale++) {
-                        screen.resize(1920 / scale, 1080 / scale);
-                        final int before = textWidths(client, screen, 0, 0).size();
-                        final AbstractWidget reset = textAlignmentReset(screen);
-                        final List<Integer> widths =
-                                textWidths(client, screen, screen.width / 2, reset.getY() + 5);
-                        check(
-                                widths.size() > before + 1
-                                        && Collections.max(widths) <= WIDEST_TOOLTIP,
-                                "At GUI scale %d a long tooltip must wrap, got %d lines, the widest %d"
-                                        .formatted(
-                                                scale,
-                                                widths.size() - before,
-                                                Collections.max(widths)));
-                    }
-                    client.setScreenAndShow(null);
+                    client.options.guiScale().set(guiScale);
+                    client.resizeGui();
                 });
         driver.waitTicks(2);
+    }
+
+    private static void checkLongTooltip(final Minecraft client, final int guiScale) {
+        check(
+                client.getWindow().getGuiScale() == guiScale,
+                "The GUI scale must be %d, is %s"
+                        .formatted(guiScale, client.getWindow().getGuiScale()));
+        final Screen screen = client.gui.screen();
+        final int before = textWidths(client, screen, 0, 0).size();
+        final AbstractWidget reset = textAlignmentReset(screen);
+        final List<Integer> widths = textWidths(client, screen, screen.width / 2, reset.getY() + 5);
+        check(
+                widths.size() > before + 1 && Collections.max(widths) <= WIDEST_TOOLTIP,
+                "At GUI scale %d a long tooltip must wrap, got %d lines, the widest %d"
+                        .formatted(guiScale, widths.size() - before, Collections.max(widths)));
+        client.setScreenAndShow(null);
     }
 
     private static AbstractWidget textAlignmentReset(final Screen screen) {
