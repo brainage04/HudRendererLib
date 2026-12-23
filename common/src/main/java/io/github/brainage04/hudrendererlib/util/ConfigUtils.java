@@ -13,6 +13,7 @@ import net.minecraft.world.InteractionResult;
 public class ConfigUtils {
     private static final Set<Class<? extends ConfigData>> configClasses = new HashSet<>();
     private static final Set<String> unrepairedConfigs = new TreeSet<>();
+    private static ConfigHolder<HudRendererLibConfig> holder;
 
     public static void addConfigClass(final Class<? extends ConfigData> configClass) {
         configClasses.add(configClass);
@@ -37,7 +38,10 @@ public class ConfigUtils {
     }
 
     public static HudRendererLibConfig getConfig() {
-        return AutoConfig.getConfigHolder(HudRendererLibConfig.class).getConfig();
+        if (holder == null) {
+            holder = AutoConfig.getConfigHolder(HudRendererLibConfig.class);
+        }
+        return holder.getConfig();
     }
 
     public static void saveConfigClasses() {

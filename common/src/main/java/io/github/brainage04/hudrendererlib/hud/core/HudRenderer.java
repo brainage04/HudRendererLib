@@ -11,7 +11,9 @@ import io.github.brainage04.hudrendererlib.util.ConfigUtils;
 import io.github.brainage04.hudrendererlib.util.TextList;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -31,6 +33,9 @@ public class HudRenderer {
     public static final List<ICoreHudElement<? extends ICoreSettingsContainer>>
             REGISTERED_ELEMENTS = new ArrayList<>();
     private static final Set<ICoreHudElement<?>> SKIPPED_ELEMENTS = new HashSet<>();
+
+    /** The lines of this tick, for elements that show the same list in several frames. */
+    private static final Map<TextList, WrappedList> WRAPPED = new IdentityHashMap<>();
 
     /**
      * What a custom element draws on. One without room draws where nothing is shown, which measures
@@ -112,6 +117,11 @@ public class HudRenderer {
 
     private static List<WrappedLine> wrapLines(
             final Font renderer, final TextList lines, final int maxWidth) {
+        final WrappedList known = WRAPPED.get(lines);
+        if (known != null && known.isFor(renderer, lines, maxWidth)) {
+            return known.lines;
+        }
+
         final int wrapWidth = Math.max(1, maxWidth);
         final List<WrappedLine> wrappedLines = new ArrayList<>();
 
@@ -131,7 +141,16 @@ public class HudRenderer {
             }
         }
 
+        WRAPPED.put(
+                lines,
+                new WrappedList(
+                        renderer, lines.toArray(new Component[0]), maxWidth, wrappedLines));
         return wrappedLines;
+    }
+
+    /** A new tick may bring other fonts or another language, so nothing is kept for longer. */
+    public static void onEndClientTick() {
+        WRAPPED.clear();
     }
 
     public static int getXOffset(final CoreSettings coreSettings, final int elementWidth) {
@@ -336,4 +355,22 @@ public class HudRenderer {
     }
 
     private record WrappedLine(FormattedCharSequence text, int width) {}
+
+    private record WrappedList(
+            Font font, Component[] texts, int maxWidth, List<WrappedLine> lines) {
+        /** Whether nobody put other texts into the list since. */
+        boolean isFor(final Font renderer, final TextList list, final int width) {
+            if (this.font != renderer
+                    || this.maxWidth != width
+                    || this.texts.length != list.size()) {
+                return false;
+            }
+            for (int i = 0; i < this.texts.length; i++) {
+                if (this.texts[i] != list.get(i)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+    }
 }
