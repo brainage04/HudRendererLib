@@ -195,11 +195,12 @@ public class HudElementEditor extends Screen {
         this.disableBlur();
         // init() runs again on every resize and GUI scale change, so place the buttons here.
         final int textPadding = (Button.DEFAULT_HEIGHT - this.font.lineHeight + 1) / 2;
-        final int buttonWidth =
+        final int textWidth =
                 Math.max(
-                                this.font.width(this.button1.getMessage()),
-                                this.font.width(this.button2.getMessage()))
-                        + textPadding * 2;
+                        this.font.width(this.button1.getMessage()),
+                        this.font.width(this.button2.getMessage()));
+        final int buttonWidth =
+                Math.min(textWidth + textPadding * 2, (this.width - BUTTON_GAP) / 2);
         final int width = buttonWidth * 2 + BUTTON_GAP;
         final int left = (this.width - width) / 2;
         final int helpY = this.height - BUTTON_BOTTOM_OFFSET;

@@ -224,7 +224,7 @@ public final class NumberLines {
         }
         final Column column = new Column(this.settings.elementName, line.name, index, value.widest);
         final String widest = OUTGROWN.getOrDefault(column, value.widest);
-        if (font.width(value.text) > font.width(widest)) {
+        if (font.width(line.styled(index, value.text)) > font.width(line.styled(index, widest))) {
             OUTGROWN.put(column, value.text);
             this.replaced.putIfAbsent(column, widest);
             return value.text;

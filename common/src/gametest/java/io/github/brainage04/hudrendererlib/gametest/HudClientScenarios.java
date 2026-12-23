@@ -491,8 +491,8 @@ public final class HudClientScenarios {
                                     == client.font.width("Tea: 3 4"),
                             "Dropped lines must not widen the columns of the others");
                     final NumberLines bold = new NumberLines(settings);
-                    bold.line("bold").style(Style.EMPTY.withBold(true)).value("7");
-                    bold.line("bold").style(Style.EMPTY.withBold(true)).value("777");
+                    bold.line("bold").style(Style.EMPTY.withBold(true)).value("7", "1");
+                    bold.line("bold").style(Style.EMPTY.withBold(true)).value("777", "1");
                     final List<Integer> boldEnds =
                             bold.build().stream().map(client.font::width).toList();
                     check(
