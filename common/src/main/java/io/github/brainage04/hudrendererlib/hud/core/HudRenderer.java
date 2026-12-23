@@ -32,11 +32,28 @@ public class HudRenderer {
             REGISTERED_ELEMENTS = new ArrayList<>();
     private static final Set<ICoreHudElement<?>> SKIPPED_ELEMENTS = new HashSet<>();
 
+    /**
+     * What to draw on: nothing that is shown for an element without room, which is only measured
+     * because it may fit again once its size changes.
+     */
+    private static GuiGraphicsExtractor visible(
+            final GuiGraphicsExtractor drawContext, final CoreSettings settings) {
+        if (!settings.hasNoRoom) {
+            return drawContext;
+        }
+        if (unseen == null) {
+            unseen = new GuiGraphicsExtractor(Minecraft.getInstance(), UNSEEN_STATE, 0, 0);
+        }
+        UNSEEN_STATE.reset();
+        return unseen;
+    }
+
     public static void renderElement(
             final Font renderer,
             final GuiGraphicsExtractor drawContext,
             final TextList lines,
             final CoreSettings coreSettings) {
+        final GuiGraphicsExtractor graphics = visible(drawContext, coreSettings);
         if (lines.isEmpty()) {
             final CoreSettingsElement element =
                     HudElementEditor.CORE_SETTINGS_ELEMENTS.get(coreSettings.elementId);
@@ -75,13 +92,13 @@ public class HudRenderer {
                                 posX + elementWidth,
                                 posY + elementHeight,
                                 coreSettings));
-        renderBackdrop(drawContext, corners, coreSettings);
+        renderBackdrop(graphics, corners, coreSettings);
 
         for (int i = 0; i < wrappedLines.size(); i++) {
             final WrappedLine line = wrappedLines.get(i);
             final int linePosX = alignContentX(coreSettings, posX, elementWidth, line.width());
 
-            drawContext.text(
+            graphics.text(
                     renderer,
                     line.text(),
                     linePosX,
@@ -201,31 +218,12 @@ public class HudRenderer {
         if (settings == null || !settings.enabled) {
             return;
         }
-        if (settings.hasNoRoom) {
-            // out of sight, because it may have room again once its size changes
-            if (unseen == null) {
-                unseen = new GuiGraphicsExtractor(Minecraft.getInstance(), UNSEEN_STATE, 0, 0);
-            }
-            render(unseen, tickCounter, coreHudElement, settings);
-            UNSEEN_STATE.reset();
-        } else {
-            render(drawContext, tickCounter, coreHudElement, settings);
-        }
-    }
-
-    private static void render(
-            final GuiGraphicsExtractor drawContext,
-            final DeltaTracker tickCounter,
-            final ICoreHudElement<? extends ICoreSettingsContainer> coreHudElement,
-            final CoreSettings settings) {
+        final GuiGraphicsExtractor graphics = visible(drawContext, settings);
         if (coreHudElement instanceof IBasicCoreHudElement<?> basicHudElement) {
             renderElement(
-                    Minecraft.getInstance().font,
-                    drawContext,
-                    basicHudElement.getLines(),
-                    settings);
+                    Minecraft.getInstance().font, graphics, basicHudElement.getLines(), settings);
         } else {
-            coreHudElement.render(drawContext, tickCounter);
+            coreHudElement.render(graphics, tickCounter);
         }
     }
 
