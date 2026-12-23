@@ -245,7 +245,7 @@ Your mod provides the translations `...coreSettings.elementOverrides.numberSpaci
 
 ## The game's own HUD
 
-An element that touches the game's scoreboard moves to its left. One that touches the status effect icons, a boss bar or the demo's remaining time moves below it, and the elements under it move too. Avoid Vanilla HUD in HudRendererLib's config editor turns this off. A custom element takes part when it gets its place from `HudRenderer.getPosX(...)` and `HudRenderer.getPosY(...)` and reports its bounds.
+An element that touches the game's scoreboard moves to its left. One that touches the status effect icons, a boss bar or the demo's remaining time moves below it, and the elements under it move too. An element that would end on the hotbar or outside the screen is not drawn for that time. Avoid Vanilla HUD in HudRendererLib's config editor turns this off. A custom element takes part when it gets its place from `HudRenderer.getPosX(...)` and `HudRenderer.getPosY(...)` and reports its bounds.
 
 Show Vanilla Status Effects hides the icons for every mod.
 
