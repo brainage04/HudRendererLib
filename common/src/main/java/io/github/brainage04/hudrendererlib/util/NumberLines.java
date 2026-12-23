@@ -183,17 +183,12 @@ public final class NumberLines {
         for (Line line : this.lines) {
             this.join(line, font, spacing);
         }
-        final int width = this.edgeWidth(font);
         final EnumTextAlignment alignment = HudRendererLib.getTextAlignment(this.settings);
+        final int width = this.width(font, alignment);
         final TextList list = new TextList();
+        // every line takes the whole width, so the renderer has nothing left to align or to round
         for (Line line : this.lines) {
-            final int labelWidth = line.labelWidth(font);
-            final int room = this.fitting(labelWidth + font.width(line.built) + line.room);
-            int spare = room - labelWidth - font.width(line.built);
-            if (alignment == EnumTextAlignment.CENTER) {
-                // an odd one would put the line half a pixel off, on top of the renderer's rounding
-                spare -= spare % 2;
-            }
+            final int spare = width - line.labelWidth(font) - font.width(line.built);
             final int before =
                     switch (alignment) {
                         case EDGES, LEFT -> 0;
@@ -201,13 +196,12 @@ public final class NumberLines {
                         case RIGHT -> spare;
                     };
             final boolean apart = alignment == EnumTextAlignment.EDGES && line.label != null;
-            final int between = apart ? width - labelWidth - font.width(line.built) : 0;
             final MutableComponent joined = Component.empty().append(spacing(before));
             if (line.label != null) {
                 joined.append(line.label);
             }
             list.add(
-                    joined.append(spacing(between))
+                    joined.append(spacing(apart ? spare : 0))
                             .append(line.built)
                             .append(spacing(apart ? 0 : spare - before)));
         }
@@ -236,9 +230,15 @@ public final class NumberLines {
         line.built.append(line.texts.getLast());
     }
 
-    /** The width that leaves the least gap in the line that needs the most room. */
-    private int edgeWidth(final Font font) {
-        final int gap = font.width(" ") * (EDGE_GAP_SPACES - 1);
+    /**
+     * The width of the line that needs the most room. The renderer wraps lines at the maximum width,
+     * and spacing must not push a line past it.
+     */
+    private int width(final Font font, final EnumTextAlignment alignment) {
+        final int gap =
+                alignment == EnumTextAlignment.EDGES
+                        ? font.width(" ") * (EDGE_GAP_SPACES - 1)
+                        : 0;
         int width = 0;
         for (Line line : this.lines) {
             width =
@@ -249,11 +249,6 @@ public final class NumberLines {
                                     + font.width(line.built)
                                     + line.room);
         }
-        return this.fitting(width);
-    }
-
-    /** The renderer wraps lines at the maximum width, and spacing must not push a line past it. */
-    private int fitting(final int width) {
         final int maxWidth = HudRendererLib.getMaxWidth(this.settings);
         return maxWidth > 0 ? Math.min(width, maxWidth) : width;
     }

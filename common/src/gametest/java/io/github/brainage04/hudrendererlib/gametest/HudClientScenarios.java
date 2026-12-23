@@ -495,34 +495,45 @@ public final class HudClientScenarios {
                     check(
                             rotation.build().getFirst().getString().endsWith("5.0 / 0.0"),
                             "Room for a longer number must not show between the numbers");
+                    final int widestLine =
+                            Math.max(
+                                    client.font.width("X: ") + reserved,
+                                    client.font.width("Bread: 12"));
                     settings.elementOverrides.textAlignment = EnumTextAlignmentOverride.LEFT;
                     check(
                             numberLines(settings).getFirst().getString().startsWith("X: 7.5")
-                                    && lineWidths(client, settings).getFirst()
-                                            == client.font.width("X: ") + reserved,
+                                    && lineWidths(client, settings)
+                                            .equals(Collections.nCopies(3, widestLine)),
                             "On the left the room must go behind the line");
                     settings.elementOverrides.textAlignment = EnumTextAlignmentOverride.RIGHT;
                     check(
                             numberLines(settings).getFirst().getString().endsWith("X: 7.5")
-                                    && lineWidths(client, settings).getFirst()
-                                            == client.font.width("X: ") + reserved,
+                                    && lineWidths(client, settings)
+                                            .equals(Collections.nCopies(3, widestLine)),
                             "On the right the room must go in front of the line");
                     settings.elementOverrides.textAlignment = EnumTextAlignmentOverride.CENTER;
                     for (String widest : List.of("7l", "10")) {
-                        final NumberLines centred = new NumberLines(settings);
-                        centred.line("centred" + widest).label("X: ").value("7", widest);
-                        final Component line = centred.build().getFirst();
-                        final int spare = client.font.width(line) - client.font.width("X: 7");
-                        final String text = line.getString();
-                        final int before =
-                                client.font.width(
-                                        Component.literal(text.substring(0, text.indexOf('X')))
-                                                .withStyle(
-                                                        line.getSiblings().getFirst().getStyle()));
-                        check(
-                                spare > 0 && spare == 2 * before,
-                                "Center must leave as much room before a line as behind it, not %d of %d"
-                                        .formatted(before, spare));
+                        final int width = client.font.width("X: " + widest);
+                        for (String value : List.of("7", widest)) {
+                            final NumberLines centred = new NumberLines(settings);
+                            centred.line("centred").label("X: ").value(value, widest);
+                            final Component line = centred.build().getFirst();
+                            final String text = line.getString();
+                            final int before =
+                                    client.font.width(
+                                            Component.literal(text.substring(0, text.indexOf('X')))
+                                                    .withStyle(
+                                                            line.getSiblings()
+                                                                    .getFirst()
+                                                                    .getStyle()));
+                            check(
+                                    client.font.width(line) == width
+                                            && before
+                                                    == (width - client.font.width("X: " + value))
+                                                            / 2,
+                                    "Center must keep the width of %s and centre %s in it"
+                                            .formatted(widest, value));
+                        }
                     }
                     settings.elementOverrides.maxWidth =
                             new IntegerOverride(true, client.font.width("X: 7.5") + 3);
