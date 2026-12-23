@@ -19,8 +19,7 @@ abstract class ElementEntryMixin {
     @Shadow private @Nullable GuiEventListener focused;
 
     @Inject(
-            method =
-                    "setFocused(Lnet/minecraft/client/gui/components/events/GuiEventListener;)V",
+            method = "setFocused(Lnet/minecraft/client/gui/components/events/GuiEventListener;)V",
             at = @At("HEAD"),
             cancellable = true)
     private void setFocused$keep(final @Nullable GuiEventListener listener, final CallbackInfo ci) {

@@ -38,6 +38,7 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import me.shedaniel.autoconfig.AutoConfig;
+import me.shedaniel.autoconfig.AutoConfigClient;
 import me.shedaniel.autoconfig.ConfigData;
 import me.shedaniel.autoconfig.annotation.Config;
 import me.shedaniel.autoconfig.serializer.ConfigSerializer;
@@ -45,6 +46,7 @@ import me.shedaniel.autoconfig.serializer.GsonConfigSerializer;
 import me.shedaniel.clothconfig2.api.AbstractConfigListEntry;
 import me.shedaniel.clothconfig2.api.ConfigBuilder;
 import me.shedaniel.clothconfig2.api.ConfigEntryBuilder;
+import me.shedaniel.clothconfig2.gui.widget.DynamicEntryListWidget;
 import net.minecraft.client.AttackIndicatorStatus;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
@@ -58,6 +60,7 @@ import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
@@ -124,6 +127,9 @@ public final class HudClientScenarios {
 
     private static final String WIDEST_SCORE = "Player A: 100";
     private static final String OBJECTIVE = "scores";
+
+    /** The game's own 170 (26.3 Tooltip.java:17) and the shadow. */
+    private static final int WIDEST_TOOLTIP = 171;
 
     private HudClientScenarios() {}
 
@@ -194,6 +200,7 @@ public final class HudClientScenarios {
             editorDrag(driver);
             configSaveAndUndo(driver);
             nestedSettings(driver);
+            longTooltip(driver);
             textWrapping(driver);
             numberSpacing(driver);
             textAlignment(driver);
@@ -206,7 +213,7 @@ public final class HudClientScenarios {
             statusEffects(driver);
             vanillaHud(driver);
             System.out.println(
-                    "HUD_CLIENT_SCENARIOS_PASS: registration/order, F1, enabled, commands/keys, editor, mouse buttons, resize, modifier keys, save/undo, nested settings, text wrapping, number spacing, text alignment, padded/unpadded anchor cycles, status effects");
+                    "HUD_CLIENT_SCENARIOS_PASS: registration/order, F1, enabled, commands/keys, editor, mouse buttons, resize, modifier keys, save/undo, nested settings, long tooltips, text wrapping, number spacing, text alignment, padded/unpadded anchor cycles, status effects");
         } finally {
             driver.onClient(
                     client -> {
@@ -469,7 +476,6 @@ public final class HudClientScenarios {
                 });
     }
 
-    /** Sliders and text fields in a group inside a group, clicked one after the other. */
     private static void nestedSettings(final IDriver driver) {
         final ConfigBuilder builder = ConfigBuilder.create().setTitle(Component.literal("Nested"));
         final ConfigEntryBuilder entries = builder.entryBuilder();
@@ -493,6 +499,9 @@ public final class HudClientScenarios {
                         final int y = bar.getY() + bar.getHeight() / 2;
                         final MouseButtonEvent end = leftButton(bar.getRight(), y);
                         screen.mouseClicked(leftButton(bar.getX() + bar.getWidth() / 4, y), false);
+                        check(
+                                slider.getValue() < 100,
+                                "Click %d must set the nested slider".formatted(round));
                         screen.mouseDragged(end, bar.getWidth(), 0);
                         screen.mouseReleased(end);
                         check(
@@ -515,6 +524,67 @@ public final class HudClientScenarios {
                     client.setScreenAndShow(null);
                 });
         driver.waitTicks(2);
+    }
+
+    private static void longTooltip(final IDriver driver) {
+        driver.onClient(
+                client ->
+                        client.setScreenAndShow(
+                                AutoConfigClient.getConfigScreen(HudRendererLibConfig.class, null)
+                                        .get()));
+        driver.waitTicks(5);
+        driver.onClient(
+                client -> {
+                    final Screen screen = client.gui.screen();
+                    for (int scale = 2; scale <= 3; scale++) {
+                        screen.resize(1920 / scale, 1080 / scale);
+                        final int before = textWidths(client, screen, 0, 0).size();
+                        final AbstractWidget reset = textAlignmentReset(screen);
+                        final List<Integer> widths =
+                                textWidths(client, screen, screen.width / 2, reset.getY() + 5);
+                        check(
+                                widths.size() > before + 1
+                                        && Collections.max(widths) <= WIDEST_TOOLTIP,
+                                "At GUI scale %d a long tooltip must wrap, got %d lines, the widest %d"
+                                        .formatted(
+                                                scale,
+                                                widths.size() - before,
+                                                Collections.max(widths)));
+                    }
+                    client.setScreenAndShow(null);
+                });
+        driver.waitTicks(2);
+    }
+
+    private static AbstractWidget textAlignmentReset(final Screen screen) {
+        final Component name =
+                Component.translatable("text.autoconfig.hudrendererlib.option.textAlignment");
+        for (var child : screen.children()) {
+            if (child instanceof DynamicEntryListWidget<?> list) {
+                for (var entry : list.children()) {
+                    if (entry instanceof AbstractConfigListEntry<?> setting
+                            && setting.getFieldName().getString().equals(name.getString())) {
+                        return (AbstractWidget) setting.children().getLast();
+                    }
+                }
+            }
+        }
+        throw new AssertionError("The settings screen has no " + name.getString());
+    }
+
+    private static List<Integer> textWidths(
+            final Minecraft client, final Screen screen, final int mouseX, final int mouseY) {
+        final GuiRenderState drawn = new GuiRenderState();
+        screen.extractRenderStateWithTooltipAndSubtitles(
+                new GuiGraphicsExtractor(client, drawn, mouseX, mouseY), mouseX, mouseY, 0);
+        final List<Integer> widths = new ArrayList<>();
+        drawn.forEachText(
+                text -> {
+                    if (text.bounds() != null) {
+                        widths.add(text.bounds().width());
+                    }
+                });
+        return widths;
     }
 
     private static MouseButtonEvent leftButton(final double x, final double y) {
