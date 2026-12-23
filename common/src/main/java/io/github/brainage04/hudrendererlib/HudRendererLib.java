@@ -69,7 +69,6 @@ public class HudRendererLib {
         registerConfigCommand(HudRendererLibConfig.class, MOD_ID);
 
         ModKeys.initialize();
-        platform().registerEndClientTick(client -> HudRenderer.onEndClientTick());
         registerConfigKey(
                 HudRendererLibConfig.class, SDLScancode.SDL_SCANCODE_KP_ENTER, MOD_ID, MOD_NAME);
 
