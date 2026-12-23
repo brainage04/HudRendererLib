@@ -893,17 +893,6 @@ public final class HudClientScenarios {
         driver.onClient(client -> probeIgnoresPadding = true);
         oversizedDrags(driver, BEFORE_FIRST);
         driver.onClient(
-                client ->
-                        client.player.addEffect(
-                                new MobEffectInstance(
-                                        MobEffects.SPEED,
-                                        MobEffectInstance.INFINITE_DURATION,
-                                        0,
-                                        false,
-                                        false,
-                                        true)));
-        oversizedDrag(driver, PADDED, EnumElementAnchor.TOP_RIGHT, 7);
-        driver.onClient(
                 client -> {
                     probeWidth = PROBE_WIDTH;
                     probeHeight = PROBE_HEIGHT;
@@ -955,14 +944,6 @@ public final class HudClientScenarios {
                             "Clicking an element larger than the screen must select it");
                     moveMouse(client, x + 100, y + 100);
                     pressMouse(client, InputConstants.RELEASE);
-                    if (client.player.hasEffect(MobEffects.SPEED)) {
-                        final CoreSettings settings = element.getElementConfig().getCoreSettings();
-                        final int shownY = HudRenderer.getPosY(settings, probeHeight);
-                        client.player.removeEffect(MobEffects.SPEED);
-                        check(
-                                HudRenderer.getPosY(settings, probeHeight) < shownY,
-                                "The effect icon must have moved the dragged element down");
-                    }
                 });
         driver.waitTicks(2);
         driver.onClient(

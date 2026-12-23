@@ -2,8 +2,8 @@ package io.github.brainage04.hudrendererlib.config.core;
 
 /**
  * Where the name and the value of a line sit in their HUD element: at both edges, or together in
- * the middle, on the left or on the right. Automatic is both edges for a
- * list of names and values, and for other elements the side of the screen that they are anchored to.
+ * the middle, on the left or on the right. Automatic is both edges for a list of names and values,
+ * and for other elements the side of the screen that they are anchored to.
  */
 public enum EnumTextAlignment {
     AUTOMATIC("Automatic"),
@@ -19,8 +19,7 @@ public enum EnumTextAlignment {
     }
 
     /** The alignment of an element at {@code anchor}, which is never Automatic. */
-    public EnumTextAlignment in(
-            final EnumElementAnchor anchor, final boolean listsNamesAndValues) {
+    public EnumTextAlignment in(final EnumElementAnchor anchor, final boolean listsNamesAndValues) {
         if (this != AUTOMATIC) {
             return this;
         }

@@ -96,7 +96,11 @@ public final class VanillaHud {
 
     /** Adds a rectangle that the game draws now to {@code region}. */
     public static void add(
-            final EnumRegion region, final int left, final int top, final int right, final int bottom) {
+            final EnumRegion region,
+            final int left,
+            final int top,
+            final int right,
+            final int bottom) {
         final Box box = region.drawing;
         if (box.isEmpty()) {
             box.set(left, top, right, bottom);
