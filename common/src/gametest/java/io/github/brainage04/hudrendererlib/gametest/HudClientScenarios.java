@@ -1128,7 +1128,9 @@ public final class HudClientScenarios {
         driver.onClient(
                 client -> {
                     ((HudElementEditor) client.gui.screen()).closeWithoutSaving();
-                    client.player.removeAllEffects();
+                    client.player.removeEffect(MobEffects.SPEED);
+                    client.player.removeEffect(MobEffects.LUCK);
+                    client.player.removeEffect(MobEffects.POISON);
                     // the editor went back to the saved places
                     placeInCorner();
                 });

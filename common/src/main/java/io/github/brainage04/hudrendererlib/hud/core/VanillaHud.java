@@ -2,7 +2,6 @@ package io.github.brainage04.hudrendererlib.hud.core;
 
 import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettingsElement;
-import io.github.brainage04.hudrendererlib.config.core.ElementCorners;
 import io.github.brainage04.hudrendererlib.util.ConfigUtils;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,7 +14,7 @@ import net.minecraft.client.Minecraft;
  *
  * <p>An element that touches the scoreboard goes to its left, unless it is anchored there, and one
  * that touches anything else goes below it. The elements under or beside a moved one make way for
- * it in turn. One that would end on the hotbar or outside the screen is not drawn.
+ * it in turn.
  */
 public final class VanillaHud {
     public enum EnumRegion {
@@ -71,19 +70,9 @@ public final class VanillaHud {
     private static final class Placed extends Box {
         private final Box home = new Box();
         private CoreSettings settings;
-        private ElementCorners corners;
 
         boolean isMoved() {
             return this.left != this.home.left || this.top != this.home.top;
-        }
-
-        private boolean isOnBarsOrOutside() {
-            final int centre = HudRenderer.getScaledWidth() / 2;
-            final int screenBottom = HudRenderer.getScaledHeight();
-            return this.bottom > screenBottom
-                    || this.bottom > screenBottom - BARS_HEIGHT
-                            && this.left < centre + BARS_WIDTH / 2
-                            && this.right > centre - BARS_WIDTH / 2;
         }
 
         /** The crosshair's elements and those that grow from the bottom keep their places. */
@@ -100,11 +89,6 @@ public final class VanillaHud {
                     : this.home.right > other.home.right;
         }
     }
-
-    // The hotbar, the hearts 39 above the bottom and the armour 10 above those (26.3 Hud.java:575,
-    // 787-799). The game has no value to ask for them.
-    private static final int BARS_WIDTH = 182;
-    private static final int BARS_HEIGHT = 49;
 
     private static final List<Placed> PLACED = new ArrayList<>();
     private static int placedCount;
@@ -172,7 +156,6 @@ public final class VanillaHud {
             } else {
                 settings.shiftX = 0;
                 settings.shiftY = 0;
-                settings.hasNoRoom = false;
             }
         }
         for (int i = 0; i < placedCount; i++) {
@@ -180,14 +163,6 @@ public final class VanillaHud {
             makeRoom(placed, i);
             placed.settings.shiftX = placed.left - placed.home.left;
             placed.settings.shiftY = placed.top - placed.home.top;
-            placed.settings.hasNoRoom = placed.isMoved() && placed.isOnBarsOrOutside();
-            if (placed.settings.hasNoRoom) {
-                // it is not drawn, so its size stays known from here
-                placed.corners.left = placed.left;
-                placed.corners.top = placed.top;
-                placed.corners.right = placed.right;
-                placed.corners.bottom = placed.bottom;
-            }
         }
     }
 
@@ -214,7 +189,6 @@ public final class VanillaHud {
         }
         final Placed placed = PLACED.get(placedCount);
         placed.settings = element.coreSettings;
-        placed.corners = element.corners;
         placed.home.set(
                 element.corners.left - placed.settings.shiftX,
                 element.corners.top - placed.settings.shiftY,

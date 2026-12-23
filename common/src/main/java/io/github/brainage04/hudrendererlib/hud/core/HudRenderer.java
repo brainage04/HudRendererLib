@@ -193,7 +193,7 @@ public class HudRenderer {
             final DeltaTracker tickCounter,
             final ICoreHudElement<? extends ICoreSettingsContainer> coreHudElement) {
         final CoreSettings settings = usableSettings(coreHudElement);
-        if (settings == null || !settings.enabled || settings.hasNoRoom) {
+        if (settings == null || !settings.enabled) {
             return;
         }
 

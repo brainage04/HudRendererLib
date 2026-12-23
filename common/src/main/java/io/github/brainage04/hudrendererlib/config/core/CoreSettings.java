@@ -14,9 +14,6 @@ public class CoreSettings {
 
     @ConfigEntry.Gui.Excluded public transient int shiftY;
 
-    /** Whether the game's own HUD leaves no place for the element in this frame. */
-    @ConfigEntry.Gui.Excluded public transient boolean hasNoRoom;
-
     /** Set from the element, which {@code ICoreHudElement#listsNamesAndValues} describes. */
     @ConfigEntry.Gui.Excluded public transient boolean listsNamesAndValues;
 
