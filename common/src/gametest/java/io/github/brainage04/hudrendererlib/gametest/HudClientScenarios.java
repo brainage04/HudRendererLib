@@ -490,6 +490,21 @@ public final class HudClientScenarios {
                             client.font.width(counts.build().getFirst())
                                     == client.font.width("Tea: 3 4"),
                             "Dropped lines must not widen the columns of the others");
+                    settings.elementOverrides.numberSpacing = EnumNumberSpacingOverride.FILL;
+                    final NumberLines units = new NumberLines(settings);
+                    units.line("units").text("CPU: ").value("7", "100").text("%");
+                    units.line("units").text("GPU: ").value("7.5", "999.9").text(" ms");
+                    final List<String> filled =
+                            units.build().stream()
+                                    .map(
+                                            line ->
+                                                    line.getString()
+                                                            .replaceAll("[\u2000-\u2008]", ""))
+                                    .toList();
+                    check(
+                            filled.equals(List.of("CPU: 007%", "GPU: 007.5 ms")),
+                            "A number must fill its own width, gave " + filled);
+                    settings.elementOverrides.numberSpacing = EnumNumberSpacingOverride.SPACES;
                     final NumberLines bold = new NumberLines(settings);
                     bold.line("bold").style(Style.EMPTY.withBold(true)).value("7", "1");
                     bold.line("bold").style(Style.EMPTY.withBold(true)).value("777", "1");

@@ -191,13 +191,18 @@ public final class NumberLines {
         int width = 0;
         for (Line row : rows) {
             final String widest = this.widest(font, row, index);
-            length = Math.max(length, widest.length());
             width = Math.max(width, font.width(row.styled(index, widest)));
+            if (row.values.get(index).widest == null) {
+                length = Math.max(length, widest.length());
+            }
         }
         final List<String> shown = new ArrayList<>(rows.size());
         for (Line row : rows) {
-            final String text = row.values.get(index).text;
-            shown.add(fill ? fill(text, length) : text);
+            final Value value = row.values.get(index);
+            // a value with room for a widest one fills that room, not the room of its neighbours
+            final int filled =
+                    value.widest == null ? length : this.widest(font, row, index).length();
+            shown.add(fill ? fill(value.text, filled) : value.text);
             width = Math.max(width, font.width(row.styled(index, shown.getLast())));
         }
         // lines that start on the right line up from there, whatever the width of their labels

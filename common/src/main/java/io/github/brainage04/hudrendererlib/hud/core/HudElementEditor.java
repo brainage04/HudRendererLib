@@ -31,7 +31,10 @@ public class HudElementEditor extends Screen {
     private static final int BUTTON_BOTTOM_OFFSET = 40;
     private static final int TOOLTIP_TEXT_WIDTH = 170;
 
-    /** The space a tooltip's frame takes around its text. */
+    /**
+     * A tooltip's frame shows 4 pixels around its text: TooltipRenderUtil.java:12-17 (26.3) draws it
+     * 12 wide, and the outer 8 of its sprite are transparent. This keeps 2 more free.
+     */
     private static final int TOOLTIP_MARGIN = 6;
 
     private static final int PLACE_STEP = 8;
