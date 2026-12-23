@@ -1185,8 +1185,8 @@ public final class HudClientScenarios {
                     text.x = -5;
                     // beside the scoreboard and still clear of the crosshair
                     text.elementOverrides.maxWidth = new IntegerOverride(true, NARROW_WIDTH);
-                    // beside the lower lines of the scoreboard, and below the elements on the left
-                    text.y = HudRenderer.getScaledHeight() / 2 + 15;
+                    // beside the scoreboard's middle, and above the hearts
+                    text.y = HudRenderer.getScaledHeight() / 2 - 30;
                     PADDED.getElementConfig().getCoreSettings().y = 5;
                     showScoreboard(client);
                 });
