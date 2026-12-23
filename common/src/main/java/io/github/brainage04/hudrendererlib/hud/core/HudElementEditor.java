@@ -30,7 +30,7 @@ import org.joml.Vector2i;
 public class HudElementEditor extends Screen {
     private static final int BUTTON_GAP = 4;
     private static final int BUTTON_BOTTOM_OFFSET = 40;
-    private static final int TOOLTIP_TEXT_WIDTH = 170;
+    public static final int TOOLTIP_TEXT_WIDTH = 170;
 
     /**
      * A tooltip's frame shows 4 pixels around its text: TooltipRenderUtil.java:12-17 (26.3) draws
