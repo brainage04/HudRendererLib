@@ -178,10 +178,18 @@ public final class VanillaHud {
         for (int i = 0; i < placedCount; i++) {
             final Placed placed = PLACED.get(i);
             makeRoom(placed, i);
-            placed.settings.shiftX = placed.left - placed.home.left;
-            placed.settings.shiftY = placed.top - placed.home.top;
-            placed.settings.hasNoRoom = placed.isMoved() && placed.isOnBarsOrOutside();
-            if (placed.settings.hasNoRoom) {
+            final CoreSettings settings = placed.settings;
+            final int shiftX = placed.left - placed.home.left;
+            final int shiftY = placed.top - placed.home.top;
+            // an element can get shorter at a new place, so it is drawn there once before this
+            settings.hasNoRoom =
+                    placed.isMoved()
+                            && settings.shiftX == shiftX
+                            && settings.shiftY == shiftY
+                            && placed.isOnBarsOrOutside();
+            settings.shiftX = shiftX;
+            settings.shiftY = shiftY;
+            if (settings.hasNoRoom) {
                 // it is not drawn, so its size stays known from here
                 placed.corners.left = placed.left;
                 placed.corners.top = placed.top;
