@@ -1,9 +1,10 @@
 {
+  "config.hudrendererlib.avoidVanillaHud": "Avoid Vanilla HUD",
   "key.category.hudrendererlib.keys": "HudRendererLib",
   "key.hudrendererlib.openConfig": "Open Config",
   "key.hudrendererlib.openElementEditor": "Open Element Editor",
   "text.autoconfig.hudrendererlib.option.avoidVanillaHud": "Avoid Vanilla HUD",
-  "text.autoconfig.hudrendererlib.option.avoidVanillaHud.@Tooltip": "Moves elements out of the way of status effects, boss bars and the scoreboard.",
+  "text.autoconfig.hudrendererlib.option.avoidVanillaHud.@Tooltip": "Moves elements out of the way of status effects, boss bars, the scoreboard and the hotbar.",
   "text.autoconfig.hudrendererlib.option.backdropOpacity": "Backdrop Opacity",
   "text.autoconfig.hudrendererlib.option.elementPadding": "Element Padding",
   "text.autoconfig.hudrendererlib.option.maxElementWidth": "Max Element Width",
