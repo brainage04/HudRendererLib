@@ -143,8 +143,7 @@ public class HudRenderer {
 
         WRAPPED.put(
                 lines,
-                new WrappedList(
-                        renderer, lines.toArray(new Component[0]), maxWidth, wrappedLines));
+                new WrappedList(renderer, lines.toArray(new Component[0]), maxWidth, wrappedLines));
         return wrappedLines;
     }
 
