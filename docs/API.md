@@ -2,7 +2,7 @@
 
 ## Setup
 
-HudRendererLib 2.0.0 targets Minecraft 26.3 on both loaders. The 1.0.x line is for Minecraft 26.2 and the 1.1.x line for Minecraft 26.3. See [Versions and key codes](#versions-and-key-codes) for the version table.
+HudRendererLib 2.0.x targets Minecraft 26.3 on both loaders. The 1.0.x line is for Minecraft 26.2 and the 1.1.x line for Minecraft 26.3. See [Versions and key codes](#versions-and-key-codes) for the version table.
 
 ### Fabric Loom
 
