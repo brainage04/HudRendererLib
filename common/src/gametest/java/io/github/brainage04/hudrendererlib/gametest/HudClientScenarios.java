@@ -40,6 +40,7 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+ripgrep recursively searches the current directory for lines matching a regex pattern.
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -588,7 +589,38 @@ public final class HudClientScenarios {
                                             .textAlignment
                                     == EnumTextAlignmentOverride.CENTER,
                             "An element in the middle of the screen must meet in its middle");
+                    checkMiddle(client);
                 });
+    }
+
+    /** Names and values meet at the crosshair, however long either of them is. */
+    private static void checkMiddle(final Minecraft client) {
+        final CoreSettings settings = TEXT.getElementConfig().getCoreSettings();
+        final EnumElementAnchor anchor = settings.elementAnchor;
+        final EnumTextAlignmentOverride alignment = settings.elementOverrides.textAlignment;
+        final int x = settings.x;
+        settings.x = 0;
+        settings.elementAnchor = EnumElementAnchor.CENTER;
+        settings.elementOverrides.textAlignment = EnumTextAlignmentOverride.CENTER;
+        for (String value : List.of("1", "a value far longer than its name")) {
+            final NumberLines lines = new NumberLines(settings);
+            lines.line("name").label("Name: ").text(value);
+            HudRenderer.renderElement(
+                    client.font,
+                    new GuiGraphicsExtractor(client, new GuiRenderState(), 0, 0),
+                    lines.build(),
+                    settings);
+            final int meeting =
+                    HudElementEditor.CORE_SETTINGS_ELEMENTS.get(settings.elementId).corners.left
+                            + HudRendererLib.getPadding(settings) * 2
+                            + client.font.width("Name: ");
+            check(
+                    Math.abs(meeting - HudRenderer.getScaledWidth() / 2) <= 1,
+                    "\"" + value + "\" must start at the middle of the screen, not at " + meeting);
+        }
+        settings.x = x;
+        settings.elementAnchor = anchor;
+        settings.elementOverrides.textAlignment = alignment;
     }
 
     /** Compares where each line of text starts and ends. */

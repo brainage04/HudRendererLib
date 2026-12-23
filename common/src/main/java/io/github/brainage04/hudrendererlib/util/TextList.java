@@ -6,6 +6,20 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 
 public class TextList extends ArrayList<Component> {
+    private int middleShift;
+
+    /**
+     * How far right an element in the middle of the screen moves, so that the line its names and
+     * values meet at is in the middle instead of its box.
+     */
+    public int getMiddleShift() {
+        return this.middleShift;
+    }
+
+    void setMiddleShift(final int middleShift) {
+        this.middleShift = middleShift;
+    }
+
     @SuppressWarnings("UnusedReturnValue")
     public boolean add(final String string) {
         return this.add(Component.literal(string));

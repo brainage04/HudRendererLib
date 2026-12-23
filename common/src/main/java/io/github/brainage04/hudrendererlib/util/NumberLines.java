@@ -245,14 +245,19 @@ public final class NumberLines {
                                 ? (width - font.width(line.built)) / 2
                                 : middle - line.labelWidth(font);
         // the renderer centres each line, so all of them take the whole width
-        return this.joined(
-                before,
-                _ -> 0,
-                line ->
-                        width
-                                - before.applyAsInt(line)
-                                - line.labelWidth(font)
-                                - font.width(line.built));
+        final TextList list =
+                this.joined(
+                        before,
+                        _ -> 0,
+                        line ->
+                                width
+                                        - before.applyAsInt(line)
+                                        - line.labelWidth(font)
+                                        - font.width(line.built));
+        if (labels > 0) {
+            list.setMiddleShift(width / 2 - middle);
+        }
+        return list;
     }
 
     /** The renderer wraps lines at the maximum width, and spacing must not push a line past it. */
