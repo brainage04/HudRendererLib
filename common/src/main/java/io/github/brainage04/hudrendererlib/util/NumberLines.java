@@ -107,6 +107,10 @@ public final class NumberLines {
             return this;
         }
 
+        private Component styled(final int index, final String text) {
+            return Component.literal(text).withStyle(this.values.get(index).style);
+        }
+
         private int startOf(final int index, final Font font) {
             return this.end + font.width(this.texts.get(index));
         }
@@ -115,12 +119,15 @@ public final class NumberLines {
             this.built
                     .append(this.texts.get(index))
                     .append(spacing(spacing))
-                    .append(Component.literal(shown).withStyle(this.values.get(index).style));
+                    .append(this.styled(index, shown));
         }
     }
 
     private final CoreSettings settings;
     private final List<Line> lines = new ArrayList<>();
+
+    /** The widest values before these lines outgrew them. */
+    private final Map<Column, String> replaced = new HashMap<>();
 
     public NumberLines(final CoreSettings settings) {
         this.settings = settings;
@@ -144,6 +151,8 @@ public final class NumberLines {
     /** Drops the lines from {@code size} on, so that the columns only fit the lines before it. */
     public void truncate(final int size) {
         this.lines.subList(size, this.lines.size()).clear();
+        OUTGROWN.putAll(this.replaced);
+        this.replaced.clear();
     }
 
     public TextList build() {
@@ -183,13 +192,13 @@ public final class NumberLines {
         for (Line row : rows) {
             final String widest = this.widest(font, row, index);
             length = Math.max(length, widest.length());
-            width = Math.max(width, font.width(widest));
+            width = Math.max(width, font.width(row.styled(index, widest)));
         }
         final List<String> shown = new ArrayList<>(rows.size());
         for (Line row : rows) {
             final String text = row.values.get(index).text;
             shown.add(fill ? fill(text, length) : text);
-            width = Math.max(width, font.width(shown.getLast()));
+            width = Math.max(width, font.width(row.styled(index, shown.getLast())));
         }
         // lines that start on the right line up from there, whatever the width of their labels
         final boolean alignLabels =
@@ -202,7 +211,8 @@ public final class NumberLines {
             final Line row = rows.get(i);
             final int start = row.startOf(index, font);
             final int end = (alignLabels ? widestStart : start) + width;
-            row.place(index, shown.get(i), end - start - font.width(shown.get(i)));
+            final int spare = end - start - font.width(row.styled(index, shown.get(i)));
+            row.place(index, shown.get(i), spare);
             row.end = end;
         }
     }
@@ -216,6 +226,7 @@ public final class NumberLines {
         final String widest = OUTGROWN.getOrDefault(column, value.widest);
         if (font.width(value.text) > font.width(widest)) {
             OUTGROWN.put(column, value.text);
+            this.replaced.putIfAbsent(column, widest);
             return value.text;
         }
         return widest;

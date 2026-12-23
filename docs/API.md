@@ -6,7 +6,7 @@ HudRendererLib 2.0.0 targets Minecraft 26.3 on both loaders. The 1.0.x line is f
 
 ### Fabric Loom
 
-HudRendererLib 2.0.0 is published on Maven Central:
+HudRendererLib is published on Maven Central:
 
 ```groovy
 repositories {

@@ -43,6 +43,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.network.chat.Style;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 
@@ -241,6 +242,9 @@ public final class HudClientScenarios {
                         && help.getX() == undo.getX()
                         && help.getRight() == save.getRight(),
                 "Help must be as wide as Undo, the gap and Save together");
+        check(
+                help.getX() >= 0 && help.getRight() <= editor.width,
+                "The editor buttons must stay on a screen %d wide".formatted(editor.width));
         check(
                 Math.abs(help.getX() + help.getWidth() / 2 - editor.width / 2) <= 1
                         && help.getBottom() == editor.height - 20,
@@ -478,14 +482,22 @@ public final class HudClientScenarios {
                             "An element that is off must not follow the global setting");
                     settings.elementOverrides.numberSpacing = EnumNumberSpacingOverride.SPACES;
                     final NumberLines counts = new NumberLines(settings);
-                    counts.line("counts").text("Tea: ").value("3");
-                    counts.line("counts").text("Golden Carrots: ").value("120");
+                    counts.line("counts").text("Tea: ").value("3").text(" ").value("4", "0");
+                    counts.line("counts").text("Golden: ").value("120").text(" ").value("56", "0");
                     counts.build();
                     counts.truncate(1);
                     check(
                             client.font.width(counts.build().getFirst())
-                                    == client.font.width("Tea: 3"),
+                                    == client.font.width("Tea: 3 4"),
                             "Dropped lines must not widen the columns of the others");
+                    final NumberLines bold = new NumberLines(settings);
+                    bold.line("bold").style(Style.EMPTY.withBold(true)).value("7");
+                    bold.line("bold").style(Style.EMPTY.withBold(true)).value("777");
+                    final List<Integer> boldEnds =
+                            bold.build().stream().map(client.font::width).toList();
+                    check(
+                            boldEnds.getFirst().equals(boldEnds.getLast()),
+                            "Bold numbers must end in one column, ended at " + boldEnds);
                     global.numberSpacing = EnumNumberSpacing.OFF;
                 });
     }
