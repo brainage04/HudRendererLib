@@ -105,17 +105,16 @@ public final class VanillaHud {
         /** The crosshair's elements keep their places, and others may be moved over them. */
         boolean isFixed() {
             return this.settings.elementAnchor == EnumElementAnchor.CENTER
-                    && isInTheMiddle(
-                            this.left,
-                            this.top,
-                            this.right,
-                            this.bottom,
-                            HudRenderer.getScaledWidth(),
-                            HudRenderer.getScaledHeight());
+                    && this.top < BARS.top
+                    && AIM.overlaps(this.left, this.top, this.right, this.bottom);
         }
 
         boolean comesBefore(final Element other) {
             return this.top != other.top ? this.top < other.top : this.right > other.right;
+        }
+
+        boolean overlapsMoved(final Box other, final int x, final int y) {
+            return other.overlaps(this.left + x, this.top + y, this.right + x, this.bottom + y);
         }
 
         boolean isTriedWith(final Element first) {
@@ -152,6 +151,11 @@ public final class VanillaHud {
     private static final int AIM_WIDTH = 90;
 
     private static final int AIM_TOP = 20;
+
+    /** The hearts, and the crosshair with what is below it. Nothing may be moved there. */
+    private static final Box BARS = new Box();
+
+    private static final Box AIM = new Box();
 
     private static final List<Element> ELEMENTS = new ArrayList<>();
     private static final List<Obstacle> OBSTACLES = new ArrayList<>();
@@ -205,6 +209,10 @@ public final class VanillaHud {
         final int margin = config.screenMargin;
         elementCount = 0;
         obstacleCount = 0;
+        final int width = HudRenderer.getScaledWidth();
+        final int height = HudRenderer.getScaledHeight();
+        BARS.set((width - BARS_WIDTH) / 2, height - BARS_HEIGHT, (width + BARS_WIDTH) / 2, height);
+        AIM.set((width - AIM_WIDTH) / 2, height / 2 - AIM_TOP, (width + AIM_WIDTH) / 2, height);
         for (EnumRegion region : EnumRegion.ALL) {
             region.drawn.set(
                     region.drawing.left,
@@ -291,7 +299,10 @@ public final class VanillaHud {
             element.block = element;
             for (int j = i - 1; j >= 0; j--) {
                 final Element above = ELEMENTS.get(j);
-                if (element.isInRowOf(above, margin) || element.isDirectlyBelow(above, margin)) {
+                if (!element.isFixed()
+                        && !above.isFixed()
+                        && (element.isInRowOf(above, margin)
+                                || element.isDirectlyBelow(above, margin))) {
                     element.block = above.block;
                     break;
                 }
@@ -418,7 +429,6 @@ public final class VanillaHud {
 
     /** Looks for the shortest way to a free place: only edges of obstacles can end it. */
     private static boolean findPlace(final Element first, final int start, final int margin) {
-        final Box box = first.blockBox;
         hasBest = false;
         if (fits(first, start, 0, 0, obstacleCount)) {
             bestX = 0;
@@ -431,12 +441,21 @@ public final class VanillaHud {
             if (!element.isTriedWith(first)) {
                 continue;
             }
-            for (int j = 0; j < obstacleCount; j++) {
-                tryColumn(first, start, OBSTACLES.get(j).left - element.right, margin);
-                tryColumn(first, start, OBSTACLES.get(j).right - element.left, margin);
+            for (int j = -2; j < obstacleCount; j++) {
+                tryColumn(first, start, edge(j).left - element.right, margin);
+                tryColumn(first, start, edge(j).right - element.left, margin);
             }
         }
         return hasBest;
+    }
+
+    /** What an element can end next to: the two places in the middle, then the obstacles. */
+    private static Box edge(final int index) {
+        return switch (index) {
+            case -2 -> BARS;
+            case -1 -> AIM;
+            default -> OBSTACLES.get(index);
+        };
     }
 
     private static void tryColumn(
@@ -457,9 +476,9 @@ public final class VanillaHud {
             if (!element.isTriedWith(first)) {
                 continue;
             }
-            for (int j = 0; j < obstacleCount; j++) {
-                tryPlace(first, start, x, OBSTACLES.get(j).top - element.bottom, margin);
-                tryPlace(first, start, x, OBSTACLES.get(j).bottom - element.top, margin);
+            for (int j = -2; j < obstacleCount; j++) {
+                tryPlace(first, start, x, edge(j).top - element.bottom, margin);
+                tryPlace(first, start, x, edge(j).bottom - element.top, margin);
             }
         }
     }
@@ -494,34 +513,11 @@ public final class VanillaHud {
         for (int i = start; i < elementCount; i++) {
             final Element element = ELEMENTS.get(i);
             if (element.isTriedWith(first)
-                    && isInTheMiddle(
-                            element.left + x,
-                            element.top + y,
-                            element.right + x,
-                            element.bottom + y,
-                            HudRenderer.getScaledWidth(),
-                            HudRenderer.getScaledHeight())) {
+                    && (element.overlapsMoved(BARS, x, y) || element.overlapsMoved(AIM, x, y))) {
                 return true;
             }
         }
         return false;
-    }
-
-    private static boolean isInTheMiddle(
-            final int left,
-            final int top,
-            final int right,
-            final int bottom,
-            final int width,
-            final int height) {
-        final boolean isOnBars =
-                bottom > height - BARS_HEIGHT
-                        && left < (width + BARS_WIDTH) / 2
-                        && right > (width - BARS_WIDTH) / 2;
-        return isOnBars
-                || bottom > height / 2 - AIM_TOP
-                        && left < (width + AIM_WIDTH) / 2
-                        && right > (width - AIM_WIDTH) / 2;
     }
 
     /** By element, as one of a row may be lower than the others. */

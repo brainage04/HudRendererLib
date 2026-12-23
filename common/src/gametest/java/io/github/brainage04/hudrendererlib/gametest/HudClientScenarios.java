@@ -42,6 +42,7 @@ import me.shedaniel.autoconfig.ConfigData;
 import me.shedaniel.autoconfig.annotation.Config;
 import me.shedaniel.autoconfig.serializer.ConfigSerializer;
 import me.shedaniel.autoconfig.serializer.GsonConfigSerializer;
+import net.minecraft.client.AttackIndicatorStatus;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -59,6 +60,10 @@ import net.minecraft.world.BossEvent;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.scores.DisplaySlot;
 import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.ScoreHolder;
@@ -104,6 +109,9 @@ public final class HudClientScenarios {
 
     private static final int SCOREBOARD_PADDING = 5;
     private static final int NARROW_WIDTH = 60;
+
+    /** From the middle to the end of the hotbar and the margin after it. */
+    private static final int HOTBAR_SIDE = 96;
 
     /** Room for a line with its padding, and not for the long text. */
     private static final int SHORT_HEIGHT = 35;
@@ -1179,6 +1187,15 @@ public final class HudClientScenarios {
         assertPlaces(driver, "two boss bars", 0, BOSS_BAR_BOTTOM + BOSS_BAR_HEIGHT);
         driver.onClient(
                 client -> {
+                    // the long text would reach the crosshair
+                    TEXT.isShort = true;
+                    addBoss(client, bosses);
+                    addBoss(client, bosses);
+                });
+        assertPlaces(driver, "four boss bars", 0, BOSS_BAR_BOTTOM + 3 * BOSS_BAR_HEIGHT);
+        driver.onClient(_ -> TEXT.isShort = false);
+        driver.onClient(
+                client -> {
                     removeBosses(client, bosses);
                     final CoreSettings text = TEXT.getElementConfig().getCoreSettings();
                     text.elementAnchor = EnumElementAnchor.TOP_RIGHT;
@@ -1207,6 +1224,7 @@ public final class HudClientScenarios {
                                         .enabled =
                                 false);
         everythingAtOnce(driver);
+        hotbar(driver);
     }
 
     /** Effects, boss bars and a scoreboard at once: both elements keep the margin to all. */
@@ -1235,10 +1253,7 @@ public final class HudClientScenarios {
                         check(!settings.hasNoRoom, settings.elementName + " must have a place");
                         for (ElementCorners other : drawn) {
                             check(
-                                    own.right <= other.left
-                                            || other.right <= own.left
-                                            || own.bottom <= other.top
-                                            || other.bottom <= own.top,
+                                    isApart(own, other),
                                     settings.elementName + " is closer than the margin");
                         }
                     }
@@ -1248,6 +1263,77 @@ public final class HudClientScenarios {
                     removeScoreboard(client);
                 });
         assertPlaces(driver, "nothing after everything", 0, 0);
+    }
+
+    /** An element just clear of the hotbar makes room for what comes beside it. */
+    private static void hotbar(final IDriver driver) {
+        final CoreSettings settings = PADDED.getElementConfig().getCoreSettings();
+        final CoreSettings text = TEXT.getElementConfig().getCoreSettings();
+        driver.onClient(
+                _ -> {
+                    text.enabled = false;
+                    settings.elementAnchor = EnumElementAnchor.BOTTOM_LEFT;
+                    settings.x = 0;
+                    settings.y = 0;
+                });
+        driver.waitTicks(3);
+        driver.onClient(
+                _ ->
+                        settings.x =
+                                HudRenderer.getScaledWidth() / 2
+                                        + HOTBAR_SIDE
+                                        - corners(settings).left);
+        assertBesideHotbar(driver, "the hotbar alone", false);
+        driver.onClient(
+                client -> {
+                    // film-setting: the indicator takes room, and this scenario is never filmed
+                    client.options.attackIndicator().set(AttackIndicatorStatus.HOTBAR);
+                });
+        assertBesideHotbar(driver, "the attack indicator", true);
+        driver.onClient(
+                client -> {
+                    // film-setting: back to the default, and this scenario is never filmed
+                    client.options.attackIndicator().set(AttackIndicatorStatus.CROSSHAIR);
+                });
+        assertBesideHotbar(driver, "no attack indicator", false);
+        driver.onClient(
+                client -> {
+                    client.options.mainHand().set(HumanoidArm.LEFT);
+                    client.player.setMainArm(HumanoidArm.LEFT);
+                    client.player.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+                });
+        assertBesideHotbar(driver, "the off-hand slot", true);
+        driver.onClient(
+                client -> {
+                    client.options.mainHand().set(HumanoidArm.RIGHT);
+                    client.player.setMainArm(HumanoidArm.RIGHT);
+                    client.player.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+                    text.enabled = true;
+                });
+    }
+
+    private static void assertBesideHotbar(
+            final IDriver driver, final String what, final boolean isMoved) {
+        driver.waitTicks(3);
+        driver.onClient(
+                _ -> {
+                    final CoreSettings settings = PADDED.getElementConfig().getCoreSettings();
+                    final List<ElementCorners> drawn = new ArrayList<>();
+                    VanillaHud.collectDrawn(drawn);
+                    check(
+                            (settings.shiftX != 0 || settings.shiftY != 0) == isMoved
+                                    && drawn.size() == 1
+                                    && isApart(corners(settings), drawn.getFirst()),
+                            "With %s the element moved by %d, %d"
+                                    .formatted(what, settings.shiftX, settings.shiftY));
+                });
+    }
+
+    private static boolean isApart(final ElementCorners own, final ElementCorners other) {
+        return own.right <= other.left
+                || other.right <= own.left
+                || own.bottom <= other.top
+                || other.bottom <= own.top;
     }
 
     private static void removeBosses(final Minecraft client, final List<BossEvent> bosses) {

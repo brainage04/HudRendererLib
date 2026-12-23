@@ -33,8 +33,8 @@ public class HudRenderer {
     private static final Set<ICoreHudElement<?>> SKIPPED_ELEMENTS = new HashSet<>();
 
     /**
-     * What to draw on: nothing that is shown for an element without room, which is only measured
-     * because it may fit again once its size changes.
+     * What a custom element draws on. One without room draws where nothing is shown, which measures
+     * it again: it may fit once its size changes.
      */
     private static GuiGraphicsExtractor visible(
             final GuiGraphicsExtractor drawContext, final CoreSettings settings) {
@@ -53,7 +53,6 @@ public class HudRenderer {
             final GuiGraphicsExtractor drawContext,
             final TextList lines,
             final CoreSettings coreSettings) {
-        final GuiGraphicsExtractor graphics = visible(drawContext, coreSettings);
         if (lines.isEmpty()) {
             final CoreSettingsElement element =
                     HudElementEditor.CORE_SETTINGS_ELEMENTS.get(coreSettings.elementId);
@@ -92,13 +91,16 @@ public class HudRenderer {
                                 posX + elementWidth,
                                 posY + elementHeight,
                                 coreSettings));
-        renderBackdrop(graphics, corners, coreSettings);
+        if (coreSettings.hasNoRoom) {
+            return;
+        }
+        renderBackdrop(drawContext, corners, coreSettings);
 
         for (int i = 0; i < wrappedLines.size(); i++) {
             final WrappedLine line = wrappedLines.get(i);
             final int linePosX = alignContentX(coreSettings, posX, elementWidth, line.width());
 
-            graphics.text(
+            drawContext.text(
                     renderer,
                     line.text(),
                     linePosX,
@@ -218,12 +220,14 @@ public class HudRenderer {
         if (settings == null || !settings.enabled) {
             return;
         }
-        final GuiGraphicsExtractor graphics = visible(drawContext, settings);
         if (coreHudElement instanceof IBasicCoreHudElement<?> basicHudElement) {
             renderElement(
-                    Minecraft.getInstance().font, graphics, basicHudElement.getLines(), settings);
+                    Minecraft.getInstance().font,
+                    drawContext,
+                    basicHudElement.getLines(),
+                    settings);
         } else {
-            coreHudElement.render(graphics, tickCounter);
+            coreHudElement.render(visible(drawContext, settings), tickCounter);
         }
     }
 
