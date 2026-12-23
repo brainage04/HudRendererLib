@@ -13,7 +13,8 @@ import net.minecraft.client.Minecraft;
  * them.
  *
  * <p>An element that touches the scoreboard goes to its left, unless it is anchored there, and one
- * that touches anything else goes below it. The elements under or beside a moved one make way for it in turn.
+ * that touches anything else goes below it. The elements under or beside a moved one make way for
+ * it in turn.
  */
 public final class VanillaHud {
     public enum EnumRegion {
@@ -166,8 +167,8 @@ public final class VanillaHud {
     }
 
     /**
-     * Where the lowest rectangle ends that the game draws between {@code left} and {@code right}, or
-     * 0. An element that grows up from the bottom of the screen can end there.
+     * Where the lowest rectangle ends that the game draws between {@code left} and {@code right},
+     * or 0. An element that grows up from the bottom of the screen can end there.
      */
     public static int bottomBetween(final int left, final int right) {
         int bottom = 0;

@@ -1103,11 +1103,7 @@ public final class HudClientScenarios {
 
     /** The top right pair of elements, and what the game draws there. */
     private static void vanillaHud(final IDriver driver) {
-        driver.onClient(
-                _ -> {
-                    place(TEXT.getElementConfig().getCoreSettings(), -5, 5);
-                    place(PADDED.getElementConfig().getCoreSettings(), -5, 45);
-                });
+        driver.onClient(_ -> placeInCorner());
         assertPlaces(driver, "no vanilla HUD", 0, 0);
 
         driver.onClient(client -> addEffects(client, MobEffects.SPEED, MobEffects.LUCK));
@@ -1133,6 +1129,8 @@ public final class HudClientScenarios {
                 client -> {
                     ((HudElementEditor) client.gui.screen()).closeWithoutSaving();
                     client.player.removeAllEffects();
+                    // the editor went back to the saved places
+                    placeInCorner();
                 });
         assertPlaces(driver, "no effects again", 0, 0);
 
@@ -1180,6 +1178,11 @@ public final class HudClientScenarios {
                     scores.removeObjective(scores.getObjective(OBJECTIVE));
                 });
         assertPlaces(driver, "no scoreboard", 0, 0);
+    }
+
+    private static void placeInCorner() {
+        place(TEXT.getElementConfig().getCoreSettings(), -5, 5);
+        place(PADDED.getElementConfig().getCoreSettings(), -5, 45);
     }
 
     private static void place(final CoreSettings settings, final int x, final int y) {
