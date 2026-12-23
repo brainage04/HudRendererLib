@@ -94,7 +94,7 @@ public final class HudClientScenarios {
 
     // Hud.java:491-515 and 680-722, BossHealthOverlay.java:57-76 (26.3)
     private static final int EFFECT_ROW_BOTTOM = 25;
-    private static final int EFFECT_ROWS_BOTTOM = 51;
+    private static final int EFFECT_WIDTH = 25;
     private static final int BOSS_BAR_BOTTOM = 17;
     private static final int BOSS_BAR_HEIGHT = 19;
 
@@ -1132,7 +1132,8 @@ public final class HudClientScenarios {
         driver.onClient(client -> addEffects(client, MobEffects.SPEED, MobEffects.LUCK));
         assertPlaces(driver, "a row of effects", 0, EFFECT_ROW_BOTTOM);
         driver.onClient(client -> addEffects(client, MobEffects.POISON));
-        assertPlaces(driver, "two rows of effects", 0, EFFECT_ROWS_BOTTOM);
+        // beside the only harmful effect is nearer than below it
+        assertPlaces(driver, "two rows of effects", -EFFECT_WIDTH, EFFECT_ROW_BOTTOM);
 
         driver.onClient(_ -> HIDE_EFFECTS[0] = true);
         assertPlaces(driver, "hidden effects", 0, 0);
