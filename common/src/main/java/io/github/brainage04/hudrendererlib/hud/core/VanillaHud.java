@@ -102,12 +102,11 @@ public final class VanillaHud {
         /** Whether the rest of its block is tried without it. */
         private boolean isSkipped;
 
-        /** The crosshair's elements keep their places, and others may be moved over them. */
-        boolean isFixed() {
-            return this.settings.elementAnchor == EnumElementAnchor.CENTER
-                    && this.top < BARS.top
-                    && AIM.overlaps(this.left, this.top, this.right, this.bottom);
-        }
+        /**
+         * With the Center anchor and clear of the game's HUD: it stays, and others may be moved
+         * over it, so that they keep still while a target's text comes and goes.
+         */
+        private boolean isFixed;
 
         boolean comesBefore(final Element other) {
             return this.top != other.top ? this.top < other.top : this.right > other.right;
@@ -284,6 +283,9 @@ public final class VanillaHud {
                 element.corners.top - element.settings.shiftY,
                 element.corners.right - element.settings.shiftX,
                 element.corners.bottom - element.settings.shiftY);
+        element.isFixed =
+                element.settings.elementAnchor == EnumElementAnchor.CENTER
+                        && isFree(element, 0, 0, obstacleCount);
         int index = elementCount;
         while (index > 0 && element.comesBefore(ELEMENTS.get(index - 1))) {
             ELEMENTS.set(index, ELEMENTS.get(index - 1));
@@ -299,8 +301,8 @@ public final class VanillaHud {
             element.block = element;
             for (int j = i - 1; j >= 0; j--) {
                 final Element above = ELEMENTS.get(j);
-                if (!element.isFixed()
-                        && !above.isFixed()
+                if (!element.isFixed
+                        && !above.isFixed
                         && (element.isInRowOf(above, margin)
                                 || element.isDirectlyBelow(above, margin))) {
                     element.block = above.block;
@@ -317,7 +319,7 @@ public final class VanillaHud {
         final int vanillaCount = obstacleCount;
         for (int i = 0; i < elementCount; i++) {
             final Element element = ELEMENTS.get(i);
-            if (element.isFixed()) {
+            if (element.isFixed) {
                 setPlace(element, 0, 0);
             } else if (element.block == element && element.settings.elementAnchor.isBottom()) {
                 keepBlock(element, i, vanillaCount);
@@ -405,7 +407,7 @@ public final class VanillaHud {
         element.settings.shiftX = x;
         element.settings.shiftY = y;
         element.settings.hasNoRoom = false;
-        if (!element.isFixed()) {
+        if (!element.isFixed) {
             addObstacle(
                     element,
                     element.left + x,

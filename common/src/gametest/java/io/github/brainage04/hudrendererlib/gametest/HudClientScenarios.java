@@ -110,8 +110,8 @@ public final class HudClientScenarios {
     private static final int SCOREBOARD_PADDING = 5;
     private static final int NARROW_WIDTH = 60;
 
-    /** From the middle to the end of the hotbar and the margin after it. */
-    private static final int HOTBAR_SIDE = 96;
+    /** Half the hotbar's width (26.3 Hud.java:571) and the margin after it. */
+    private static final int HOTBAR_SIDE = 91 + 5;
 
     /** Room for a line with its padding, and not for the long text. */
     private static final int SHORT_HEIGHT = 35;
@@ -1284,6 +1284,28 @@ public final class HudClientScenarios {
                                         + HOTBAR_SIDE
                                         - corners(settings).left);
         assertBesideHotbar(driver, "the hotbar alone", false);
+        driver.onClient(
+                _ -> {
+                    settings.elementAnchor = EnumElementAnchor.CENTER;
+                    settings.x = 0;
+                    settings.y = HudRenderer.getScaledHeight() / 2 - 20;
+                });
+        assertBesideHotbar(driver, "the Center anchor on the hotbar", true);
+        driver.onClient(_ -> settings.y = 20);
+        assertBesideHotbar(driver, "the Center anchor below the crosshair", false);
+        driver.onClient(
+                _ -> {
+                    settings.elementAnchor = EnumElementAnchor.BOTTOM_LEFT;
+                    settings.x = 0;
+                    settings.y = 0;
+                });
+        driver.waitTicks(3);
+        driver.onClient(
+                _ ->
+                        settings.x =
+                                HudRenderer.getScaledWidth() / 2
+                                        + HOTBAR_SIDE
+                                        - corners(settings).left);
         driver.onClient(
                 client -> {
                     // film-setting: the indicator takes room, and this scenario is never filmed
