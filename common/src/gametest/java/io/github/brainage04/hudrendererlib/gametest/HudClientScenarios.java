@@ -1165,7 +1165,8 @@ public final class HudClientScenarios {
                     final CoreSettings text = TEXT.getElementConfig().getCoreSettings();
                     text.elementAnchor = EnumElementAnchor.TOP_RIGHT;
                     text.x = -5;
-                    text.y = HudRenderer.getScaledHeight() / 2 - 20;
+                    // beside the lower lines of the scoreboard, and below the elements on the left
+                    text.y = HudRenderer.getScaledHeight() / 2 + 15;
                     PADDED.getElementConfig().getCoreSettings().y = 5;
                     showScoreboard(client);
                 });
