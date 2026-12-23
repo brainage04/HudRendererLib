@@ -257,14 +257,12 @@ public final class NumberLines {
     }
 
     /**
-     * The width of the line that needs the most room. The renderer wraps lines at the maximum width,
-     * and spacing must not push a line past it.
+     * The width of the line that needs the most room. The renderer wraps lines at the maximum
+     * width, and spacing must not push a line past it.
      */
     private int width(final Font font, final EnumTextAlignment alignment) {
         final int gap =
-                alignment == EnumTextAlignment.EDGES
-                        ? font.width(" ") * (EDGE_GAP_SPACES - 1)
-                        : 0;
+                alignment == EnumTextAlignment.EDGES ? font.width(" ") * (EDGE_GAP_SPACES - 1) : 0;
         int width = 0;
         for (Line line : this.lines) {
             width =

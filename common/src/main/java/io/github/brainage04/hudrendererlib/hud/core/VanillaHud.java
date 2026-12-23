@@ -2,7 +2,6 @@ package io.github.brainage04.hudrendererlib.hud.core;
 
 import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettingsElement;
-import io.github.brainage04.hudrendererlib.config.core.EnumElementAnchor;
 import io.github.brainage04.hudrendererlib.util.ConfigUtils;
 import java.util.ArrayList;
 import java.util.List;
@@ -10,20 +9,21 @@ import net.minecraft.client.Minecraft;
 
 /**
  * Moves elements out of the way of what the game draws on its own HUD. {@code HudMixin} and {@code
- * BossHealthOverlayMixin} report every rectangle as the game draws it, and the next frame uses them.
+ * BossHealthOverlayMixin} report every rectangle as the game draws it, and the next frame uses
+ * them.
  *
  * <p>An element that touches the scoreboard goes to its left, and one that touches anything else
  * goes below it. The elements under or beside a moved one make way for it in turn.
  */
 public final class VanillaHud {
-    public enum Region {
+    public enum EnumRegion {
         FIRST_EFFECT_ROW,
         SECOND_EFFECT_ROW,
         BOSS_BARS,
         DEMO_TIME,
         SCOREBOARD;
 
-        private static final Region[] ALL = values();
+        private static final EnumRegion[] ALL = values();
 
         private final Box drawing = new Box();
         private final Box drawn = new Box();
@@ -96,7 +96,7 @@ public final class VanillaHud {
 
     /** Adds a rectangle that the game draws now to {@code region}. */
     public static void add(
-            final Region region, final int left, final int top, final int right, final int bottom) {
+            final EnumRegion region, final int left, final int top, final int right, final int bottom) {
         final Box box = region.drawing;
         if (box.isEmpty()) {
             box.set(left, top, right, bottom);
@@ -110,13 +110,12 @@ public final class VanillaHud {
     }
 
     /** The game puts helpful effects in one row and harmful ones in another. */
-    public static void addEffect(
-            final int left, final int top, final int right, final int bottom) {
-        final Box first = Region.FIRST_EFFECT_ROW.drawing;
+    public static void addEffect(final int left, final int top, final int right, final int bottom) {
+        final Box first = EnumRegion.FIRST_EFFECT_ROW.drawing;
         add(
                 first.isEmpty() || first.top == top
-                        ? Region.FIRST_EFFECT_ROW
-                        : Region.SECOND_EFFECT_ROW,
+                        ? EnumRegion.FIRST_EFFECT_ROW
+                        : EnumRegion.SECOND_EFFECT_ROW,
                 left,
                 top,
                 right,
@@ -126,7 +125,7 @@ public final class VanillaHud {
     /** Before the game draws its HUD: moves the elements for what it drew in the last frame. */
     public static void startFrame() {
         boolean isEmpty = true;
-        for (Region region : Region.ALL) {
+        for (EnumRegion region : EnumRegion.ALL) {
             region.drawn.set(
                     region.drawing.left,
                     region.drawing.top,
@@ -186,13 +185,14 @@ public final class VanillaHud {
     private static void makeRoom(final Placed placed, final int before) {
         // every pass moves the element left or down, so it ends at the latest outside the screen
         while (placed.top < HudRenderer.getScaledHeight()
-                && (leavesRegions(placed) || placed.makesWay() && leavesElements(placed, before))) {}
+                && (leavesRegions(placed)
+                        || placed.makesWay() && leavesElements(placed, before))) {}
     }
 
     private static boolean leavesRegions(final Placed placed) {
-        for (Region region : Region.ALL) {
+        for (EnumRegion region : EnumRegion.ALL) {
             if (!region.drawn.isEmpty() && placed.overlaps(region.drawn)) {
-                leave(placed, region.drawn, region == Region.SCOREBOARD);
+                leave(placed, region.drawn, region == EnumRegion.SCOREBOARD);
                 return true;
             }
         }

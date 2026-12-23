@@ -59,12 +59,11 @@ public class HudMixin {
             at =
                     @At(
                             value = "INVOKE",
-                            target =
-                                    "Lnet/minecraft/client/gui/GuiGraphicsExtractor;fill(IIIII)V"),
+                            target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;fill(IIIII)V"),
             index = 0)
     private int displayScoreboardSidebar$background(
             final int left, final int top, final int right, final int bottom, final int colour) {
-        VanillaHud.add(VanillaHud.Region.SCOREBOARD, left, top, right, bottom);
+        VanillaHud.add(VanillaHud.EnumRegion.SCOREBOARD, left, top, right, bottom);
         return left;
     }
 
@@ -83,7 +82,7 @@ public class HudMixin {
             final int y,
             final int width,
             final int colour) {
-        VanillaHud.add(VanillaHud.Region.DEMO_TIME, x, y, x + width, y + font.lineHeight);
+        VanillaHud.add(VanillaHud.EnumRegion.DEMO_TIME, x, y, x + width, y + font.lineHeight);
         return x;
     }
 }

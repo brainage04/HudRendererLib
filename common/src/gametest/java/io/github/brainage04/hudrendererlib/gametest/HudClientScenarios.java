@@ -1161,7 +1161,9 @@ public final class HudClientScenarios {
                         client.gui
                                 .hud
                                 .getBossOverlay()
-                                .update(ClientboundBossEventPacket.createRemovePacket(boss.getId()));
+                                .update(
+                                        ClientboundBossEventPacket.createRemovePacket(
+                                                boss.getId()));
                     }
                     final CoreSettings text = TEXT.getElementConfig().getCoreSettings();
                     text.elementAnchor = EnumElementAnchor.TOP_RIGHT;
@@ -1173,9 +1175,7 @@ public final class HudClientScenarios {
         // one unit of the screen is free on the right of the scoreboard's background
         final int[] scoreboard = new int[1];
         driver.onClient(
-                client ->
-                        scoreboard[0] =
-                                client.font.width(WIDEST_SCORE) + SCOREBOARD_PADDING);
+                client -> scoreboard[0] = client.font.width(WIDEST_SCORE) + SCOREBOARD_PADDING);
         assertPlaces(driver, "a scoreboard", 5 - scoreboard[0], 0);
         driver.onClient(
                 client -> {
@@ -1192,14 +1192,9 @@ public final class HudClientScenarios {
         settings.y = y;
     }
 
-    /**
-     * Checks how far the text element is moved, and that the one under it is still clear of it.
-     */
+    /** Checks how far the text element is moved, and that the one under it is still clear of it. */
     private static void assertPlaces(
-            final IDriver driver,
-            final String what,
-            final int shiftX,
-            final int shiftY) {
+            final IDriver driver, final String what, final int shiftX, final int shiftY) {
         driver.waitTicks(3);
         driver.onClient(
                 _ -> {
@@ -1247,10 +1242,7 @@ public final class HudClientScenarios {
                         false,
                         false);
         bosses.add(boss);
-        client.gui
-                .hud
-                .getBossOverlay()
-                .update(ClientboundBossEventPacket.createAddPacket(boss));
+        client.gui.hud.getBossOverlay().update(ClientboundBossEventPacket.createAddPacket(boss));
     }
 
     private static void showScoreboard(final Minecraft client) {

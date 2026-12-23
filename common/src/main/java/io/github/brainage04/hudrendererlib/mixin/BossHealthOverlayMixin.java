@@ -23,7 +23,7 @@ abstract class BossHealthOverlayMixin {
     private int extractRenderState$name(
             final Font font, final Component text, final int x, final int y, final int colour) {
         VanillaHud.add(
-                VanillaHud.Region.BOSS_BARS, x, y, x + font.width(text), y + font.lineHeight);
+                VanillaHud.EnumRegion.BOSS_BARS, x, y, x + font.width(text), y + font.lineHeight);
         return x;
     }
 
@@ -47,7 +47,7 @@ abstract class BossHealthOverlayMixin {
             final int y,
             final int width,
             final int height) {
-        VanillaHud.add(VanillaHud.Region.BOSS_BARS, x, y, x + width, y + height);
+        VanillaHud.add(VanillaHud.EnumRegion.BOSS_BARS, x, y, x + width, y + height);
         return x;
     }
 }
