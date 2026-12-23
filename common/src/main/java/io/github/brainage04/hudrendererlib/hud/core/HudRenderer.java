@@ -1,7 +1,5 @@
 package io.github.brainage04.hudrendererlib.hud.core;
 
-import static io.github.brainage04.hudrendererlib.util.ConfigUtils.getConfig;
-
 import io.github.brainage04.hudrendererlib.HudRendererLib;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettingsElement;
@@ -19,7 +17,6 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 
@@ -134,7 +131,7 @@ public class HudRenderer {
     }
 
     public static int getPosX(final CoreSettings coreSettings, final int elementWidth) {
-        return coreSettings.x + getXOffset(coreSettings, elementWidth);
+        return coreSettings.x + coreSettings.shiftX + getXOffset(coreSettings, elementWidth);
     }
 
     public static int getYOffset(final CoreSettings coreSettings, final int elementHeight) {
@@ -158,22 +155,7 @@ public class HudRenderer {
     }
 
     public static int getPosY(final CoreSettings coreSettings, final int elementHeight) {
-        int posY = coreSettings.y + getYOffset(coreSettings, elementHeight);
-
-        if (coreSettings.elementAnchor == EnumElementAnchor.TOP_RIGHT) {
-            final LocalPlayer player = Minecraft.getInstance().player;
-            final boolean hasVisibleEffectIcon =
-                    player != null
-                            && player.getActiveEffects().stream()
-                                    .anyMatch(effect -> effect.showIcon());
-            if (hasVisibleEffectIcon
-                    && !HudRendererLib.shouldHideVanillaStatusEffects()
-                    && getConfig().adjustTopRightElementsWithStatusEffects) {
-                posY += Math.max(0, getConfig().adjustTopRightElementsWithStatusEffectsAmount);
-            }
-        }
-
-        return posY;
+        return coreSettings.y + coreSettings.shiftY + getYOffset(coreSettings, elementHeight);
     }
 
     static CoreSettings usableSettings(
@@ -233,7 +215,7 @@ public class HudRenderer {
             final int elementWidth,
             final int contentWidth) {
         return switch (HudRendererLib.getTextAlignment(coreSettings)) {
-            case EDGES, LEFT -> elementX;
+            case AUTOMATIC, EDGES, LEFT -> elementX;
             case CENTER -> elementX + (elementWidth - contentWidth) / 2;
             case RIGHT -> elementX + elementWidth - contentWidth;
         };

@@ -39,7 +39,6 @@ public class HudRendererLib {
     public static final int DEFAULT_TEXT_COLOUR = 0xffffff;
     public static final int DEFAULT_BACKDROP_OPACITY = 100;
     public static final int DEFAULT_SCREEN_MARGIN = 5;
-    public static final int DEFAULT_STATUS_EFFECT_ADJUSTMENT = 21;
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
     public static final KeyMapping.Category KEY_CATEGORY =
             KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "keys"));
@@ -175,7 +174,6 @@ public class HudRendererLib {
     /**
      * Asks for the game's status effect icons in the top right of the HUD to be hidden whenever
      * {@code hider} returns {@code true}, e.g. while a mod draws its own status effect list.
-     * Top-right HUD elements are not moved down for the icons while they are hidden.
      */
     @SuppressWarnings("unused")
     public static void registerVanillaStatusEffectsHider(final BooleanSupplier hider) {
@@ -236,12 +234,11 @@ public class HudRendererLib {
         return spacing == null ? global : spacing.or(global);
     }
 
+    /** Never Automatic, but the side that it stands for. */
     public static EnumTextAlignment getTextAlignment(final CoreSettings coreSettings) {
+        final EnumTextAlignment global = ConfigUtils.getConfig().textAlignment;
         final EnumTextAlignmentOverride alignment = coreSettings.elementOverrides.textAlignment;
-        return (alignment == null
-                        ? EnumTextAlignmentOverride.defaultFor(coreSettings.elementAnchor)
-                        : alignment)
-                .or(ConfigUtils.getConfig().textAlignment);
+        return (alignment == null ? global : alignment.or(global)).at(coreSettings.elementAnchor);
     }
 
     public static int getOpacity(final CoreSettings coreSettings) {

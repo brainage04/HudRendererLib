@@ -8,7 +8,7 @@ HudRendererLib is a client-side Fabric and NeoForge mod for Minecraft 26.3 that 
 - A HUD Element Editor for selecting and dragging elements registered by other mods
 - Shared padding, text colour, text shadows, width, backdrop, number spacing and text alignment settings, with per-element overrides
 - Vanilla HUD layer anchors on both loaders
-- Top-right elements move down while the game's status effect icons are showing, so the two don't overlap
+- Elements move out of the way of the game's status effects, boss bars and scoreboard while those are showing
 - Elements on a vanilla layer hide with F1 and draw only when the game draws that layer (e.g. `HEALTH_BAR` only in survival and adventure mode), except `SLEEP`, which always draws, and `SUBTITLES`, which draws under F1 while an in-game screen is open
 
 ## Requirements
@@ -30,9 +30,9 @@ HudRendererLib is a client-side Fabric and NeoForge mod for Minecraft 26.3 that 
 
 The config editor controls the screen margin, element padding, maximum text width, text shadows, text colour and backdrop opacity.
 
-Number Spacing keeps an element as wide as its longest numbers need, with empty space or with leading zeros. Text Alignment puts the name and the value of each line at both edges of the element, or together in the middle, on the left or on the right. Both can also be set for one element.
+Number Spacing keeps an element as wide as its longest numbers need, with empty space or with leading zeros. Text Alignment puts the name and the value of each line at both edges of the element, or together on one side. Automatic is the side of the screen that the element is anchored to. Both can also be set for one element.
 
-Show Vanilla Status Effects controls the game's status effect icons, and the top-right adjustment settings control whether and how far elements move down for them.
+Show Vanilla Status Effects controls the game's status effect icons. Avoid Vanilla HUD moves elements that touch the game's own HUD: to the left of the scoreboard, and below status effects, boss bars and the demo's remaining time.
 
 A mod that draws its own status effect display can hide the vanilla icons only while that display is on.
 

@@ -1,11 +1,11 @@
 package io.github.brainage04.hudrendererlib.config.overrides.core;
 
-import io.github.brainage04.hudrendererlib.config.core.EnumElementAnchor;
 import io.github.brainage04.hudrendererlib.config.core.EnumTextAlignment;
 import org.jetbrains.annotations.Nullable;
 
 public enum EnumTextAlignmentOverride {
     GLOBAL("Global", null),
+    AUTOMATIC(EnumTextAlignment.AUTOMATIC),
     EDGES(EnumTextAlignment.EDGES),
     CENTER(EnumTextAlignment.CENTER),
     LEFT(EnumTextAlignment.LEFT),
@@ -27,14 +27,6 @@ public enum EnumTextAlignmentOverride {
 
     public EnumTextAlignment or(final EnumTextAlignment global) {
         return this.value == null ? global : this.value;
-    }
-
-    /** An element in the middle of the screen is centred on the crosshair, line by line. */
-    public static EnumTextAlignmentOverride defaultFor(final EnumElementAnchor anchor) {
-        return switch (anchor) {
-            case TOP, CENTER, BOTTOM -> CENTER;
-            default -> GLOBAL;
-        };
     }
 
     @Override

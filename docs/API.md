@@ -206,6 +206,7 @@ Every element follows two settings that players can change for all elements or f
 
 Text Alignment places the name and the value of each line in the element's box:
 
+- Automatic: the side of the screen that the element is anchored to
 - Edges: the name at the left edge, the value at the right edge, at least three spaces apart
 - Center: each line in the middle
 - Left: each line on the left
@@ -234,16 +235,19 @@ public TextList getLines() {
 
 Number Spacing reserves the room for the widest values outside the text, never between a number and what follows it. With leading zeros, a number becomes as long as its widest value. Without one it becomes as long as the longest number at its place in the lines with the same name in `line(...)`. Add every line of the element to the same `NumberLines`, or the edges will not be those of the widest line.
 
-Number Spacing is off by default. To give an element another default, pass an `EnumNumberSpacingOverride` as the last argument of the `CoreSettings` constructor. Text Alignment is Edges by default, and Center for an element whose default anchor is in the middle of the screen. A config file from before 2.0.0 gets these defaults too.
+Number Spacing is off and Text Alignment is Automatic by default. To give an element other defaults, pass an `EnumNumberSpacingOverride` and an `EnumTextAlignmentOverride` to the `CoreSettings` constructor. Edges suits lists of names and values. A config file from before 2.0.0 gets these defaults too.
+
+To make several elements equally wide, pass the largest of their `NumberLines.width()` to `build(...)`.
 
 `HudRenderer.renderElement(...)` places plain lines by the same setting. In a custom layout, `HudRenderer.alignContentX(...)` gives the X coordinate for content that is narrower than its element.
 
 Your mod provides the translations `...coreSettings.elementOverrides.numberSpacing` and `...textAlignment`, both with a `.@Tooltip`, as for the other overrides.
 
-## Vanilla status effect icons
+## The game's own HUD
 
-Top-right elements move down while the game's status effect icons are showing, so the two don't overlap.
-Show Vanilla Status Effects in HudRendererLib's config editor hides the icons for every mod, and top-right elements then stay where they are.
+An element that touches the game's scoreboard moves to its left. One that touches the status effect icons, a boss bar or the demo's remaining time moves below it, and the elements under it move too. Avoid Vanilla HUD in HudRendererLib's config editor turns this off. A custom element takes part when it gets its place from `HudRenderer.getPosX(...)` and `HudRenderer.getPosY(...)` and reports its bounds.
+
+Show Vanilla Status Effects hides the icons for every mod.
 
 A mod that draws its own status effect display can hide the vanilla icons only while that display is on:
 

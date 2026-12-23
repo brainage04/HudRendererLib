@@ -9,6 +9,11 @@ import me.shedaniel.autoconfig.annotation.ConfigEntry;
 public class CoreSettings {
     @ConfigEntry.Gui.Excluded public transient int elementId = CoreSettingsIdAssigner.nextId();
 
+    /** How far the element is moved out of the way of the game's own HUD in this frame. */
+    @ConfigEntry.Gui.Excluded public transient int shiftX;
+
+    @ConfigEntry.Gui.Excluded public transient int shiftY;
+
     public final String elementName;
 
     public boolean enabled;
@@ -35,6 +40,24 @@ public class CoreSettings {
             final int y,
             final EnumElementAnchor elementAnchor,
             final EnumNumberSpacingOverride numberSpacing) {
+        this(
+                elementName,
+                enabled,
+                x,
+                y,
+                elementAnchor,
+                numberSpacing,
+                EnumTextAlignmentOverride.GLOBAL);
+    }
+
+    public CoreSettings(
+            final String elementName,
+            final boolean enabled,
+            final int x,
+            final int y,
+            final EnumElementAnchor elementAnchor,
+            final EnumNumberSpacingOverride numberSpacing,
+            final EnumTextAlignmentOverride textAlignment) {
         this.elementName = elementName;
 
         this.enabled = enabled;
@@ -42,7 +65,7 @@ public class CoreSettings {
         this.y = y;
         this.elementAnchor = elementAnchor;
         this.elementOverrides.numberSpacing = numberSpacing;
-        this.elementOverrides.textAlignment = EnumTextAlignmentOverride.defaultFor(elementAnchor);
+        this.elementOverrides.textAlignment = textAlignment;
     }
 
     /**

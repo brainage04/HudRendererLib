@@ -30,7 +30,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import me.shedaniel.autoconfig.AutoConfig;
@@ -43,13 +46,22 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.LerpingBossEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
+import net.minecraft.network.protocol.game.ClientboundBossEventPacket;
+import net.minecraft.world.BossEvent;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.scores.DisplaySlot;
+import net.minecraft.world.scores.Objective;
+import net.minecraft.world.scores.ScoreHolder;
+import net.minecraft.world.scores.criteria.ObjectiveCriteria;
 
 public final class HudClientScenarios {
     public interface IDriver {
@@ -77,6 +89,17 @@ public final class HudClientScenarios {
     private static int probeHeight = PROBE_HEIGHT;
     private static boolean probeIgnoresPadding;
     private static final boolean[] HIDE_EFFECTS = {false};
+
+    private static final int EFFECT_TICKS = 2000;
+
+    // Hud.java:491-515 and 680-722, BossHealthOverlay.java:57-76 (26.3)
+    private static final int EFFECT_ROW_BOTTOM = 25;
+    private static final int EFFECT_ROWS_BOTTOM = 51;
+    private static final int BOSS_BAR_BOTTOM = 17;
+    private static final int BOSS_BAR_HEIGHT = 19;
+    private static final int SCOREBOARD_PADDING = 5;
+    private static final String WIDEST_SCORE = "Player number A: 100";
+    private static final String OBJECTIVE = "scores";
 
     private HudClientScenarios() {}
 
@@ -155,6 +178,7 @@ public final class HudClientScenarios {
             oversizedDrags(driver);
             missingElementName(driver);
             statusEffects(driver);
+            vanillaHud(driver);
             System.out.println(
                     "HUD_CLIENT_SCENARIOS_PASS: registration/order, F1, enabled, commands/keys, editor, mouse buttons, resize, modifier keys, save/undo, text wrapping, number spacing, text alignment, padded/unpadded anchor cycles, status effects");
         } finally {
@@ -650,12 +674,20 @@ public final class HudClientScenarios {
                                     wide - list,
                                     wide));
 
+                    settings.elementOverrides.textAlignment = EnumTextAlignmentOverride.GLOBAL;
+                    ConfigUtils.getConfig().textAlignment = EnumTextAlignment.AUTOMATIC;
+                    final Map<EnumElementAnchor, EnumTextAlignment> sides =
+                            new EnumMap<>(EnumElementAnchor.class);
+                    for (EnumElementAnchor anchor : EnumElementAnchor.values()) {
+                        settings.elementAnchor = anchor;
+                        sides.put(anchor, HudRendererLib.getTextAlignment(settings));
+                    }
                     check(
-                            new CoreSettings("Middle", true, 0, 0, EnumElementAnchor.CENTER)
-                                            .elementOverrides
-                                            .textAlignment
-                                    == EnumTextAlignmentOverride.CENTER,
-                            "An element in the middle of the screen must be centred");
+                            sides.get(EnumElementAnchor.BOTTOM_LEFT) == EnumTextAlignment.LEFT
+                                    && sides.get(EnumElementAnchor.TOP) == EnumTextAlignment.CENTER
+                                    && sides.get(EnumElementAnchor.TOP_RIGHT)
+                                            == EnumTextAlignment.RIGHT,
+                            "Automatic must be the side of the anchor, was " + sides);
                 });
     }
 
@@ -1054,55 +1086,189 @@ public final class HudClientScenarios {
                 client -> {
                     final var config = ConfigUtils.getConfig();
                     final boolean show = config.showVanillaStatusEffects;
-                    final boolean adjust = config.adjustTopRightElementsWithStatusEffects;
-                    final int amount = config.adjustTopRightElementsWithStatusEffectsAmount;
                     try {
                         config.showVanillaStatusEffects = true;
-                        config.adjustTopRightElementsWithStatusEffects = true;
-                        config.adjustTopRightElementsWithStatusEffectsAmount = 21;
-                        final CoreSettings settings =
-                                new CoreSettings(
-                                        "Effect offset", true, 0, 0, EnumElementAnchor.TOP_RIGHT);
-                        final int base = HudRenderer.getPosY(settings, 16);
-                        client.player.addEffect(
-                                new MobEffectInstance(
-                                        MobEffects.SPEED, 200, 0, false, false, true));
-                        check(
-                                HudRenderer.getPosY(settings, 16) == base + 21,
-                                "Visible effect icons must shift top-right elements");
-                        config.adjustTopRightElementsWithStatusEffectsAmount = -21;
-                        check(
-                                HudRenderer.getPosY(settings, 16) == base,
-                                "A negative effect icon amount must not lift top-right elements");
-                        config.adjustTopRightElementsWithStatusEffectsAmount = 21;
                         HIDE_EFFECTS[0] = true;
                         check(
                                 HudRendererLib.shouldHideVanillaStatusEffects(),
                                 "A registered hider must hide vanilla status effects");
-                        check(
-                                HudRenderer.getPosY(settings, 16) == base,
-                                "Hidden effect icons must not shift top-right elements");
                         HIDE_EFFECTS[0] = false;
                         config.showVanillaStatusEffects = false;
                         check(
                                 HudRendererLib.shouldHideVanillaStatusEffects(),
                                 "Global toggle must hide vanilla status effects");
-                        check(
-                                HudRenderer.getPosY(settings, 16) == base,
-                                "Global hidden icons must not shift elements");
-                        config.showVanillaStatusEffects = true;
-                        config.adjustTopRightElementsWithStatusEffects = false;
-                        check(
-                                HudRenderer.getPosY(settings, 16) == base,
-                                "Disabled adjustment must leave elements in place");
                     } finally {
                         HIDE_EFFECTS[0] = false;
                         config.showVanillaStatusEffects = show;
-                        config.adjustTopRightElementsWithStatusEffects = adjust;
-                        config.adjustTopRightElementsWithStatusEffectsAmount = amount;
-                        client.player.removeEffect(MobEffects.SPEED);
                     }
                 });
+    }
+
+    /** The top right pair of elements, and what the game draws there. */
+    private static void vanillaHud(final IDriver driver) {
+        driver.onClient(
+                _ -> {
+                    place(TEXT.getElementConfig().getCoreSettings(), -5, 5);
+                    place(PADDED.getElementConfig().getCoreSettings(), -5, 45);
+                });
+        assertPlaces(driver, "no vanilla HUD", 0, 0);
+
+        driver.onClient(client -> addEffects(client, MobEffects.SPEED, MobEffects.LUCK));
+        assertPlaces(driver, "a row of effects", 0, EFFECT_ROW_BOTTOM - 5);
+        driver.onClient(client -> addEffects(client, MobEffects.POISON));
+        assertPlaces(driver, "two rows of effects", 0, EFFECT_ROWS_BOTTOM - 5);
+
+        driver.onClient(_ -> HIDE_EFFECTS[0] = true);
+        assertPlaces(driver, "hidden effects", 0, 0);
+        driver.onClient(
+                _ -> {
+                    HIDE_EFFECTS[0] = false;
+                    ConfigUtils.getConfig().avoidVanillaHud = false;
+                });
+        assertPlaces(driver, "Avoid Vanilla HUD off", 0, 0);
+        driver.onClient(
+                client -> {
+                    ConfigUtils.getConfig().avoidVanillaHud = true;
+                    client.setScreenAndShow(new HudElementEditor());
+                });
+        assertPlaces(driver, "the editor", 0, 0);
+        driver.onClient(
+                client -> {
+                    ((HudElementEditor) client.gui.screen()).closeWithoutSaving();
+                    client.player.removeAllEffects();
+                });
+        assertPlaces(driver, "no effects again", 0, 0);
+
+        final List<BossEvent> bosses = new ArrayList<>();
+        driver.onClient(
+                _ -> {
+                    final CoreSettings text = TEXT.getElementConfig().getCoreSettings();
+                    text.elementAnchor = EnumElementAnchor.TOP;
+                    text.x = 0;
+                });
+        driver.onClient(client -> addBoss(client, bosses));
+        assertPlaces(driver, "one boss bar", 0, BOSS_BAR_BOTTOM - 5);
+        driver.onClient(
+                client -> {
+                    for (int i = 0; i < 3; i++) {
+                        addBoss(client, bosses);
+                    }
+                });
+        assertPlaces(driver, "four boss bars", 0, BOSS_BAR_BOTTOM + 3 * BOSS_BAR_HEIGHT - 5);
+        driver.onClient(
+                client -> {
+                    for (BossEvent boss : bosses) {
+                        client.gui
+                                .hud
+                                .getBossOverlay()
+                                .update(ClientboundBossEventPacket.createRemovePacket(boss.getId()));
+                    }
+                    final CoreSettings text = TEXT.getElementConfig().getCoreSettings();
+                    text.elementAnchor = EnumElementAnchor.TOP_RIGHT;
+                    text.x = -5;
+                    text.y = HudRenderer.getScaledHeight() / 2 - 20;
+                    PADDED.getElementConfig().getCoreSettings().y = 5;
+                    showScoreboard(client);
+                });
+        // one unit of the screen is free on the right of the scoreboard's background
+        final int[] scoreboard = new int[1];
+        driver.onClient(
+                client ->
+                        scoreboard[0] =
+                                client.font.width(WIDEST_SCORE) + SCOREBOARD_PADDING);
+        assertPlaces(driver, "a scoreboard", 5 - scoreboard[0], 0);
+        driver.onClient(
+                client -> {
+                    final var scores = client.level.getScoreboard();
+                    scores.removeObjective(scores.getObjective(OBJECTIVE));
+                });
+        assertPlaces(driver, "no scoreboard", 0, 0);
+    }
+
+    private static void place(final CoreSettings settings, final int x, final int y) {
+        settings.enabled = true;
+        settings.elementAnchor = EnumElementAnchor.TOP_RIGHT;
+        settings.x = x;
+        settings.y = y;
+    }
+
+    /**
+     * Checks how far the text element is moved, and that the one under it is still clear of it.
+     */
+    private static void assertPlaces(
+            final IDriver driver,
+            final String what,
+            final int shiftX,
+            final int shiftY) {
+        driver.waitTicks(3);
+        driver.onClient(
+                _ -> {
+                    final CoreSettings text = TEXT.getElementConfig().getCoreSettings();
+                    final CoreSettings padded = PADDED.getElementConfig().getCoreSettings();
+                    final ElementCorners top = corners(text);
+                    final ElementCorners bottom = corners(padded);
+                    check(
+                            text.shiftX == shiftX && text.shiftY == shiftY,
+                            "With %s the element must move by %d, %d, moved by %d, %d"
+                                    .formatted(what, shiftX, shiftY, text.shiftX, text.shiftY));
+                    check(
+                            top.right <= bottom.left
+                                    || bottom.right <= top.left
+                                    || top.bottom <= bottom.top
+                                    || bottom.bottom <= top.top,
+                            "With " + what + " the elements must stay apart");
+                    check(
+                            shiftX != 0 || shiftY != 0 || padded.shiftX == 0 && padded.shiftY == 0,
+                            "With " + what + " nothing may move");
+                });
+    }
+
+    private static ElementCorners corners(final CoreSettings settings) {
+        return HudElementEditor.CORE_SETTINGS_ELEMENTS.get(settings.elementId).corners;
+    }
+
+    @SafeVarargs
+    private static void addEffects(final Minecraft client, final Holder<MobEffect>... effects) {
+        for (Holder<MobEffect> effect : effects) {
+            client.player.addEffect(
+                    new MobEffectInstance(effect, EFFECT_TICKS, 0, false, false, true));
+        }
+    }
+
+    private static void addBoss(final Minecraft client, final List<BossEvent> bosses) {
+        final BossEvent boss =
+                new LerpingBossEvent(
+                        UUID.randomUUID(),
+                        Component.literal("Boss"),
+                        1,
+                        BossEvent.BossBarColor.PINK,
+                        BossEvent.BossBarOverlay.PROGRESS,
+                        false,
+                        false,
+                        false);
+        bosses.add(boss);
+        client.gui
+                .hud
+                .getBossOverlay()
+                .update(ClientboundBossEventPacket.createAddPacket(boss));
+    }
+
+    private static void showScoreboard(final Minecraft client) {
+        final var scores = client.level.getScoreboard();
+        final Objective objective =
+                scores.addObjective(
+                        OBJECTIVE,
+                        ObjectiveCriteria.DUMMY,
+                        Component.literal("Scores"),
+                        ObjectiveCriteria.RenderType.INTEGER,
+                        false,
+                        null);
+        for (int i = 0; i < 15; i++) {
+            scores.getOrCreatePlayerScore(
+                            ScoreHolder.forNameOnly("Player number " + (char) ('A' + i)), objective)
+                    .set(100);
+        }
+        scores.setDisplayObjective(DisplaySlot.SIDEBAR, objective);
     }
 
     private static void assertRendering(

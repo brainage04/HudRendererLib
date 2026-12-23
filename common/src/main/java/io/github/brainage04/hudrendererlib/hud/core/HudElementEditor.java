@@ -11,6 +11,7 @@ import io.github.brainage04.hudrendererlib.config.core.EnumElementAnchor;
 import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
 import io.github.brainage04.hudrendererlib.util.ConfigUtils;
 import io.github.brainage04.hudrendererlib.util.TextList;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -43,6 +44,9 @@ public class HudElementEditor extends Screen {
     private static final int HIGHLIGHT_COLOUR = 0x7fffffff;
     public static final Map<Integer, CoreSettingsElement> CORE_SETTINGS_ELEMENTS = new HashMap<>();
 
+    /** The same elements, to go through without an iterator in every frame. */
+    static final List<CoreSettingsElement> ELEMENTS = new ArrayList<>();
+
     static {
         populateCoreSettingsElements();
     }
@@ -68,6 +72,7 @@ public class HudElementEditor extends Screen {
 
     public static void populateCoreSettingsElements() {
         CORE_SETTINGS_ELEMENTS.clear();
+        ELEMENTS.clear();
 
         for (ICoreHudElement<? extends ICoreSettingsContainer> coreHudElement :
                 HudRenderer.REGISTERED_ELEMENTS) {
@@ -75,8 +80,10 @@ public class HudElementEditor extends Screen {
             if (settings == null) {
                 continue;
             }
-            CORE_SETTINGS_ELEMENTS.put(
-                    settings.elementId, new CoreSettingsElement(new ElementCorners(), settings));
+            final CoreSettingsElement element =
+                    new CoreSettingsElement(new ElementCorners(), settings);
+            CORE_SETTINGS_ELEMENTS.put(settings.elementId, element);
+            ELEMENTS.add(element);
         }
     }
 

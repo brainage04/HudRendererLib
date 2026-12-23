@@ -69,6 +69,7 @@ public final class NumberLines {
         private Style style = Style.EMPTY;
 
         private @Nullable Component label;
+        private @Nullable String widestLabel;
 
         /** Everything after the label. */
         private MutableComponent built;
@@ -92,6 +93,12 @@ public final class NumberLines {
         public Line label(final Component text) {
             this.label = text;
             return this;
+        }
+
+        /** A label that often changes its width: its line always has room for {@code widest}. */
+        public Line label(final String text, final String widest) {
+            this.widestLabel = widest;
+            return this.label(text);
         }
 
         private int labelWidth(final Font font) {
@@ -169,29 +176,30 @@ public final class NumberLines {
         this.replaced.clear();
     }
 
-    public TextList build() {
+    /** The width of the lines, so that several elements can share the largest of theirs. */
+    public int width() {
         final Font font = Minecraft.getInstance().font;
-        final EnumNumberSpacing spacing = HudRendererLib.getNumberSpacing(this.settings);
-        if (spacing != EnumNumberSpacing.OFF) {
-            // a later line can outgrow the room that it shares with an earlier one
-            for (Line line : this.lines) {
-                for (int i = 0; i < line.values.size(); i++) {
-                    this.widestValue(font, line, i);
-                }
-            }
-        }
-        for (Line line : this.lines) {
-            this.join(line, font, spacing);
-        }
+        this.join(font);
+        return this.width(font, HudRendererLib.getTextAlignment(this.settings));
+    }
+
+    public TextList build() {
+        return this.build(0);
+    }
+
+    /** Builds lines that are at least {@code leastWidth} wide. */
+    public TextList build(final int leastWidth) {
+        final Font font = Minecraft.getInstance().font;
+        this.join(font);
         final EnumTextAlignment alignment = HudRendererLib.getTextAlignment(this.settings);
-        final int width = this.width(font, alignment);
+        final int width = Math.max(leastWidth, this.width(font, alignment));
         final TextList list = new TextList();
         // every line takes the whole width, so the renderer has nothing left to align or to round
         for (Line line : this.lines) {
             final int spare = width - line.labelWidth(font) - font.width(line.built);
             final int before =
                     switch (alignment) {
-                        case EDGES, LEFT -> 0;
+                        case AUTOMATIC, EDGES, LEFT -> 0;
                         case CENTER -> spare / 2;
                         case RIGHT -> spare;
                     };
@@ -208,9 +216,27 @@ public final class NumberLines {
         return list;
     }
 
+    private void join(final Font font) {
+        final EnumNumberSpacing spacing = HudRendererLib.getNumberSpacing(this.settings);
+        if (spacing != EnumNumberSpacing.OFF) {
+            // a later line can outgrow the room that it shares with an earlier one
+            for (Line line : this.lines) {
+                for (int i = 0; i < line.values.size(); i++) {
+                    this.widestValue(font, line, i);
+                }
+            }
+        }
+        for (Line line : this.lines) {
+            this.join(line, font, spacing);
+        }
+    }
+
     private void join(final Line line, final Font font, final EnumNumberSpacing spacing) {
         line.built = Component.empty();
         line.room = 0;
+        if (spacing != EnumNumberSpacing.OFF && line.widestLabel != null) {
+            line.room = Math.max(0, font.width(line.widestLabel) - line.labelWidth(font));
+        }
         for (int i = 0; i < line.values.size(); i++) {
             final Value value = line.values.get(i);
             String shown = value.text;
