@@ -1130,9 +1130,9 @@ public final class HudClientScenarios {
         assertPlaces(driver, "no vanilla HUD", 0, 0);
 
         driver.onClient(client -> addEffects(client, MobEffects.SPEED, MobEffects.LUCK));
-        assertPlaces(driver, "a row of effects", 0, EFFECT_ROW_BOTTOM - 5);
+        assertPlaces(driver, "a row of effects", 0, EFFECT_ROW_BOTTOM);
         driver.onClient(client -> addEffects(client, MobEffects.POISON));
-        assertPlaces(driver, "two rows of effects", 0, EFFECT_ROWS_BOTTOM - 5);
+        assertPlaces(driver, "two rows of effects", 0, EFFECT_ROWS_BOTTOM);
 
         driver.onClient(_ -> HIDE_EFFECTS[0] = true);
         assertPlaces(driver, "hidden effects", 0, 0);
@@ -1167,14 +1167,14 @@ public final class HudClientScenarios {
                     text.x = 0;
                 });
         driver.onClient(client -> addBoss(client, bosses));
-        assertPlaces(driver, "one boss bar", 0, BOSS_BAR_BOTTOM - 5);
+        assertPlaces(driver, "one boss bar", 0, BOSS_BAR_BOTTOM);
         driver.onClient(
                 client -> {
                     for (int i = 0; i < 3; i++) {
                         addBoss(client, bosses);
                     }
                 });
-        assertPlaces(driver, "four boss bars", 0, BOSS_BAR_BOTTOM + 3 * BOSS_BAR_HEIGHT - 5);
+        assertPlaces(driver, "four boss bars", 0, BOSS_BAR_BOTTOM + 3 * BOSS_BAR_HEIGHT);
         driver.onClient(
                 client -> {
                     for (BossEvent boss : bosses) {
@@ -1197,7 +1197,7 @@ public final class HudClientScenarios {
         final int[] scoreboard = new int[1];
         driver.onClient(
                 client -> scoreboard[0] = client.font.width(WIDEST_SCORE) + SCOREBOARD_PADDING);
-        assertPlaces(driver, "a scoreboard", 5 - scoreboard[0], 0);
+        assertPlaces(driver, "a scoreboard", -scoreboard[0], 0);
         blockAtBottom(driver);
         driver.onClient(
                 client -> {
@@ -1256,7 +1256,10 @@ public final class HudClientScenarios {
         settings.y = y;
     }
 
-    /** Checks how far the text element is moved, and that the one under it is still clear of it. */
+    /**
+     * Checks how far the text element is moved, which starts the margin away from the edge and ends
+     * the margin away from what the game draws, and that the one under it is still clear of it.
+     */
     private static void assertPlaces(
             final IDriver driver, final String what, final int shiftX, final int shiftY) {
         driver.waitTicks(3);
