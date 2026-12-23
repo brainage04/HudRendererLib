@@ -517,7 +517,8 @@ public final class HudClientScenarios {
                         final int before =
                                 client.font.width(
                                         Component.literal(text.substring(0, text.indexOf('X')))
-                                                .withStyle(line.getSiblings().getFirst().getStyle()));
+                                                .withStyle(
+                                                        line.getSiblings().getFirst().getStyle()));
                         check(
                                 spare > 0 && spare == 2 * before,
                                 "Center must leave as much room before a line as behind it, not %d of %d"
@@ -531,7 +532,12 @@ public final class HudClientScenarios {
                         narrow.line("narrow").label("X: ").value("7.5", "000.0");
                         final Component line = narrow.build().getFirst();
                         check(
-                                client.font.split(line, settings.elementOverrides.maxWidth.value)
+                                client.font
+                                                        .split(
+                                                                line,
+                                                                settings.elementOverrides
+                                                                        .maxWidth
+                                                                        .value)
                                                         .size()
                                                 == 1
                                         && line.getString()
