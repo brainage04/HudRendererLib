@@ -63,7 +63,7 @@ public final class NumberLines {
 
         private Style style = Style.EMPTY;
 
-        private final MutableComponent built = Component.empty();
+        private MutableComponent built;
 
         /** Where the last value placed so far ends. */
         private int end;
@@ -137,11 +137,22 @@ public final class NumberLines {
         return line;
     }
 
+    public int size() {
+        return this.lines.size();
+    }
+
+    /** Drops the lines from {@code size} on, so that the columns only fit the lines before it. */
+    public void truncate(final int size) {
+        this.lines.subList(size, this.lines.size()).clear();
+    }
+
     public TextList build() {
         final Font font = Minecraft.getInstance().font;
         final EnumNumberSpacing spacing = HudRendererLib.getNumberSpacing(this.settings);
         final Map<String, List<Line>> tables = new HashMap<>();
         for (Line line : this.lines) {
+            line.built = Component.empty();
+            line.end = 0;
             if (spacing == EnumNumberSpacing.OFF) {
                 for (int i = 0; i < line.values.size(); i++) {
                     line.place(i, line.values.get(i).text, 0);

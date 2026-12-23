@@ -476,6 +476,16 @@ public final class HudClientScenarios {
                     check(
                             numbers(settings).get(1).equals("Tea: 3"),
                             "An element that is off must not follow the global setting");
+                    settings.elementOverrides.numberSpacing = EnumNumberSpacingOverride.SPACES;
+                    final NumberLines counts = new NumberLines(settings);
+                    counts.line("counts").text("Tea: ").value("3");
+                    counts.line("counts").text("Golden Carrots: ").value("120");
+                    counts.build();
+                    counts.truncate(1);
+                    check(
+                            client.font.width(counts.build().getFirst())
+                                    == client.font.width("Tea: 3"),
+                            "Dropped lines must not widen the columns of the others");
                     global.numberSpacing = EnumNumberSpacing.OFF;
                 });
     }
