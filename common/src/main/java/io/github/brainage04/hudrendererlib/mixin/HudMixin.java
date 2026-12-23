@@ -14,6 +14,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.HumanoidArm;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
@@ -21,6 +22,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Hud.class)
 public class HudMixin {
+    // Hud.java:615-624 (26.3): where the attack indicator is, from the middle and the bottom
+    @Unique private static final int hudrendererlib$INDICATOR_LEFT = 113;
+    @Unique private static final int hudrendererlib$INDICATOR_RIGHT = 97;
+    @Unique private static final int hudrendererlib$INDICATOR_BOTTOM = 20;
+    @Unique private static final int hudrendererlib$INDICATOR_SIZE = 18;
+
     @Inject(method = "extractEffects", at = @At("HEAD"), cancellable = true)
     private void extractEffects$head(
             final GuiGraphicsExtractor graphics,
@@ -66,14 +73,18 @@ public class HudMixin {
             final CallbackInfo ci) {
         final Options options = Minecraft.getInstance().options;
         if (options.attackIndicator().get() == AttackIndicatorStatus.HOTBAR) {
-            // Hud.java:615-624 (26.3)
             final int middle = graphics.guiWidth() / 2;
             final int left =
                     options.mainHand().get() == HumanoidArm.LEFT
-                            ? middle - 91 - 22
-                            : middle + 91 + 6;
-            final int top = graphics.guiHeight() - 20;
-            VanillaHud.add(VanillaHud.EnumRegion.HOTBAR, left, top, left + 18, top + 18);
+                            ? middle - hudrendererlib$INDICATOR_LEFT
+                            : middle + hudrendererlib$INDICATOR_RIGHT;
+            final int top = graphics.guiHeight() - hudrendererlib$INDICATOR_BOTTOM;
+            VanillaHud.add(
+                    VanillaHud.EnumRegion.HOTBAR,
+                    left,
+                    top,
+                    left + hudrendererlib$INDICATOR_SIZE,
+                    top + hudrendererlib$INDICATOR_SIZE);
         }
     }
 
