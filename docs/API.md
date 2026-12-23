@@ -239,13 +239,23 @@ Number Spacing is off and Text Alignment is Automatic by default. To give an ele
 
 To make several elements equally wide, pass the largest of their `NumberLines.width()` to `build(...)`.
 
+Players can hide the name of a line and change the gap behind it when the element lists that line in its settings, by the name in `line(...)`:
+
+```java
+coreSettings.elementOverrides.lines
+        .with("counts")
+        .with("position", true, 1); // the name is shown, with one space behind it
+```
+
+Your mod provides the translation `...coreSettings.elementOverrides.lines.<name>` for each.
+
 `HudRenderer.renderElement(...)` places plain lines by the same setting. In a custom layout, `HudRenderer.alignContentX(...)` gives the X coordinate for content that is narrower than its element.
 
 Your mod provides the translations `...coreSettings.elementOverrides.numberSpacing` and `...textAlignment`, both with a `.@Tooltip`, as for the other overrides.
 
 ## The game's own HUD
 
-An element that touches the game's scoreboard moves to its left. One that touches the status effect icons, a boss bar or the demo's remaining time moves below it, and the elements under it move too. An element that would end on the hotbar or outside the screen is not drawn for that time. Avoid Vanilla HUD in HudRendererLib's config editor turns this off. A custom element takes part when it gets its place from `HudRenderer.getPosX(...)` and `HudRenderer.getPosY(...)` and reports its bounds.
+An element that is closer than the screen margin to the game's status effect icons, a boss bar, the scoreboard or the demo's remaining time moves to the nearest free place. Elements with the same anchor that lie directly below each other move as one block. Those that find no place are not drawn for that time. Avoid Vanilla HUD in HudRendererLib's config editor turns this off. A custom element takes part when it gets its place from `HudRenderer.getPosX(...)` and `HudRenderer.getPosY(...)` and reports its bounds.
 
 Show Vanilla Status Effects hides the icons for every mod.
 

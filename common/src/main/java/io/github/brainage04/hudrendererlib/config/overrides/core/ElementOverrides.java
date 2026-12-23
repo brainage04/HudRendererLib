@@ -2,6 +2,7 @@ package io.github.brainage04.hudrendererlib.config.overrides.core;
 
 import io.github.brainage04.hudrendererlib.HudRendererLib;
 import io.github.brainage04.hudrendererlib.config.overrides.custom.ColourOverride;
+import io.github.brainage04.hudrendererlib.config.overrides.custom.LineSettings;
 import io.github.brainage04.hudrendererlib.config.overrides.custom.OpacityOverride;
 import me.shedaniel.autoconfig.annotation.ConfigEntry;
 import org.jetbrains.annotations.Nullable;
@@ -32,11 +33,15 @@ public class ElementOverrides {
 
     @ConfigEntry.Gui.Tooltip public @Nullable EnumTextAlignmentOverride textAlignment;
 
+    /** The lines that the element lists for its own settings. */
+    public LineSettings lines = new LineSettings();
+
     public boolean isComplete() {
         return this.padding != null
                 && this.maxWidth != null
                 && this.textShadows != null
                 && this.textColour != null
-                && this.backdropOpacity != null;
+                && this.backdropOpacity != null
+                && this.lines != null;
     }
 }

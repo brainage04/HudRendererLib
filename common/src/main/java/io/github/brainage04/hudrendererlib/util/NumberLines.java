@@ -4,6 +4,7 @@ import io.github.brainage04.hudrendererlib.HudRendererLib;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
 import io.github.brainage04.hudrendererlib.config.core.EnumNumberSpacing;
 import io.github.brainage04.hudrendererlib.config.core.EnumTextAlignment;
+import io.github.brainage04.hudrendererlib.config.overrides.custom.LineSettings;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -74,6 +75,11 @@ public final class NumberLines {
         /** Everything after the label. */
         private MutableComponent built;
 
+        private boolean showsLabel = true;
+
+        /** The spaces behind the label, or 0 for what the text alignment gives. */
+        private int gap;
+
         /** How much wider the line is with its widest values. */
         private int room;
 
@@ -101,8 +107,13 @@ public final class NumberLines {
             return this.label(text);
         }
 
+        /** The label, unless the player hides the names of these lines. */
+        private @Nullable Component name() {
+            return this.showsLabel ? this.label : null;
+        }
+
         private int labelWidth(final Font font) {
-            return this.label == null ? 0 : font.width(this.label);
+            return this.name() == null ? 0 : font.width(this.name());
         }
 
         public Line text(final String text) {
@@ -196,20 +207,22 @@ public final class NumberLines {
         final TextList list = new TextList();
         // every line takes the whole width, so the renderer has nothing left to align or to round
         for (Line line : this.lines) {
-            final int spare = width - line.labelWidth(font) - font.width(line.built);
+            final int gap = line.gap == 0 ? 0 : font.width(" ") * (line.gap - 1);
+            final int spare = width - line.labelWidth(font) - gap - font.width(line.built);
             final int before =
                     switch (alignment) {
                         case AUTOMATIC, EDGES, LEFT -> 0;
                         case CENTER -> spare / 2;
                         case RIGHT -> spare;
                     };
-            final boolean apart = alignment == EnumTextAlignment.EDGES && line.label != null;
+            final boolean apart =
+                    alignment == EnumTextAlignment.EDGES && line.name() != null && line.gap == 0;
             final MutableComponent joined = Component.empty().append(spacing(before));
-            if (line.label != null) {
-                joined.append(line.label);
+            if (line.name() != null) {
+                joined.append(line.name());
             }
             list.add(
-                    joined.append(spacing(apart ? spare : 0))
+                    joined.append(spacing(apart ? spare : gap))
                             .append(line.built)
                             .append(spacing(apart ? 0 : spare - before)));
         }
@@ -232,9 +245,12 @@ public final class NumberLines {
     }
 
     private void join(final Line line, final Font font, final EnumNumberSpacing spacing) {
+        final LineSettings lineSettings = this.settings.elementOverrides.lines;
         line.built = Component.empty();
         line.room = 0;
-        if (spacing != EnumNumberSpacing.OFF && line.widestLabel != null) {
+        line.showsLabel = lineSettings.showsName(line.name);
+        line.gap = line.name() == null ? 0 : lineSettings.gap(line.name);
+        if (spacing != EnumNumberSpacing.OFF && line.widestLabel != null && line.showsLabel) {
             line.room = Math.max(0, font.width(line.widestLabel) - line.labelWidth(font));
         }
         for (int i = 0; i < line.values.size(); i++) {
@@ -265,13 +281,14 @@ public final class NumberLines {
                 alignment == EnumTextAlignment.EDGES ? font.width(" ") * (EDGE_GAP_SPACES - 1) : 0;
         int width = 0;
         for (Line line : this.lines) {
+            final int ownGap =
+                    line.gap == 0
+                            ? line.name() == null ? 0 : gap
+                            : font.width(" ") * (line.gap - 1);
             width =
                     Math.max(
                             width,
-                            line.labelWidth(font)
-                                    + (line.label == null ? 0 : gap)
-                                    + font.width(line.built)
-                                    + line.room);
+                            line.labelWidth(font) + ownGap + font.width(line.built) + line.room);
         }
         final int maxWidth = HudRendererLib.getMaxWidth(this.settings);
         return maxWidth > 0 ? Math.min(width, maxWidth) : width;

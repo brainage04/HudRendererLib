@@ -32,7 +32,7 @@ The config editor controls the screen margin, element padding, maximum text widt
 
 Number Spacing keeps an element as wide as its longest numbers need, with empty space or with leading zeros. Text Alignment puts the name and the value of each line at both edges of the element, or together on one side. Automatic is both edges for lists of names and values, and otherwise the side of the screen that the element is anchored to. Both can also be set for one element.
 
-Show Vanilla Status Effects controls the game's status effect icons. Avoid Vanilla HUD moves elements that touch the game's own HUD: to the left of the scoreboard, and below status effects, boss bars and the demo's remaining time.
+Show Vanilla Status Effects controls the game's status effect icons. Avoid Vanilla HUD moves elements away from the game's own HUD, to the nearest place that keeps the screen margin.
 
 A mod that draws its own status effect display can hide the vanilla icons only while that display is on.
 

@@ -9,6 +9,7 @@ import io.github.brainage04.hudrendererlib.config.core.HudRendererLibConfig;
 import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
 import io.github.brainage04.hudrendererlib.config.overrides.core.EnumNumberSpacingOverride;
 import io.github.brainage04.hudrendererlib.config.overrides.core.EnumTextAlignmentOverride;
+import io.github.brainage04.hudrendererlib.config.overrides.custom.LineSettingsGui;
 import io.github.brainage04.hudrendererlib.hud.core.HudRenderer;
 import io.github.brainage04.hudrendererlib.hud.core.ICoreHudElement;
 import io.github.brainage04.hudrendererlib.keys.ModKeys;
@@ -87,6 +88,7 @@ public class HudRendererLib {
             final Class<T> configClass, final ConfigSerializer.Factory<T> serializerFactory) {
         AutoConfig.register(configClass, RepairingSerializer.wrap(serializerFactory));
         ConfigUtils.addConfigClass(configClass);
+        LineSettingsGui.register(configClass);
 
         AutoConfig.getConfigHolder(configClass).registerSaveListener(ConfigUtils::onSave);
     }

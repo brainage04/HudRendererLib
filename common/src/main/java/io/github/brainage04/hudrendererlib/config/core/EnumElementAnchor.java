@@ -17,6 +17,10 @@ public enum EnumElementAnchor {
         this.name = name;
     }
 
+    public boolean isBottom() {
+        return this == BOTTOM_LEFT || this == BOTTOM || this == BOTTOM_RIGHT;
+    }
+
     @Override
     public String toString() {
         return this.name;

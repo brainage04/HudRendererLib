@@ -16,5 +16,11 @@
   "text.autoconfig.hudrendererlib.option.textAlignment.@Tooltip": "Where the name and the value of a line go: to both edges, or together to one side. Automatic is both edges for lists, and otherwise the side of the screen that the element is on.",
   "text.autoconfig.hudrendererlib.option.textColour": "Text Colour",
   "text.autoconfig.hudrendererlib.option.textShadows": "Text Shadows",
-  "text.autoconfig.hudrendererlib.title": "HudRendererLib Config Editor"
+  "text.autoconfig.hudrendererlib.title": "HudRendererLib Config Editor",
+  "text.hudrendererlib.line.gap": "Gap",
+  "text.hudrendererlib.line.gap.@Tooltip": "The space between the name and the value. The default follows Text Alignment.",
+  "text.hudrendererlib.line.gap.default": "Default",
+  "text.hudrendererlib.line.gap.spaces": "Spaces: %s",
+  "text.hudrendererlib.line.showName": "Show Name",
+  "text.hudrendererlib.line.title": "Lines"
 }

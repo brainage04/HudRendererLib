@@ -3,6 +3,8 @@ package io.github.brainage04.hudrendererlib.hud.core;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettingsElement;
 import io.github.brainage04.hudrendererlib.config.core.ElementCorners;
+import io.github.brainage04.hudrendererlib.config.core.EnumElementAnchor;
+import io.github.brainage04.hudrendererlib.config.core.HudRendererLibConfig;
 import io.github.brainage04.hudrendererlib.util.ConfigUtils;
 import java.util.ArrayList;
 import java.util.List;
@@ -13,9 +15,9 @@ import net.minecraft.client.Minecraft;
  * BossHealthOverlayMixin} report every rectangle as the game draws it, and the next frame uses
  * them.
  *
- * <p>An element that touches the scoreboard goes to its left, unless it is anchored there, and one
- * that touches anything else goes below it. The elements under or beside a moved one make way for
- * it in turn. One that would end on the hotbar or outside the screen is not drawn.
+ * <p>Elements with the same anchor that lie directly below each other are one block. A block that
+ * is closer to one of those rectangles than the screen margin goes to the nearest free place that
+ * keeps the margin. If there is none for the whole block, its last elements are not drawn.
  */
 public final class VanillaHud {
     public enum EnumRegion {
@@ -52,53 +54,68 @@ public final class VanillaHud {
             this.bottom = newBottom;
         }
 
-        void move(final int x, final int y) {
-            this.left += x;
-            this.right += x;
-            this.top += y;
-            this.bottom += y;
+        void add(
+                final int otherLeft,
+                final int otherTop,
+                final int otherRight,
+                final int otherBottom) {
+            if (this.isEmpty()) {
+                this.set(otherLeft, otherTop, otherRight, otherBottom);
+            } else {
+                this.set(
+                        Math.min(this.left, otherLeft),
+                        Math.min(this.top, otherTop),
+                        Math.max(this.right, otherRight),
+                        Math.max(this.bottom, otherBottom));
+            }
         }
 
-        boolean overlaps(final Box other) {
-            return this.left < other.right
-                    && other.left < this.right
-                    && this.top < other.bottom
-                    && other.top < this.bottom;
+        boolean overlaps(
+                final int otherLeft,
+                final int otherTop,
+                final int otherRight,
+                final int otherBottom) {
+            return this.left < otherRight
+                    && otherLeft < this.right
+                    && this.top < otherBottom
+                    && otherTop < this.bottom;
         }
     }
 
-    /** Where an element is, and in {@code home} where it would be without this class. */
-    private static final class Placed extends Box {
-        private final Box home = new Box();
+    /** An element and where it is without this class. */
+    private static final class Element extends Box {
         private CoreSettings settings;
         private ElementCorners corners;
 
-        boolean isMoved() {
-            return this.left != this.home.left || this.top != this.home.top;
+        /** The first element of its block, or itself. */
+        private Element block;
+
+        /** The bounds of the whole block, in its first element. */
+        private final Box blockBox = new Box();
+
+        private boolean isPlaced;
+
+        /** The crosshair's elements keep their places, and others may be moved over them. */
+        boolean isFixed() {
+            return this.settings.elementAnchor == EnumElementAnchor.CENTER;
         }
 
-        private boolean isOnBarsOrOutside() {
-            final int centre = HudRenderer.getScaledWidth() / 2;
-            final int screenBottom = HudRenderer.getScaledHeight();
-            return this.bottom > screenBottom
-                    || this.bottom > screenBottom - BARS_HEIGHT
-                            && this.left < centre + BARS_WIDTH / 2
-                            && this.right > centre - BARS_WIDTH / 2;
+        boolean comesBefore(final Element other) {
+            return this.top != other.top ? this.top < other.top : this.right > other.right;
         }
 
-        /** The crosshair's elements and those that grow from the bottom keep their places. */
-        boolean makesWay() {
-            return switch (this.settings.elementAnchor) {
-                case CENTER, BOTTOM_LEFT, BOTTOM, BOTTOM_RIGHT -> false;
-                default -> true;
-            };
+        boolean isDirectlyBelow(final Element other, final int margin) {
+            return this.settings.elementAnchor == other.settings.elementAnchor
+                    && this.left < other.right
+                    && other.left < this.right
+                    && this.top >= other.bottom - margin
+                    && this.top <= other.bottom + margin;
         }
+    }
 
-        boolean comesBefore(final Placed other) {
-            return this.home.top != other.home.top
-                    ? this.home.top < other.home.top
-                    : this.home.right > other.home.right;
-        }
+    private static final class Obstacle extends Box {
+        /** The element that is there now, or null for what the game draws. */
+        private Element element;
     }
 
     // The hotbar, the hearts 39 above the bottom and the armour 10 above those (26.3 Hud.java:575,
@@ -106,9 +123,19 @@ public final class VanillaHud {
     private static final int BARS_WIDTH = 182;
     private static final int BARS_HEIGHT = 49;
 
-    private static final List<Placed> PLACED = new ArrayList<>();
-    private static int placedCount;
-    private static boolean isAvoided;
+    /** What stays free below and around the crosshair: the texts of a target or a bobber. */
+    private static final int AIM_WIDTH = 90;
+
+    private static final int AIM_TOP = 20;
+
+    private static final List<Element> ELEMENTS = new ArrayList<>();
+    private static final List<Obstacle> OBSTACLES = new ArrayList<>();
+    private static int elementCount;
+    private static int obstacleCount;
+
+    private static int bestX;
+    private static int bestY;
+    private static boolean hasBest;
 
     private VanillaHud() {}
 
@@ -119,16 +146,7 @@ public final class VanillaHud {
             final int top,
             final int right,
             final int bottom) {
-        final Box box = region.drawing;
-        if (box.isEmpty()) {
-            box.set(left, top, right, bottom);
-        } else {
-            box.set(
-                    Math.min(box.left, left),
-                    Math.min(box.top, top),
-                    Math.max(box.right, right),
-                    Math.max(box.bottom, bottom));
-        }
+        region.drawing.add(left, top, right, bottom);
     }
 
     /** The game puts helpful effects in one row and harmful ones in another. */
@@ -144,9 +162,12 @@ public final class VanillaHud {
                 bottom);
     }
 
-    /** Before the game draws its HUD: moves the elements for what it drew in the last frame. */
+    /** Before the game draws its HUD: places the elements for what it drew in the last frame. */
     public static void startFrame() {
-        boolean isEmpty = true;
+        final HudRendererLibConfig config = ConfigUtils.getConfig();
+        final int margin = config.screenMargin;
+        elementCount = 0;
+        obstacleCount = 0;
         for (EnumRegion region : EnumRegion.ALL) {
             region.drawn.set(
                     region.drawing.left,
@@ -154,13 +175,19 @@ public final class VanillaHud {
                     region.drawing.right,
                     region.drawing.bottom);
             region.drawing.clear();
-            isEmpty &= region.drawn.isEmpty();
+            if (!region.drawn.isEmpty()) {
+                addObstacle(
+                        null,
+                        region.drawn.left - margin,
+                        region.drawn.top - margin,
+                        region.drawn.right + margin,
+                        region.drawn.bottom + margin);
+            }
         }
-        isAvoided =
-                !isEmpty
-                        && ConfigUtils.getConfig().avoidVanillaHud
+        final boolean isAvoided =
+                obstacleCount > 0
+                        && config.avoidVanillaHud
                         && !(Minecraft.getInstance().gui.screen() instanceof HudElementEditor);
-        placedCount = 0;
         for (int i = 0; i < HudElementEditor.ELEMENTS.size(); i++) {
             final CoreSettingsElement element = HudElementEditor.ELEMENTS.get(i);
             final CoreSettings settings = element.coreSettings;
@@ -175,111 +202,227 @@ public final class VanillaHud {
                 settings.hasNoRoom = false;
             }
         }
-        for (int i = 0; i < placedCount; i++) {
-            final Placed placed = PLACED.get(i);
-            makeRoom(placed, i);
-            final CoreSettings settings = placed.settings;
-            final int shiftX = placed.left - placed.home.left;
-            final int shiftY = placed.top - placed.home.top;
-            // an element can get shorter at a new place, so it is drawn there once before this
-            settings.hasNoRoom =
-                    placed.isMoved()
-                            && settings.shiftX == shiftX
-                            && settings.shiftY == shiftY
-                            && placed.isOnBarsOrOutside();
-            settings.shiftX = shiftX;
-            settings.shiftY = shiftY;
-            if (settings.hasNoRoom) {
-                // it is not drawn, so its size stays known from here
-                placed.corners.left = placed.left;
-                placed.corners.top = placed.top;
-                placed.corners.right = placed.right;
-                placed.corners.bottom = placed.bottom;
+        if (elementCount > 0) {
+            findBlocks(margin);
+            placeAll(margin);
+        }
+    }
+
+    private static void addObstacle(
+            final Element element,
+            final int left,
+            final int top,
+            final int right,
+            final int bottom) {
+        if (obstacleCount == OBSTACLES.size()) {
+            OBSTACLES.add(new Obstacle());
+        }
+        final Obstacle obstacle = OBSTACLES.get(obstacleCount);
+        obstacle.element = element;
+        obstacle.set(left, top, right, bottom);
+        obstacleCount++;
+    }
+
+    /** Keeps the elements in order from the top down, and from the right in one row. */
+    private static void insert(final CoreSettingsElement coreSettingsElement) {
+        if (elementCount == ELEMENTS.size()) {
+            ELEMENTS.add(new Element());
+        }
+        final Element element = ELEMENTS.get(elementCount);
+        element.settings = coreSettingsElement.coreSettings;
+        element.corners = coreSettingsElement.corners;
+        element.isPlaced = false;
+        element.set(
+                element.corners.left - element.settings.shiftX,
+                element.corners.top - element.settings.shiftY,
+                element.corners.right - element.settings.shiftX,
+                element.corners.bottom - element.settings.shiftY);
+        int index = elementCount;
+        while (index > 0 && element.comesBefore(ELEMENTS.get(index - 1))) {
+            ELEMENTS.set(index, ELEMENTS.get(index - 1));
+            index--;
+        }
+        ELEMENTS.set(index, element);
+        elementCount++;
+    }
+
+    private static void findBlocks(final int margin) {
+        for (int i = 0; i < elementCount; i++) {
+            final Element element = ELEMENTS.get(i);
+            element.block = element;
+            for (int j = i - 1; j >= 0; j--) {
+                final Element above = ELEMENTS.get(j);
+                if (element.isDirectlyBelow(above, margin)) {
+                    element.block = above.block;
+                    break;
+                }
+            }
+            element.blockBox.clear();
+            element.block.blockBox.add(element.left, element.top, element.right, element.bottom);
+        }
+    }
+
+    /** First the blocks that can stay, then the others from the top down. */
+    private static void placeAll(final int margin) {
+        final int vanillaCount = obstacleCount;
+        for (int i = 0; i < elementCount; i++) {
+            final Element element = ELEMENTS.get(i);
+            if (element.isFixed()) {
+                setPlace(element, 0, 0);
+            } else if (element.settings.elementAnchor.isBottom()
+                    && isFree(element.block.blockBox, 0, 0, vanillaCount)) {
+                setPlace(element, 0, 0);
+            }
+        }
+        for (int i = 0; i < elementCount; i++) {
+            final Element first = ELEMENTS.get(i);
+            if (first.block == first && !first.isPlaced) {
+                placeBlock(first, i, margin);
             }
         }
     }
 
     /**
-     * Where the lowest rectangle ends that the game draws between {@code left} and {@code right},
-     * or 0. An element that grows up from the bottom of the screen can end there.
+     * Leaves out one element after the other, from the end that grows, until the rest has a place.
      */
-    public static int bottomBetween(final int left, final int right) {
-        int bottom = 0;
-        if (isAvoided) {
-            for (EnumRegion region : EnumRegion.ALL) {
-                if (region.drawn.left < right && region.drawn.right > left) {
-                    bottom = Math.max(bottom, region.drawn.bottom);
+    private static void placeBlock(final Element first, final int start, final int margin) {
+        while (!findPlace(first.blockBox, margin)) {
+            Element last = null;
+            first.blockBox.clear();
+            for (int i = start; i < elementCount; i++) {
+                final Element element = ELEMENTS.get(i);
+                if (element.block != first || element.isPlaced) {
+                    continue;
+                }
+                if (last == null) {
+                    last = element;
+                } else if (first.settings.elementAnchor.isBottom()) {
+                    first.blockBox.add(element.left, element.top, element.right, element.bottom);
+                } else {
+                    first.blockBox.add(last.left, last.top, last.right, last.bottom);
+                    last = element;
                 }
             }
-        }
-        return bottom;
-    }
-
-    /** Keeps the elements in order from the top down, and from the right in one row. */
-    private static void insert(final CoreSettingsElement element) {
-        if (placedCount == PLACED.size()) {
-            PLACED.add(new Placed());
-        }
-        final Placed placed = PLACED.get(placedCount);
-        placed.settings = element.coreSettings;
-        placed.corners = element.corners;
-        placed.home.set(
-                element.corners.left - placed.settings.shiftX,
-                element.corners.top - placed.settings.shiftY,
-                element.corners.right - placed.settings.shiftX,
-                element.corners.bottom - placed.settings.shiftY);
-        placed.set(placed.home.left, placed.home.top, placed.home.right, placed.home.bottom);
-        int index = placedCount;
-        while (index > 0 && placed.comesBefore(PLACED.get(index - 1))) {
-            PLACED.set(index, PLACED.get(index - 1));
-            index--;
-        }
-        PLACED.set(index, placed);
-        placedCount++;
-    }
-
-    private static void makeRoom(final Placed placed, final int before) {
-        // every pass moves the element left or down, so it ends at the latest outside the screen
-        while (placed.top < HudRenderer.getScaledHeight()
-                && (leavesRegions(placed)
-                        || placed.makesWay() && leavesElements(placed, before))) {}
-    }
-
-    private static boolean leavesRegions(final Placed placed) {
-        for (EnumRegion region : EnumRegion.ALL) {
-            if (!region.drawn.isEmpty() && placed.overlaps(region.drawn)) {
-                leave(placed, region.drawn, region == EnumRegion.SCOREBOARD);
-                return true;
+            leaveOut(last);
+            if (first.blockBox.isEmpty()) {
+                return;
             }
         }
-        return false;
-    }
-
-    private static boolean leavesElements(final Placed placed, final int before) {
-        for (int i = 0; i < before; i++) {
-            final Placed other = PLACED.get(i);
-            if ((placed.isMoved() || other.isMoved())
-                    && other.makesWay()
-                    && placed.overlaps(other)
-                    && !placed.home.overlaps(other.home)) {
-                leave(placed, other, placed.home.right <= other.home.left);
-                return true;
+        for (int i = start; i < elementCount; i++) {
+            final Element element = ELEMENTS.get(i);
+            if (element.block == first && !element.isPlaced) {
+                setPlace(element, bestX, bestY);
             }
         }
-        return false;
     }
 
-    private static void leave(final Placed placed, final Box box, final boolean toTheLeft) {
-        final int x = box.left - placed.right;
-        final boolean isOnLeftSide =
-                switch (placed.settings.elementAnchor) {
-                    case TOP_LEFT, LEFT, BOTTOM_LEFT -> true;
-                    default -> false;
-                };
-        if (toTheLeft && !isOnLeftSide && placed.left + x >= 0) {
-            placed.move(x, 0);
-        } else {
-            placed.move(0, box.bottom - placed.top);
+    private static void setPlace(final Element element, final int x, final int y) {
+        element.isPlaced = true;
+        element.settings.shiftX = x;
+        element.settings.shiftY = y;
+        element.settings.hasNoRoom = false;
+        if (!element.isFixed()) {
+            addObstacle(
+                    element,
+                    element.left + x,
+                    element.top + y,
+                    element.right + x,
+                    element.bottom + y);
         }
+    }
+
+    private static void leaveOut(final Element element) {
+        element.isPlaced = true;
+        element.settings.shiftX = 0;
+        element.settings.shiftY = 0;
+        element.settings.hasNoRoom = true;
+        // it is not drawn, so its size stays known from here
+        element.corners.left = element.left;
+        element.corners.top = element.top;
+        element.corners.right = element.right;
+        element.corners.bottom = element.bottom;
+    }
+
+    /** Looks for the shortest way to a free place: only edges of obstacles can end it. */
+    private static boolean findPlace(final Box box, final int margin) {
+        hasBest = false;
+        if (isFree(box, 0, 0, obstacleCount)) {
+            bestX = 0;
+            bestY = 0;
+            return true;
+        }
+        for (int i = -1; i < obstacleCount; i++) {
+            if (i < 0) {
+                tryColumns(box, 0, margin);
+            } else {
+                tryColumns(box, OBSTACLES.get(i).left - box.right, margin);
+                tryColumns(box, OBSTACLES.get(i).right - box.left, margin);
+            }
+        }
+        return hasBest;
+    }
+
+    private static void tryColumns(final Box box, final int x, final int margin) {
+        tryPlace(box, x, 0, margin);
+        for (int i = 0; i < obstacleCount; i++) {
+            tryPlace(box, x, OBSTACLES.get(i).top - box.bottom, margin);
+            tryPlace(box, x, OBSTACLES.get(i).bottom - box.top, margin);
+        }
+    }
+
+    private static void tryPlace(final Box box, final int x, final int y, final int margin) {
+        if (hasBest && Math.abs(x) + Math.abs(y) >= Math.abs(bestX) + Math.abs(bestY)) {
+            return;
+        }
+        final int width = HudRenderer.getScaledWidth();
+        final int height = HudRenderer.getScaledHeight();
+        final int left = box.left + x;
+        final int top = box.top + y;
+        final int right = box.right + x;
+        final int bottom = box.bottom + y;
+        if (left < Math.min(margin, box.left)
+                || top < Math.min(margin, box.top)
+                || right > Math.max(width - margin, box.right)
+                || bottom > Math.max(height - margin, box.bottom)
+                || isInTheMiddle(left, top, right, bottom, width, height)
+                || !isFree(box, x, y, obstacleCount)) {
+            return;
+        }
+        hasBest = true;
+        bestX = x;
+        bestY = y;
+    }
+
+    private static boolean isInTheMiddle(
+            final int left,
+            final int top,
+            final int right,
+            final int bottom,
+            final int width,
+            final int height) {
+        final boolean isOnBars =
+                bottom > height - BARS_HEIGHT
+                        && left < (width + BARS_WIDTH) / 2
+                        && right > (width - BARS_WIDTH) / 2;
+        return isOnBars
+                || bottom > height / 2 - AIM_TOP
+                        && left < (width + AIM_WIDTH) / 2
+                        && right > (width - AIM_WIDTH) / 2;
+    }
+
+    private static boolean isFree(final Box box, final int x, final int y, final int count) {
+        for (int i = 0; i < count; i++) {
+            final Obstacle obstacle = OBSTACLES.get(i);
+            // the player may have put two elements over each other
+            final boolean overlapsAnyway =
+                    obstacle.element != null
+                            && obstacle.element.overlaps(box.left, box.top, box.right, box.bottom);
+            if (!overlapsAnyway
+                    && obstacle.overlaps(
+                            box.left + x, box.top + y, box.right + x, box.bottom + y)) {
+                return false;
+            }
+        }
+        return true;
     }
 }
