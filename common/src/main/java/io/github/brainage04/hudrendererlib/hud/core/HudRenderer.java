@@ -62,9 +62,7 @@ public class HudRenderer {
             elementWidth = Math.max(elementWidth, line.width());
         }
 
-        final int posX =
-                getPosX(coreSettings, elementWidth)
-                        + middleShift(coreSettings.elementAnchor, lines.getMiddleShift());
+        final int posX = getPosX(coreSettings, elementWidth);
 
         final ElementCorners corners =
                 setElementBounds(
@@ -75,7 +73,6 @@ public class HudRenderer {
                                 posX + elementWidth,
                                 posY + elementHeight,
                                 coreSettings));
-        corners.middleShift = lines.getMiddleShift();
         renderBackdrop(drawContext, corners, coreSettings);
 
         for (int i = 0; i < wrappedLines.size(); i++) {
@@ -297,18 +294,9 @@ public class HudRenderer {
 
     static int getEditorPosX(final CoreSettings settings, final ElementCorners corners) {
         final int width = corners.right - corners.left;
-        final int posX =
-                corners instanceof PaddedElementCorners
-                        ? settings.x + getXOffsetNoPadding(settings.elementAnchor, width)
-                        : getPosX(settings, width);
-        return posX + middleShift(settings.elementAnchor, corners.middleShift);
-    }
-
-    private static int middleShift(final EnumElementAnchor anchor, final int shift) {
-        return switch (anchor) {
-            case TOP, CENTER, BOTTOM -> shift;
-            default -> 0;
-        };
+        return corners instanceof PaddedElementCorners
+                ? settings.x + getXOffsetNoPadding(settings.elementAnchor, width)
+                : getPosX(settings, width);
     }
 
     static int getEditorPosY(final CoreSettings settings, final ElementCorners corners) {

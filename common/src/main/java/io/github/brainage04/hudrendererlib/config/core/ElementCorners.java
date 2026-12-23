@@ -7,9 +7,6 @@ public class ElementCorners {
     public int right;
     public int bottom;
 
-    /** How far right of its anchored place an element in the middle of the screen is drawn. */
-    public int middleShift;
-
     public ElementCorners() {
         this.left = -1;
         this.top = -1;

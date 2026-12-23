@@ -234,7 +234,7 @@ public TextList getLines() {
 
 Lines with the same name in `line(...)` share their number columns. Add every line of the element to the same `NumberLines`, or the edges will not be those of the widest line.
 
-Number Spacing is off by default. To give an element another default, pass an `EnumNumberSpacingOverride` as the last argument of the `CoreSettings` constructor. Text Alignment is Edges by default, and Center for an element whose default anchor is in the middle of the screen. With Center, an element anchored to the middle of the screen moves sideways so that its names and values meet there. This needs the `TextList` that `NumberLines.build()` returns, not a copy of its lines. A config file from before 2.0.0 gets these defaults too.
+Number Spacing is off by default. To give an element another default, pass an `EnumNumberSpacingOverride` as the last argument of the `CoreSettings` constructor. Text Alignment is Edges by default, and Center for an element whose default anchor is in the middle of the screen. A config file from before 2.0.0 gets these defaults too.
 
 `HudRenderer.renderElement(...)` places plain lines by the same setting. In a custom layout, `HudRenderer.alignContentX(...)` gives the X coordinate for content that is narrower than its element.
 
