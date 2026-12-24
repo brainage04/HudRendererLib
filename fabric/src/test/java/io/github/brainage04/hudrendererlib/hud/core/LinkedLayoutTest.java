@@ -90,6 +90,40 @@ class LinkedLayoutTest {
     }
 
     @Test
+    void aStackIsLinkedAboveAnotherWithAllOfItsElements() {
+        final var last = this.node("a", 50, 10, "b", EnumLinkSide.BELOW);
+        final var first = this.node("b", 60, 20, "c", EnumLinkSide.ABOVE);
+        final var root = this.node("c", EnumElementAnchor.LEFT, 70, 30);
+        this.arrange();
+        // the root is in the middle of the screen, and the others are above it
+        assertBox(root, 5, 90, 75, 120);
+        assertBox(last, 5, 80, 75, 90);
+        assertBox(first, 5, 60, 75, 80);
+    }
+
+    @Test
+    void aStackIsLinkedBelowAnotherWithAllOfItsElements() {
+        final var first = this.node("a", 50, 10, "b", EnumLinkSide.ABOVE);
+        final var last = this.node("b", 60, 20, "c", EnumLinkSide.BELOW);
+        final var root = this.node("c", EnumElementAnchor.TOP_LEFT, 70, 30);
+        this.arrange();
+        assertBox(root, 5, 5, 75, 35);
+        assertBox(first, 5, 35, 75, 45);
+        assertBox(last, 5, 45, 75, 65);
+    }
+
+    @Test
+    void aRowIsLinkedBesideAnotherWithAllOfItsElements() {
+        final var right = this.node("a", 50, 10, "b", EnumLinkSide.RIGHT);
+        final var left = this.node("b", 60, 20, "c", EnumLinkSide.LEFT);
+        final var root = this.node("c", EnumElementAnchor.TOP_RIGHT, 70, 30);
+        this.arrange();
+        assertBox(left, 215, 5, 275, 25);
+        assertBox(right, 275, 5, 325, 15);
+        assertBox(root, 325, 5, 395, 35);
+    }
+
+    @Test
     void theNextElementTakesThePlaceOfOneThatIsNotShown() {
         final var root = this.node("a", EnumElementAnchor.TOP_RIGHT, 50, 20);
         final var below = this.node("b", 60, 30, "a", EnumLinkSide.BELOW);

@@ -171,6 +171,11 @@ public final class LinkedLayout {
             return this.parent != null;
         }
 
+        /** Whether its column hangs on the side of another one. */
+        boolean isBeside() {
+            return this.column != this.root().column;
+        }
+
         /** The first element of the stack that is drawn. */
         Node root() {
             Node root = this;
@@ -314,10 +319,23 @@ public final class LinkedLayout {
         put(node, last, side);
     }
 
+    /**
+     * What hangs on the side of {@code node} that now touches {@code parent} goes in between, so
+     * that both keep their order.
+     */
     private static void put(final Node node, final Node parent, final EnumLinkSide side) {
-        node.parent = parent;
-        node.side = side;
-        parent.children.put(side, node);
+        Node nearest = node;
+        Node next = node.children.remove(side.opposite());
+        while (next != null) {
+            nearest.parent = next;
+            nearest.side = side;
+            next.children.put(side, nearest);
+            nearest = next;
+            next = next.children.remove(side.opposite());
+        }
+        nearest.parent = parent;
+        nearest.side = side;
+        parent.children.put(side, nearest);
     }
 
     private void closeGaps() {
@@ -512,12 +530,13 @@ public final class LinkedLayout {
     private boolean setHeights(final Column column, final int room) {
         int limit = room;
         int leastHeight = 0;
+        boolean isLimited = false;
         for (Node node : column.nodes) {
+            isLimited |= node.limit != Integer.MAX_VALUE;
             limit = Math.min(limit, node.limit);
             node.height = node.leastHeight(node.ownHeight);
             leastHeight += node.height;
         }
-        final boolean isLimited = limit < room;
         if (leastHeight > limit && (column.nodes.size() > 1 || isLimited)) {
             nextToLeaveOut(column).isLeftOut = true;
             return false;

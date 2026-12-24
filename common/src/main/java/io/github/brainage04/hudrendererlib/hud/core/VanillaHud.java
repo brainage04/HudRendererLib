@@ -398,7 +398,7 @@ public final class VanillaHud {
     }
 
     private static void placeBlocks(
-            final boolean isFollower,
+            final boolean areAllAllowed,
             final boolean canStay,
             final int vanillaCount,
             final int margin) {
@@ -406,10 +406,10 @@ public final class VanillaHud {
             final Element first = ELEMENTS.get(i);
             if (first.block == first
                     && !first.isPlaced
-                    && first.node.isFollower() == isFollower
+                    && (areAllAllowed || !first.node.isBeside())
                     && (!canStay || isLinked(first, i) && fits(first, i, 0, 0, vanillaCount))) {
                 placeBlock(first, i, margin);
-                if (isFollower) {
+                if (areAllAllowed) {
                     LAYOUT.keepLeftOut();
                 }
             }

@@ -219,14 +219,14 @@ public class HudElementEditor extends Screen {
         final int height = column == null ? corners.bottom - corners.top : column.height();
         final CoreSettings position = position(element);
         final int margin = getConfig().screenMargin;
-        final int freeX = HudRenderer.getScaledWidth() - width;
-        final int freeY = HudRenderer.getScaledHeight() - height;
-        final int minX = margin - position.elementAnchor.offsetX(freeX);
-        final int minY = margin - position.elementAnchor.offsetY(freeY);
-        position.x =
-                (int) Mth.clamp(this.selectedElementX - deltaX, minX, minX + freeX - margin * 2);
-        position.y =
-                (int) Mth.clamp(this.selectedElementY - deltaY, minY, minY + freeY - margin * 2);
+        final int left = column == null ? corners.left : column.left();
+        final int top = column == null ? corners.top : column.top();
+        final int minX = position.x + margin - left;
+        final int minY = position.y + margin - top;
+        final int freeX = HudRenderer.getScaledWidth() - margin * 2 - width;
+        final int freeY = HudRenderer.getScaledHeight() - margin * 2 - height;
+        position.x = (int) Mth.clamp(this.selectedElementX - deltaX, minX, minX + freeX);
+        position.y = (int) Mth.clamp(this.selectedElementY - deltaY, minY, minY + freeY);
     }
 
     /** The settings with the position of the element, which are those of the first in its stack. */
@@ -745,7 +745,10 @@ public class HudElementEditor extends Screen {
     private TextList details() {
         final TextList lines = new TextList();
         final boolean highlighted = this.highlightedElementIndex != INVALID_ID;
-        final int shown = highlighted ? this.highlightedElementIndex : this.selectedElementIndex;
+        final int shown =
+                highlighted && this.snap == null
+                        ? this.highlightedElementIndex
+                        : this.selectedElementIndex;
         if (shown == INVALID_ID) {
             return lines;
         }
@@ -836,6 +839,7 @@ public class HudElementEditor extends Screen {
         final double mouseY = event.y();
 
         this.selectedElementIndex = this.mouseInElement(mouseX, mouseY);
+        this.snap = null;
 
         if (this.selectedElementIndex != INVALID_ID) {
             this.isDragged = false;
