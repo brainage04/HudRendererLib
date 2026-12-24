@@ -1,7 +1,7 @@
 package io.github.brainage04.hudrendererlib.config.core;
 
 /** The element that another one hangs on. An element without a link has the side NONE. */
-@SuppressWarnings("CanBeFinal")
+@SuppressWarnings("CanBeFinal") // Gson writes the fields
 public class ElementLink {
     /** The {@link CoreSettings#elementName} of the other element. */
     public String element = "";
