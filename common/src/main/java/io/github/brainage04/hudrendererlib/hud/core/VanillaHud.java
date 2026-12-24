@@ -435,10 +435,7 @@ public final class VanillaHud {
         for (int i = 0; i < elementCount; i++) {
             final Element moved = ELEMENTS.get(i);
             if (isIn(moved, column)) {
-                setPlace(
-                        moved,
-                        moved.settings.shiftX,
-                        moved.settings.shiftY + (hasRoom ? y : 0));
+                setPlace(moved, moved.settings.shiftX, moved.settings.shiftY + (hasRoom ? y : 0));
             }
         }
     }
