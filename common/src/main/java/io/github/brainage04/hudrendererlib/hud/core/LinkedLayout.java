@@ -578,7 +578,8 @@ public final class LinkedLayout {
         while (isRaised) {
             isRaised = false;
             for (Node other : this.placed) {
-                if (other.root().origin.settings.elementAnchor.isBottom()
+                if ((other.root().origin.settings.elementAnchor.isBottom()
+                                || other.bottom() >= bottom)
                         && other.left < column.left + column.width
                         && column.left < other.right()
                         && other.top < end

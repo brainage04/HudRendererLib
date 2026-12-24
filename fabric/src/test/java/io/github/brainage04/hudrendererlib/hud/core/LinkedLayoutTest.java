@@ -193,6 +193,14 @@ class LinkedLayoutTest {
         assertBox(middle, 73, 170, 337, 195);
         assertBox(stack, 335, 150, 395, 170);
         assertBox(above, 335, 120, 395, 150);
+        // one from the middle of the screen that was moved down to the bottom
+        middle.hide();
+        final var moved = this.node("d", EnumElementAnchor.CENTER, 50, 20);
+        moved.settings().x = 150;
+        moved.settings().y = 85;
+        this.arrange();
+        assertBox(moved, 325, 175, 375, 195);
+        assertBox(stack, 335, 155, 395, 175);
     }
 
     @Test
