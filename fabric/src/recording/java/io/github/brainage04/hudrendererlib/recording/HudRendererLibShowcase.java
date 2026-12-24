@@ -1,0 +1,416 @@
+package io.github.brainage04.hudrendererlib.recording;
+
+import io.github.brainage04.hudrendererlib.HudRendererLib;
+import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
+import io.github.brainage04.hudrendererlib.config.core.EnumLinkSide;
+import io.github.brainage04.hudrendererlib.config.core.EnumTextStyle;
+import io.github.brainage04.hudrendererlib.hud.core.HudElementEditor;
+import io.github.brainage04.hudrendererlib.hud.core.IBasicCoreHudElement;
+import io.github.brainage04.hudrendererlib.keys.ModKeys;
+import io.github.brainage04.hudrendererlib.util.ConfigUtils;
+import io.github.brainage04.hudrendererlib.config.core.ElementCorners;
+import io.github.brainage04.minecraftmodconventions.ClientGameTestCommands;
+import io.github.brainage04.minecraftmodconventions.ClientGameTestMouse;
+import io.github.brainage04.minecraftmodconventions.ClientGameTestPlayerActions;
+import io.github.brainage04.minecraftmodconventions.ClientGameTestRecorder;
+import io.github.brainage04.minecraftmodconventions.ClientGameTestServers;
+import io.github.brainage04.minecraftmodconventions.ClientGameTestStages;
+import io.github.brainage04.minecraftmodconventions.ClientGameTestWaits;
+import io.github.brainage04.minecraftmodconventions.InputOverlay;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerContext;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.PermissionSet;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.phys.Vec2;
+import net.minecraft.world.phys.Vec3;
+
+/** Films what the library adds to a mod's HUD, in front of snow, where light text is hard to read. */
+@SuppressWarnings("UnstableApiUsage") // Fabric marks its client GameTest API experimental
+public final class HudRendererLibShowcase {
+    private static final Identifier FRAME_COUNTER =
+            Identifier.fromNamespaceAndPath("hudrendererlib", "film_frame_counter");
+
+    /** The flat test world's grass layer (its feet level is one above). */
+    private static final int GROUND = -61;
+
+    private static final Vec3 STAND = new Vec3(0.5D, GROUND + 1, 0.5D);
+    private static final float AHEAD_PITCH = 14.0F;
+    private static final int SNOW_CHUNKS = 5;
+
+    private static final List<String> SCENERY =
+            List.of(
+                    "gamerule advance_time false",
+                    "gamerule advance_weather false",
+                    "gamerule spawn_mobs false",
+                    "gamerule show_advancement_messages false",
+                    "time set noon",
+                    "place template minecraft:igloo/top -3 -60 13",
+                    "place feature minecraft:spruce -9 -60 15",
+                    "place feature minecraft:spruce -13 -60 22",
+                    "place feature minecraft:spruce -6 -60 27",
+                    "place feature minecraft:spruce 2 -60 30",
+                    "place feature minecraft:spruce 9 -60 25",
+                    "place feature minecraft:spruce 10 -60 16",
+                    "place feature minecraft:spruce 17 -60 21",
+                    "place feature minecraft:spruce -20 -60 30",
+                    "place feature minecraft:spruce 20 -60 34",
+                    "place feature minecraft:spruce -14 -60 38",
+                    "place feature minecraft:spruce 6 -60 40");
+
+    private static final int SCORES = 8;
+    private static final int LOAD_TIMEOUT_TICKS = 2400;
+    private static final int TIMEOUT_TICKS = 200;
+    private static final int IDLE_TICKS = 5;
+    private static final int READ_TICKS = 16;
+    private static final int HELP_TICKS = 40;
+    private static final int TURN_TICKS = 13;
+    private static final float GLANCE_DEGREES = 10.0F;
+    private static final double GLANCE_REACH = 10.0D;
+    private static final Vec2 STACK_MOVE = new Vec2(110.0F, -30.0F);
+    private static final Vec2 UNLINK_MOVE = new Vec2(100.0F, 20.0F);
+
+    private static int drawnFrames;
+
+    private final ClientGameTestContext context;
+    private final TestDedicatedServerContext server;
+    private final ScreenMouse mouse;
+
+    private HudRendererLibShowcase(
+            final ClientGameTestContext context, final TestDedicatedServerContext server) {
+        this.context = context;
+        this.server = server;
+        this.mouse = new ScreenMouse(context, () -> drawnFrames);
+    }
+
+    public static void film(final ClientGameTestContext context) {
+        ClientGameTestServers.withDedicatedServer(
+                context,
+                ClientGameTestServers.flatServerProperties(),
+                "HudRendererLib showcase",
+                server -> {
+                    server.runOnServer(HudRendererLibShowcase::buildScenery);
+                    context.runOnClient(
+                            _ -> {
+                                HudElementRegistry.addLast(
+                                        FRAME_COUNTER, (_, _) -> drawnFrames++);
+                                DemoElements.register();
+                            });
+                },
+                server -> new HudRendererLibShowcase(context, server).film());
+    }
+
+    private static void buildScenery(final MinecraftServer server) {
+        final ServerLevel level = server.overworld();
+        ChunkPos.rangeClosed(new ChunkPos(0, 0), SNOW_CHUNKS)
+                .forEach(
+                        chunk -> {
+                            level.getChunk(chunk.x(), chunk.z(), ChunkStatus.FULL, true);
+                            level.setChunkForced(chunk.x(), chunk.z(), true);
+                            for (final BlockPos ground :
+                                    BlockPos.betweenClosed(
+                                            chunk.getBlockAt(0, GROUND, 0),
+                                            chunk.getBlockAt(15, GROUND, 15))) {
+                                level.setBlockAndUpdate(
+                                        ground, Blocks.SNOW_BLOCK.defaultBlockState());
+                            }
+                        });
+        SCENERY.forEach(command -> run(server, command));
+    }
+
+    private void film() {
+        this.arrive();
+        this.editor();
+        this.styles();
+        this.opacity();
+        this.gameHud();
+    }
+
+    private void editor() {
+        this.stage(
+                "link",
+                "Link elements",
+                "Numpad Plus: drop an element beside another one, and they stay together",
+                () -> {
+                    this.openEditor();
+                    this.mouse.drag(this.centre(DemoElements.DIRECTION), this.placeBelowPosition());
+                    this.requireLink(true);
+                    this.rest(READ_TICKS);
+                    this.closeEditor();
+                });
+        this.stage(
+                "move",
+                "Move a stack",
+                "Drag the first element, and the linked ones come along",
+                () -> {
+                    this.openEditor();
+                    final Vec2 from = this.centre(DemoElements.POSITION);
+                    final Vec2 linkedFrom = this.centre(DemoElements.DIRECTION);
+                    this.mouse.drag(from, from.add(STACK_MOVE));
+                    this.requireLink(true);
+                    check(
+                            this.centre(DemoElements.DIRECTION).distanceToSqr(linkedFrom) > 1.0F,
+                            "The linked element must move along");
+                    this.rest(READ_TICKS);
+                    this.closeEditor();
+                });
+        this.stage(
+                "unlink",
+                "Take a stack apart",
+                "Drag an element out of its stack to unlink it",
+                () -> {
+                    this.openEditor();
+                    final Vec2 from = this.centre(DemoElements.DIRECTION);
+                    this.mouse.drag(from, from.add(UNLINK_MOVE));
+                    this.requireLink(false);
+                    this.rest(READ_TICKS);
+                    this.closeEditor();
+                });
+        this.stage(
+                "help",
+                "Help in the editor",
+                "Point at Help to see every key",
+                () -> {
+                    this.openEditor();
+                    this.mouse.pointAtButton("Help");
+                    this.rest(HELP_TICKS);
+                    this.closeEditor();
+                });
+    }
+
+    private void styles() {
+        for (final EnumTextStyle style :
+                List.of(EnumTextStyle.SHADOW, EnumTextStyle.OUTLINE, EnumTextStyle.BACKDROP)) {
+            this.stage(
+                    "style." + style.name().toLowerCase(Locale.ROOT),
+                    "Text Style: " + style,
+                    switch (style) {
+                        case SHADOW -> "Numpad Enter opens the settings. This is the game's own shadow";
+                        case OUTLINE -> "Every letter gets a dark outline";
+                        case BACKDROP -> "A dark box behind every element, which is the default";
+                    },
+                    () -> {
+                        this.openConfig();
+                        this.mouse.choose("Text Style", style.toString());
+                        this.mouse.saveConfig();
+                        check(
+                                this.context.computeOnClient(
+                                        _ -> ConfigUtils.getConfig().textStyle == style),
+                                "The text style must be " + style);
+                        this.glance();
+                    });
+        }
+    }
+
+    private void opacity() {
+        this.stage(
+                "opacity.low",
+                "Backdrop Opacity",
+                "All the way down, the box is gone",
+                () -> this.chooseOpacity(0.0F));
+        this.stage(
+                "opacity.high",
+                "Backdrop Opacity",
+                "All the way up, the box is solid",
+                () -> this.chooseOpacity(1.0F));
+    }
+
+    private void chooseOpacity(final float share) {
+        this.openConfig();
+        this.mouse.slide("Backdrop Opacity (%)", share);
+        this.mouse.saveConfig();
+        this.glance();
+    }
+
+    /** The recorder's keyboard makes room on the right, where the scoreboard comes up. */
+    private void gameHud() {
+        this.context.runOnClient(
+                _ -> {
+                    InputOverlay.setOnLeft(true);
+                    ConfigUtils.getConfig().backdropOpacity =
+                            HudRendererLib.DEFAULT_BACKDROP_OPACITY_PERCENT;
+                    DemoElements.stackAtRight();
+                });
+        this.arrive();
+        this.stage(
+                "game_hud.on",
+                "Avoid Vanilla HUD",
+                "The server shows a scoreboard, and the elements make room for it",
+                () -> {
+                    this.server.runOnServer(HudRendererLibShowcase::showScoreboard);
+                    this.context.waitFor(_ -> hasMadeRoom(), TIMEOUT_TICKS);
+                    this.glance();
+                });
+        this.stage(
+                "game_hud.gone",
+                "Avoid Vanilla HUD",
+                "Without the scoreboard they go back to their place",
+                () -> {
+                    this.server.runOnServer(
+                            minecraftServer ->
+                                    run(minecraftServer, "scoreboard objectives remove kills"));
+                    this.context.waitFor(_ -> !hasMadeRoom(), TIMEOUT_TICKS);
+                    this.glance();
+                });
+    }
+
+    private static void showScoreboard(final MinecraftServer server) {
+        run(server, "scoreboard objectives add kills dummy \"Kills\"");
+        for (int player = 0; player < SCORES; player++) {
+            run(
+                    server,
+                    "scoreboard players set Player_%c kills %d"
+                            .formatted((char) ('A' + player), SCORES - player));
+        }
+        run(server, "scoreboard objectives setdisplay sidebar kills");
+    }
+
+    private static boolean hasMadeRoom() {
+        final CoreSettings position = DemoElements.settings(DemoElements.POSITION);
+        return position.shiftX != 0 || position.shiftY != 0;
+    }
+
+    /** Puts the player in place, and has the client build all the terrain around before a scene. */
+    private void arrive() {
+        this.server.runOnServer(
+                minecraftServer -> {
+                    final ServerPlayer player =
+                            minecraftServer.getPlayerList().getPlayers().getFirst();
+                    player.teleportTo(
+                            player.level(),
+                            STAND.x,
+                            STAND.y,
+                            STAND.z,
+                            Set.of(),
+                            0.0F,
+                            AHEAD_PITCH,
+                            true);
+                });
+        this.context.waitFor(
+                client -> client.player.position().distanceTo(STAND) < 0.01D, LOAD_TIMEOUT_TICKS);
+        for (final Direction side : Direction.Plane.HORIZONTAL) {
+            this.look(side.toYRot());
+        }
+        this.look(0.0F);
+        ClientGameTestCommands.clearChat(this.context);
+    }
+
+    private void look(final float yaw) {
+        this.context.runOnClient(client -> client.player.setYRot(yaw));
+        this.context.waitTick();
+        ClientGameTestWaits.waitForWholeView(this.context, IDLE_TICKS, LOAD_TIMEOUT_TICKS);
+    }
+
+    private void stage(
+            final String name, final String title, final String subtitle, final Runnable action) {
+        final String id = "hudrendererlib." + name;
+        ClientGameTestStages.markStage(id);
+        ClientGameTestRecorder.showStep(this.context, id, title, subtitle);
+        action.run();
+        ClientGameTestStages.endStage(this.context, id);
+    }
+
+    /** The picture may stand still while the viewer reads it. */
+    private void rest(final int ticks) {
+        ClientGameTestStages.hold(this.context, ticks);
+    }
+
+    /** Reading time in which the numbers of the elements change. */
+    private void glance() {
+        this.turnTo(AHEAD_PITCH, GLANCE_DEGREES);
+        this.turnTo(AHEAD_PITCH, 0.0F);
+    }
+
+    private void turnTo(final float pitch, final float yaw) {
+        final Vec3 point =
+                this.context.computeOnClient(
+                        client ->
+                                client.player
+                                        .getEyePosition()
+                                        .add(
+                                                Vec3.directionFromRotation(pitch, yaw)
+                                                        .scale(GLANCE_REACH)));
+        ClientGameTestPlayerActions.turnTowards(this.context, point, TURN_TICKS);
+    }
+
+    private void openConfig() {
+        this.mouse.openConfig(KeyMapping.get("key.hudrendererlib.openConfig"));
+    }
+
+    private void openEditor() {
+        this.context.getInput().pressKey(ModKeys.OPEN_ELEMENT_EDITOR);
+        this.context.waitForScreen(HudElementEditor.class);
+        // The recorder logs the cursor from its first move on, and a glide would seem to start fast.
+        ClientGameTestMouse.glideTo(
+                this.context,
+                this.context.computeOnClient(
+                        client ->
+                                new Vec2(
+                                        client.gui.screen().width / 2.0F + 1.0F,
+                                        client.gui.screen().height / 2.0F)));
+        this.rest(4);
+    }
+
+    private void closeEditor() {
+        this.mouse.clickButton("Save & Close");
+        this.context.waitFor(client -> client.gui.screen() == null, TIMEOUT_TICKS);
+    }
+
+    private Vec2 centre(final IBasicCoreHudElement<DemoElements.Settings> element) {
+        return this.context.computeOnClient(
+                _ -> {
+                    final ElementCorners corners = DemoElements.corners(element);
+                    return new Vec2(
+                            (corners.left + corners.right) / 2.0F,
+                            (corners.top + corners.bottom) / 2.0F);
+                });
+    }
+
+    /** The middle of the Direction element when it hangs below the Position element. */
+    private Vec2 placeBelowPosition() {
+        return this.context.computeOnClient(
+                _ -> {
+                    final ElementCorners position = DemoElements.corners(DemoElements.POSITION);
+                    final ElementCorners own = DemoElements.corners(DemoElements.DIRECTION);
+                    return new Vec2(
+                            position.left + (own.right - own.left) / 2.0F,
+                            position.bottom + (own.bottom - own.top) / 2.0F);
+                });
+    }
+
+    private void requireLink(final boolean isLinked) {
+        final EnumLinkSide side =
+                this.context.computeOnClient(
+                        _ -> DemoElements.settings(DemoElements.DIRECTION).link.side);
+        check(
+                side == (isLinked ? EnumLinkSide.BELOW : EnumLinkSide.NONE),
+                "The Direction element has the link " + side);
+    }
+
+    private static void run(final MinecraftServer server, final String command) {
+        server.getCommands()
+                .performPrefixedCommand(
+                        server.createCommandSourceStack()
+                                .withPermission(PermissionSet.ALL_PERMISSIONS)
+                                .withSuppressedOutput(),
+                        command);
+    }
+
+    private static void check(final boolean condition, final String failure) {
+        if (!condition) {
+            throw new AssertionError(failure);
+        }
+    }
+}

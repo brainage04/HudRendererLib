@@ -1,6 +1,8 @@
 package io.github.brainage04.hudrendererlib.gametest;
 
+import io.github.brainage04.hudrendererlib.recording.HudRendererLibShowcase;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestServers;
+import io.github.brainage04.minecraftmodconventions.GameTestRecorderEnvironment;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -10,6 +12,10 @@ import net.minecraft.client.Minecraft;
 public final class HudRendererLibClientGameTest implements FabricClientGameTest {
     @Override
     public void runTest(final ClientGameTestContext context) {
+        if (GameTestRecorderEnvironment.isFilm()) {
+            HudRendererLibShowcase.film(context);
+            return;
+        }
         ClientGameTestServers.withDedicatedServer(
                 context,
                 ClientGameTestServers.flatServerProperties(),
