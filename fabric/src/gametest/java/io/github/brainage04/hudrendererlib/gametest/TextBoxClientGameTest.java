@@ -17,6 +17,7 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import javax.imageio.ImageIO;
@@ -42,8 +43,7 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
     /** The editor's colour for a link, which is on nothing else in these pictures. */
     private static final int LINK_COLOUR = 0x7fd4ff;
 
-    /** How much darker or bluer the sign makes the red of a white letter that it covers. */
-    private static final int LEAST_CHANGE = 40;
+    private static final int SHADES = 256;
 
     /** Reaches both sides of its box, and has tails below the letters. */
     private static final String FULL_LINE = "WgjpqyWgjpqyW";
@@ -85,7 +85,6 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
                         this.check(context, 1, "Walking");
                         this.check(context, 1, "FPS: 60", "Walking");
                     }
-                    context.getInput().setCursorPos(1.0, 1.0);
                     for (EnumLinkSide side : EnumLinkSide.values()) {
                         if (side == EnumLinkSide.NONE) {
                             continue;
@@ -174,6 +173,7 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
         context.waitTicks(3);
         final BufferedImage game = picture(context, "link-game");
         context.setScreen(HudElementEditor::new);
+        context.getInput().setCursorPos(1.0, 1.0);
         context.waitTicks(3);
         final BufferedImage editor = picture(context, "link-" + side.name().toLowerCase());
         final int scale = context.computeOnClient(client -> client.getWindow().getGuiScale());
@@ -186,20 +186,22 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
         int covered = 0;
         int sign = 0;
         for (ElementCorners box : boxes) {
+            // the game darkens everything behind a screen
+            final int[] shades = new int[SHADES];
+            int inBox = 0;
             for (int y = box.top * scale; y < box.bottom * scale; y++) {
                 for (int x = box.left * scale; x < box.right * scale; x++) {
                     if ((editor.getRGB(x, y) & 0xFFFFFF) == LINK_COLOUR) {
                         sign++;
                     }
-                    final int red = red(game, x, y);
-                    if (red >= LEAST_BRIGHTNESS) {
-                        letters++;
-                        if (Math.abs(red - red(editor, x, y)) >= LEAST_CHANGE) {
-                            covered++;
-                        }
+                    if (red(game, x, y) >= LEAST_BRIGHTNESS) {
+                        shades[red(editor, x, y)]++;
+                        inBox++;
                     }
                 }
             }
+            letters += inBox;
+            covered += inBox - Arrays.stream(shades).max().orElseThrow();
         }
         final String where = "%d lines %s %d, space %d".formatted(linkedLines, side, lines, space);
         System.out.printf(
