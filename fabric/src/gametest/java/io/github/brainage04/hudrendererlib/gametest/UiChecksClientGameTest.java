@@ -17,7 +17,7 @@ import net.minecraft.client.DeltaTracker;
  * Gives the HUD editor and a stack of linked elements to UiChecks. It runs after {@link
  * HudRendererLibClientGameTest}, which registers the elements.
  */
-@SuppressWarnings("UnstableApiUsage")
+@SuppressWarnings("UnstableApiUsage") // Fabric marks its client GameTest API experimental
 public final class UiChecksClientGameTest implements FabricClientGameTest {
     private static final String STACK = "Linked";
 
