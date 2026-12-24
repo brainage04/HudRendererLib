@@ -110,6 +110,8 @@ public class HudElementEditor extends Screen {
             settings.listsNamesAndValues = coreHudElement.listsNamesAndValues();
             settings.placesItself = coreHudElement.placesItself();
             settings.movesAsRow = coreHudElement.movesAsRow();
+            settings.keepsOwnWidth = coreHudElement.keepsOwnWidth();
+            settings.startsBelowCrosshair = coreHudElement.startsBelowCrosshair();
             settings.leaveOutOrder = coreHudElement.leaveOutOrder();
             final CoreSettingsElement known = previous.get(settings.elementId);
             final CoreSettingsElement element =
@@ -220,7 +222,7 @@ public class HudElementEditor extends Screen {
         final CoreSettings position = position(element);
         final int margin = getConfig().screenMargin;
         final int left = column == null ? corners.left : column.left();
-        final int top = column == null ? corners.top : column.top();
+        final int top = column == null ? corners.top : column.top() + column.raise();
         final int minX = position.x + margin - left;
         final int minY = position.y + margin - top;
         final int freeX = HudRenderer.getScaledWidth() - margin * 2 - width;
@@ -279,11 +281,11 @@ public class HudElementEditor extends Screen {
         position.y =
                 top
                         + (isMiddle ? root.top() - column.top() : 0)
-                        - anchor.offsetY(
-                                HudRenderer.getScaledHeight()
-                                        - (isMiddle
-                                                ? root.bottom() - root.top()
-                                                : column.height()));
+                        - LinkedLayout.startY(
+                                position,
+                                isMiddle ? root.bottom() - root.top() : column.height(),
+                                HudRenderer.getScaledHeight(),
+                                getConfig().screenMargin);
     }
 
     /** Gives the element its own position, and its place in the stack to the next one. */
@@ -307,8 +309,11 @@ public class HudElementEditor extends Screen {
                                 HudRenderer.getScaledWidth() - (node.right() - node.left()));
         settings.y =
                 node.top()
-                        - settings.elementAnchor.offsetY(
-                                HudRenderer.getScaledHeight() - (node.bottom() - node.top()));
+                        - LinkedLayout.startY(
+                                settings,
+                                node.bottom() - node.top(),
+                                HudRenderer.getScaledHeight(),
+                                getConfig().screenMargin);
         VanillaHud.arrange();
     }
 

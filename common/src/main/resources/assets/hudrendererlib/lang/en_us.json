@@ -5,7 +5,7 @@
   "key.hudrendererlib.openElementEditor": "Open Element Editor",
   "text.autoconfig.hudrendererlib.option.avoidVanillaHud": "Avoid Vanilla HUD",
   "text.autoconfig.hudrendererlib.option.avoidVanillaHud.@Tooltip": "Moves elements out of the way of status effects, boss bars, the scoreboard, subtitles and the hotbar.",
-  "text.autoconfig.hudrendererlib.option.backdropOpacity": "Backdrop Opacity",
+  "text.autoconfig.hudrendererlib.option.backdropOpacity": "Backdrop Opacity (%)",
   "text.autoconfig.hudrendererlib.option.elementPadding": "Element Padding",
   "text.autoconfig.hudrendererlib.option.maxElementWidth": "Max Element Width",
   "text.autoconfig.hudrendererlib.option.numberSpacing": "Number Spacing",

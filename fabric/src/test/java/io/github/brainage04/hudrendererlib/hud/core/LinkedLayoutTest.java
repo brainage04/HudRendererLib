@@ -180,6 +180,73 @@ class LinkedLayoutTest {
     }
 
     @Test
+    void aStackInACornerStandsOnTheBoxInItsWay() {
+        final var stack = this.node("a", EnumElementAnchor.BOTTOM_RIGHT, 50, 20);
+        final var above = this.node("b", 60, 30, "a", EnumLinkSide.ABOVE);
+        final var middle = this.node("c", EnumElementAnchor.BOTTOM, 260, 25);
+        this.arrange();
+        // from 75 to 335, and the stack starts at 335
+        assertBox(middle, 75, 170, 335, 195);
+        assertBox(stack, 335, 175, 395, 195);
+        middle.show(264, 25);
+        this.arrange();
+        assertBox(middle, 73, 170, 337, 195);
+        assertBox(stack, 335, 150, 395, 170);
+        assertBox(above, 335, 120, 395, 150);
+        // higher up it stays where the player put it
+        middle.settings().y = -100;
+        stack.settings().y = -100;
+        this.arrange();
+        assertBox(stack, 335, 80, 395, 100);
+        stack.settings().y = -MARGIN;
+        // one from the middle of the screen that was moved down to the bottom
+        middle.hide();
+        final var moved = this.node("d", EnumElementAnchor.CENTER, 50, 20);
+        moved.settings().x = 150;
+        moved.settings().y = 85;
+        this.arrange();
+        assertBox(moved, 325, 175, 375, 195);
+        assertBox(stack, 335, 155, 395, 175);
+    }
+
+    @Test
+    void theGapBelowTheCrosshairDoesNotDependOnTheHeight() {
+        final var first = this.node("a", EnumElementAnchor.CENTER, 50, 20);
+        final var next = this.node("b", 50, 31, "a", EnumLinkSide.BELOW);
+        first.settings().startsBelowCrosshair = true;
+        first.settings().y = 0;
+        // the last row of the crosshair is 103 of 200, and 104 of 201
+        this.arrange();
+        assertEquals(109, first.top());
+        assertEquals(129, next.top());
+        first.show(50, 45);
+        this.arrange();
+        assertEquals(109, first.top());
+        first.hide();
+        this.layout.arrange(SCREEN_WIDTH, SCREEN_HEIGHT + 1, MARGIN);
+        assertEquals(110, next.top());
+    }
+
+    @Test
+    void anElementBelowTheCrosshairMakesRoomForTheAttackIndicator() {
+        final var element = this.node("a", EnumElementAnchor.CENTER, 50, 20);
+        // in the middle of the screen, where the indicator is
+        element.settings().x = 0;
+        element.settings().startsBelowCrosshair = true;
+        element.settings().y = 0;
+        this.layout.setIndicator(192, 109, 208, 121);
+        this.arrange();
+        assertEquals(121, element.top());
+        element.settings().y = -40;
+        this.arrange();
+        assertEquals(69, element.top());
+        element.settings().y = 0;
+        this.layout.setIndicator(0, 0, 0, 0);
+        this.arrange();
+        assertEquals(109, element.top());
+    }
+
+    @Test
     void aStackThatIsTooHighGetsShorterAndThenLosesElements() {
         final var root = this.node("a", EnumElementAnchor.TOP_LEFT, 50, 100);
         final var list = new List("list", 5);

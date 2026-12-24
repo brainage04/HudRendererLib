@@ -31,6 +31,22 @@ public interface ICoreHudElement<T extends ICoreSettingsContainer> {
     }
 
     /**
+     * Whether the element is not widened to the widest one of its stack. It is then at the side of
+     * the stack that its anchor is on.
+     */
+    default boolean keepsOwnWidth() {
+        return false;
+    }
+
+    /**
+     * Whether the element starts one screen margin below the crosshair while its anchor is Center,
+     * whatever its height. Its Y coordinate moves it from there.
+     */
+    default boolean startsBelowCrosshair() {
+        return false;
+    }
+
+    /**
      * When a stack of elements has too little room, the one with the highest number gets shorter
      * and is left out first. Among equals it is the one at the end that grows.
      */
