@@ -53,6 +53,10 @@ public class HudElementEditor extends Screen {
     private static final int LINK_BOX_COLOUR = 0xe01b2a38;
     private static final int SNAP_FILL_COLOUR = 0x307fd4ff;
 
+    private static final int CHAIN_BOX_WIDTH = 14;
+    private static final int CHAIN_BOX_HEIGHT = 8;
+    private static final int CHAIN_LINK_END = 5;
+
     /** How close to an edge a dragged element has to be to snap to it. */
     private static final int SNAP_DISTANCE = 6;
 
@@ -680,9 +684,14 @@ public class HudElementEditor extends Screen {
 
     /** Two links of a chain in the middle of a small box. */
     private static void drawChain(final GuiGraphicsExtractor context, final int x, final int y) {
-        context.fill(x - 7, y - 4, x + 7, y + 4, LINK_BOX_COLOUR);
-        outline(context, x - 5, y - 2, x + 1, y + 2);
-        outline(context, x - 1, y - 2, x + 5, y + 2);
+        context.fill(
+                x - CHAIN_BOX_WIDTH / 2,
+                y - CHAIN_BOX_HEIGHT / 2,
+                x + CHAIN_BOX_WIDTH / 2,
+                y + CHAIN_BOX_HEIGHT / 2,
+                LINK_BOX_COLOUR);
+        outline(context, x - CHAIN_LINK_END, y - 2, x + 1, y + 2);
+        outline(context, x - 1, y - 2, x + CHAIN_LINK_END, y + 2);
     }
 
     private static void outline(
@@ -745,9 +754,7 @@ public class HudElementEditor extends Screen {
         if (this.snap != null) {
             lines.add(
                     "Release to link %s %s"
-                            .formatted(
-                                    this.snap.side,
-                                    this.snap.target.settings().elementName));
+                            .formatted(this.snap.side, this.snap.target.settings().elementName));
             return lines;
         }
         if (element.node.isDrawn() && element.node.isFollower()) {

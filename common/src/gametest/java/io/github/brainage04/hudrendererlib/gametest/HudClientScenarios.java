@@ -1315,8 +1315,7 @@ public final class HudClientScenarios {
         driver.waitTicks(2);
     }
 
-    private static void checkLink(
-            final int index, final String element, final EnumLinkSide side) {
+    private static void checkLink(final int index, final String element, final EnumLinkSide side) {
         final CoreSettings settings = settings(LINKED.get(index));
         check(
                 settings.link.element.equals(element) && settings.link.side == side,

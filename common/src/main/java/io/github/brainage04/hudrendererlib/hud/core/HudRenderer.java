@@ -59,11 +59,7 @@ public class HudRenderer {
             return;
         }
         final ElementCorners box =
-                placeLines(
-                        renderer,
-                        lines,
-                        HudRendererLib.getMaxWidth(coreSettings),
-                        coreSettings);
+                placeLines(renderer, lines, HudRendererLib.getMaxWidth(coreSettings), coreSettings);
         if (!coreSettings.hasNoRoom) {
             drawLines(renderer, drawContext, lines, box, coreSettings);
         }
@@ -87,15 +83,20 @@ public class HudRenderer {
         coreSettings.ownWidth = 0;
         return place(
                 coreSettings,
-                width + HudRendererLib.getPadding(coreSettings) * 4,
+                width + boxPadding(coreSettings) * 2,
                 textBoxHeight(renderer, wrappedLines.size(), coreSettings));
+    }
+
+    /** The space between the text of an element and each side of its box. */
+    public static int boxPadding(final CoreSettings coreSettings) {
+        return HudRendererLib.getPadding(coreSettings) * 2;
     }
 
     /** The height of the box around {@code lineCount} lines of text. */
     public static int textBoxHeight(
             final Font renderer, final int lineCount, final CoreSettings coreSettings) {
         final int padding = HudRendererLib.getPadding(coreSettings);
-        return (renderer.lineHeight + padding) * lineCount + padding * 3;
+        return (renderer.lineHeight + padding) * lineCount + padding + boxPadding(coreSettings);
     }
 
     /** Draws lines and their backdrop in a box from {@link #place}. */
@@ -107,7 +108,7 @@ public class HudRenderer {
             final CoreSettings coreSettings) {
         renderBackdrop(drawContext, box, coreSettings);
         final int padding = HudRendererLib.getPadding(coreSettings);
-        int posY = box.top + padding * 2;
+        int posY = box.top + boxPadding(coreSettings);
         for (WrappedLine line :
                 wrapLines(renderer, lines, HudRendererLib.getMaxWidth(coreSettings))) {
             drawText(
@@ -116,8 +117,8 @@ public class HudRenderer {
                     line.text(),
                     alignContentX(
                             coreSettings,
-                            box.left + padding * 2,
-                            box.right - box.left - padding * 4,
+                            box.left + boxPadding(coreSettings),
+                            box.right - box.left - boxPadding(coreSettings) * 2,
                             line.width()),
                     posY,
                     HudRendererLib.getTextColour(coreSettings),

@@ -15,18 +15,14 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Places the boxes of elements that are linked to each other. Elements above and below each other
  * are a column, which is as wide as its widest element. An element that is not shown leaves no gap:
- * one that hangs on it takes its place. A column that is too high for its place gets lower where its
- * elements allow it, and then loses elements. Knows nothing of the game but what it is given.
+ * one that hangs on it takes its place. A column that is too high for its place gets lower where
+ * its elements allow it, and then loses elements. Knows nothing of the game but what it is given.
  */
 @ApiStatus.Internal
 public final class LinkedLayout {
     /** Who takes the place of an element that is not shown, among those that hang on it. */
     private static final List<EnumLinkSide> HEIRS =
-            List.of(
-                    EnumLinkSide.BELOW,
-                    EnumLinkSide.ABOVE,
-                    EnumLinkSide.RIGHT,
-                    EnumLinkSide.LEFT);
+            List.of(EnumLinkSide.BELOW, EnumLinkSide.ABOVE, EnumLinkSide.RIGHT, EnumLinkSide.LEFT);
 
     /** An element, its size, and the place that it gets. */
     public static class Node {
@@ -158,7 +154,8 @@ public final class LinkedLayout {
         }
 
         /** The element that this one hangs on now, or null for the first of a stack. */
-        @Nullable Node parent() {
+        @Nullable
+        Node parent() {
             return this.parent;
         }
 
@@ -407,9 +404,7 @@ public final class LinkedLayout {
         final EnumElementAnchor anchor = position.elementAnchor;
         final Column column = columnOf(root);
         column.left =
-                position.x
-                        + position.offsetX
-                        + anchor.offsetX(this.screenWidth - column.width);
+                position.x + position.offsetX + anchor.offsetX(this.screenWidth - column.width);
         if (anchor.isBottom()) {
             final int bottom = this.screenHeight + position.y;
             if (!this.setHeights(column, bottom - this.margin)) {
@@ -461,8 +456,7 @@ public final class LinkedLayout {
             final EnumLinkSide side,
             final EnumElementAnchor anchor) {
         final Column column = columnOf(head);
-        column.left =
-                side == EnumLinkSide.RIGHT ? parent.right() : parent.left - column.width;
+        column.left = side == EnumLinkSide.RIGHT ? parent.right() : parent.left - column.width;
         column.top = parent.top;
         if (anchor.isBottom()) {
             int fullHeight = 0;

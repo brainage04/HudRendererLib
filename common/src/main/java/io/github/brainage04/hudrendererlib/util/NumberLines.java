@@ -210,7 +210,9 @@ public final class NumberLines {
         return this.build(0);
     }
 
-    /** Builds lines that are at least {@code leastWidth} wide, or as wide as the element's stack. */
+    /**
+     * Builds lines that are at least {@code leastWidth} wide, or as wide as the element's stack.
+     */
     public TextList build(final int leastWidth) {
         final Font font = Minecraft.getInstance().font;
         this.join(font);

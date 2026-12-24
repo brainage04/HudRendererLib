@@ -1,6 +1,5 @@
 package io.github.brainage04.hudrendererlib.hud.core;
 
-import io.github.brainage04.hudrendererlib.HudRendererLib;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
 import io.github.brainage04.hudrendererlib.config.core.ElementCorners;
 import io.github.brainage04.hudrendererlib.config.core.EnumElementAnchor;
@@ -295,7 +294,7 @@ public final class VanillaHud {
                     isDrawn && node.column().nodes().size() > 1
                             ? node.right()
                                     - node.left()
-                                    - HudRendererLib.getPadding(settings) * 4
+                                    - HudRenderer.boxPadding(settings) * 2
                             : 0;
             if (node.isLeftOut()) {
                 settings.hasNoRoom = true;
@@ -460,8 +459,7 @@ public final class VanillaHud {
             final int order = element.settings.leaveOutOrder;
             if (next == null
                     || order > next.settings.leaveOutOrder
-                    || order == next.settings.leaveOutOrder
-                            && !first.anchor.isBottom()) {
+                    || order == next.settings.leaveOutOrder && !first.anchor.isBottom()) {
                 next = element;
             }
         }
