@@ -19,7 +19,7 @@ public class CoreSettings {
     /** Whether the game's own HUD leaves no place for the element in this frame. */
     @ConfigEntry.Gui.Excluded public transient boolean hasNoRoom;
 
-    /** How far the element puts itself to the right of its position. */
+    /** Set by an element that puts itself this far to the right of its position. */
     @ConfigEntry.Gui.Excluded public transient int offsetX;
 
     /** The width of the text that a linked element shares with its stack, or 0. */

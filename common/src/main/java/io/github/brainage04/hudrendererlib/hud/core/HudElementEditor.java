@@ -615,7 +615,9 @@ public class HudElementEditor extends Screen {
                 drawChain(
                         context,
                         Math.max(node.left(), other.left()),
-                        Math.min(node.bottom(), other.bottom()));
+                        (Math.max(node.top(), other.top())
+                                        + Math.min(node.bottom(), other.bottom()))
+                                / 2);
             }
         }
         final CoreSettingsElement selected = CORE_SETTINGS_ELEMENTS.get(this.selectedElementIndex);
