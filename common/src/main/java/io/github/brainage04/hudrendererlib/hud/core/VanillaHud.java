@@ -391,8 +391,22 @@ public final class VanillaHud {
         }
         for (int i = 0; i < elementCount; i++) {
             final Element first = ELEMENTS.get(i);
-            if (first.block == first && !first.isPlaced) {
+            if (first.block == first
+                    && !first.isPlaced
+                    && isLinked(first, i)
+                    && fits(first, i, 0, 0, vanillaCount)) {
                 placeBlock(first, i, margin);
+            }
+        }
+        // a stack goes before those that hang on its sides
+        for (boolean isFollower : new boolean[] {false, true}) {
+            for (int i = 0; i < elementCount; i++) {
+                final Element first = ELEMENTS.get(i);
+                if (first.block == first
+                        && !first.isPlaced
+                        && first.node.isFollower() == isFollower) {
+                    placeBlock(first, i, margin);
+                }
             }
         }
     }
@@ -534,6 +548,10 @@ public final class VanillaHud {
         if (findPlace(first, start, margin)) {
             return;
         }
+        if (split(first, start)) {
+            findLinkedPlace(first, start, margin);
+            return;
+        }
         int least = 0;
         int most = height;
         while (least < most) {
@@ -547,6 +565,30 @@ public final class VanillaHud {
         }
         limit(first, start, least);
         findPlace(first, start, margin);
+    }
+
+    /**
+     * Makes each stack of a block that is a row a block of its own. Returns whether there was more
+     * than one.
+     */
+    private static boolean split(final Element first, final int start) {
+        final LinkedLayout.Column column = first.node.column();
+        Element other = null;
+        for (int i = start; i < elementCount; i++) {
+            final Element element = ELEMENTS.get(i);
+            if (element.block == first && element.node.column() != column) {
+                if (other == null) {
+                    other = element;
+                }
+                element.block = other;
+            }
+        }
+        if (other == null) {
+            return false;
+        }
+        measureBlock(first, start);
+        measureBlock(other, start);
+        return true;
     }
 
     /** The height above the first part of the game's HUD that is below the top of the block. */

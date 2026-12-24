@@ -206,13 +206,12 @@ public final class NumberLines {
         return this.width(font, HudRendererLib.getTextAlignment(this.settings));
     }
 
+    /** Builds the lines of an element that is all text, as wide as its stack. */
     public TextList build() {
-        return this.build(0);
+        return this.build(this.settings.stackWidth);
     }
 
-    /**
-     * Builds lines that are at least {@code leastWidth} wide, or as wide as the element's stack.
-     */
+    /** Builds lines that are at least {@code leastWidth} wide. */
     public TextList build(final int leastWidth) {
         final Font font = Minecraft.getInstance().font;
         this.join(font);
@@ -220,7 +219,7 @@ public final class NumberLines {
         final int ownWidth = this.width(font, alignment);
         this.settings.ownWidth = ownWidth;
         final int width =
-                this.limit(Math.max(Math.max(leastWidth, this.settings.stackWidth), ownWidth));
+                this.limit(Math.max(leastWidth, ownWidth));
         final TextList list = new TextList();
         // every line takes the whole width, so the renderer has nothing left to align or to round
         for (Line line : this.lines) {
