@@ -267,7 +267,7 @@ Text Style keeps text readable on a bright background, for all elements or for o
 
 `HudRenderer.renderElement(...)` applies it. A custom layout calls `HudRenderer.renderBackdrop(...)`, which draws nothing in the other two styles, and `HudRenderer.drawText(...)` for its text.
 
-Version 2.1.0 replaced the Text Shadows switch with it. In a config file from 2.0.x, Text Shadows is ignored, and a Backdrop Opacity above 0 stays. A global one of 0, the old default, becomes the new default of 40 percent.
+Version 2.1.0 replaced the Text Shadows switch with it. A global config file from 2.0.x loads with the Backdrop style at 40 percent: its Text Shadows and Backdrop Opacity are ignored. The Backdrop Opacity in an element's Style Overrides stays.
 
 Your mod provides the translation `...coreSettings.elementOverrides.textStyle` with a `.@Tooltip`, in place of `...textShadows`, `...textShadows.enabled` and `...textShadows.value`.
 

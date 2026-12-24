@@ -270,7 +270,9 @@ public final class VanillaHud {
         final boolean isSameScreen = width == subtitlesWidth && height == subtitlesHeight;
         subtitlesWidth = width;
         subtitlesHeight = height;
-        if (isSameScreen && !drawing.isEmpty() && !drawn.isEmpty()) {
+        if (!isSameScreen) {
+            drawing.clear();
+        } else if (!drawing.isEmpty() && !drawn.isEmpty()) {
             drawing.add(drawn.left, drawn.top, drawn.right, drawn.bottom);
         }
     }

@@ -465,21 +465,21 @@ class HudRendererLibRegisterTest {
 
     @Test
     void aGlobalFileFromBeforeTextStyleLoadsTheBackdrop() {
-        final HudRendererLibConfig unchanged = globalConfig(0);
-        assertEquals(EnumTextStyle.BACKDROP, unchanged.textStyle);
-        assertEquals(HudRendererLib.DEFAULT_BACKDROP_OPACITY, unchanged.backdropOpacity);
-        assertEquals(180, globalConfig(180).backdropOpacity);
+        final HudRendererLibConfig old =
+                globalConfig("{ \"textShadows\": false, \"backdropOpacity\": 0 }");
+        assertEquals(EnumTextStyle.BACKDROP, old.textStyle);
+        assertEquals(HudRendererLib.DEFAULT_BACKDROP_OPACITY, old.backdropOpacity);
     }
 
-    private static HudRendererLibConfig globalConfig(final int backdropOpacity) {
-        final HudRendererLibConfig config =
-                new Gson()
-                        .fromJson(
-                                "{ \"textShadows\": false, \"backdropOpacity\": %d }"
-                                        .formatted(backdropOpacity),
-                                HudRendererLibConfig.class);
-        config.validatePostLoad();
-        return config;
+    @Test
+    void aBackdropOpacityOfZeroIsKept() {
+        final HudRendererLibConfig config = new HudRendererLibConfig();
+        config.backdropOpacity = 0;
+        assertEquals(0, globalConfig(new Gson().toJson(config)).backdropOpacity);
+    }
+
+    private static HudRendererLibConfig globalConfig(final String json) {
+        return new Gson().fromJson(json, HudRendererLibConfig.class);
     }
 
     @Test
