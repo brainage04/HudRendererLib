@@ -569,16 +569,23 @@ public final class LinkedLayout {
         return this.stack(column, anchor);
     }
 
+    /** One that the player put higher up stays there, also over another. */
+    private boolean isAtTheEnd(final Column column, final int bottom) {
+        return bottom + column.nodes.getLast().ownHeight > this.screenHeight - this.margin;
+    }
+
     /**
      * The start of the screen, or the end of the last box above the bottom of the column. A stack
      * that grows down from the top keeps the room for its elements that are left out last.
      */
     private int ceiling(final Column column, final int bottom) {
         int ceiling = this.margin;
+        final int lowestTop = bottom - column.nodes.getLast().ownHeight;
         for (Node other : this.placed) {
             if (other.left < column.left + column.width
                     && column.left < other.right()
-                    && other.top < bottom) {
+                    && other.top < bottom
+                    && (other.bottom() <= lowestTop || this.isAtTheEnd(column, bottom))) {
                 ceiling = Math.max(ceiling, Math.min(bottom, other.bottom()));
             }
         }
@@ -609,7 +616,7 @@ public final class LinkedLayout {
     private int raise(final Column column, final int bottom) {
         final int lowestHeight = column.nodes.getLast().ownHeight;
         int end = bottom;
-        boolean isRaised = true;
+        boolean isRaised = this.isAtTheEnd(column, bottom);
         while (isRaised) {
             isRaised = false;
             for (Node other : this.placed) {

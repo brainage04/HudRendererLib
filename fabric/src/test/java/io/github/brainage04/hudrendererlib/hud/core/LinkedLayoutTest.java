@@ -193,6 +193,12 @@ class LinkedLayoutTest {
         assertBox(middle, 73, 170, 337, 195);
         assertBox(stack, 335, 150, 395, 170);
         assertBox(above, 335, 120, 395, 150);
+        // higher up it stays where the player put it
+        middle.settings().y = -100;
+        stack.settings().y = -100;
+        this.arrange();
+        assertBox(stack, 335, 80, 395, 100);
+        stack.settings().y = -MARGIN;
         // one from the middle of the screen that was moved down to the bottom
         middle.hide();
         final var moved = this.node("d", EnumElementAnchor.CENTER, 50, 20);
