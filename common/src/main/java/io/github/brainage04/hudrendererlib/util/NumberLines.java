@@ -218,8 +218,7 @@ public final class NumberLines {
         final EnumTextAlignment alignment = HudRendererLib.getTextAlignment(this.settings);
         final int ownWidth = this.width(font, alignment);
         this.settings.ownWidth = ownWidth;
-        final int width =
-                this.limit(Math.max(leastWidth, ownWidth));
+        final int width = this.limit(Math.max(leastWidth, ownWidth));
         final TextList list = new TextList();
         // every line takes the whole width, so the renderer has nothing left to align or to round
         for (Line line : this.lines) {

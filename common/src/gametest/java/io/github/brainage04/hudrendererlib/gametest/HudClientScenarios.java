@@ -159,7 +159,18 @@ public final class HudClientScenarios {
     private static final int SUBTITLE_STEP = 5;
     private static final int SHORT_SUBTITLE_TICK = 30;
 
+    /** The four elements in two frames. */
+    private static final int ORDERED_ELEMENTS = 8;
+
+    private static final int MOST_FRAME_TICKS = 200;
+
     private HudClientScenarios() {}
+
+    private static boolean hasOrder(final IDriver driver) {
+        final boolean[] hasOrder = new boolean[1];
+        driver.onClient(client -> hasOrder[0] = ORDER.size() >= ORDERED_ELEMENTS);
+        return hasOrder[0];
+    }
 
     public static void run(final IDriver driver) {
         driver.onClient(
@@ -199,10 +210,15 @@ public final class HudClientScenarios {
                     collectOrder = true;
                 });
         try {
-            driver.waitTicks(8);
+            // a slow machine draws fewer frames than ticks
+            for (int tick = 0; tick < MOST_FRAME_TICKS && !hasOrder(driver); tick++) {
+                driver.waitTicks(1);
+            }
             driver.onClient(
                     client -> {
-                        check(ORDER.size() >= 8, "Late-registered elements must actually render");
+                        check(
+                                ORDER.size() >= ORDERED_ELEMENTS,
+                                "Late-registered elements must actually render");
                         final List<String> expected =
                                 List.of(
                                         "before-first",
