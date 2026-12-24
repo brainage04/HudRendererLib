@@ -22,9 +22,6 @@ public class CoreSettings {
     /** Set by an element that puts itself this far to the right of its position. */
     @ConfigEntry.Gui.Excluded public transient int offsetX;
 
-    /** The same downwards. */
-    @ConfigEntry.Gui.Excluded public transient int offsetY;
-
     /** The width of the text that a linked element shares with its stack, or 0. */
     @ConfigEntry.Gui.Excluded public transient int stackWidth;
 
@@ -41,6 +38,8 @@ public class CoreSettings {
     @ConfigEntry.Gui.Excluded public transient boolean movesAsRow;
 
     @ConfigEntry.Gui.Excluded public transient boolean keepsOwnWidth;
+
+    @ConfigEntry.Gui.Excluded public transient boolean startsBelowCrosshair;
 
     @ConfigEntry.Gui.Excluded public transient int leaveOutOrder;
 

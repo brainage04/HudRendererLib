@@ -3,6 +3,7 @@ package io.github.brainage04.hudrendererlib.mixin;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import io.github.brainage04.hudrendererlib.HudRendererLib;
 import io.github.brainage04.hudrendererlib.hud.core.VanillaHud;
+import io.github.brainage04.hudrendererlib.util.ConfigUtils;
 import net.minecraft.client.AttackIndicatorStatus;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -28,6 +29,9 @@ public class HudMixin {
     @Unique private static final int hudrendererlib$INDICATOR_BOTTOM = 20;
     @Unique private static final int hudrendererlib$INDICATOR_SIZE = 18;
 
+    /** The rows of the 16 in crosshair_attack_indicator_full.png that are not empty (26.3). */
+    @Unique private static final int hudrendererlib$READY_ICON_ROWS = 7;
+
     @Inject(method = "extractEffects", at = @At("HEAD"), cancellable = true)
     private void extractEffects$head(
             final GuiGraphicsExtractor graphics,
@@ -44,6 +48,34 @@ public class HudMixin {
             final DeltaTracker deltaTracker,
             final CallbackInfo ci) {
         VanillaHud.startFrame();
+    }
+
+    /**
+     * The icon that shows when a charged weapon is aimed at a target. Nothing moves for the bar,
+     * which shows after every attack: it only covers the padding of a box below the crosshair.
+     */
+    @ModifyArg(
+            method = "extractCrosshair",
+            at =
+                    @At(
+                            value = "INVOKE",
+                            target =
+                                    "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V",
+                            ordinal = 1),
+            index = 2)
+    private int extractCrosshair$readyIcon(
+            final RenderPipeline pipeline,
+            final Identifier sprite,
+            final int x,
+            final int y,
+            final int width,
+            final int height) {
+        VanillaHud.addCrosshairIndicator(
+                x,
+                y,
+                x + width,
+                y + hudrendererlib$READY_ICON_ROWS + ConfigUtils.getConfig().screenMargin);
+        return x;
     }
 
     @ModifyArg(

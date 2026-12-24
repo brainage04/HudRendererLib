@@ -166,6 +166,9 @@ public final class VanillaHud {
 
     private static final Box[] MIDDLE = {BARS, AIM};
 
+    /** The attack indicator below the crosshair, with the space that is kept below it. */
+    private static final Box INDICATOR = new Box();
+
     private static final List<Element> ELEMENTS = new ArrayList<>();
     private static final List<Obstacle> OBSTACLES = new ArrayList<>();
     private static final LinkedLayout LAYOUT = new LinkedLayout();
@@ -191,6 +194,12 @@ public final class VanillaHud {
             final int right,
             final int bottom) {
         region.drawing.add(left, top, right, bottom);
+    }
+
+    /** Only elements that start below the crosshair make room for it, and only while it shows. */
+    public static void addCrosshairIndicator(
+            final int left, final int top, final int right, final int bottom) {
+        INDICATOR.set(left, top, right, bottom);
     }
 
     /** The game puts helpful effects in one row and harmful ones in another. */
@@ -251,6 +260,12 @@ public final class VanillaHud {
             LAYOUT.add(HudElementEditor.ELEMENTS.get(i).node);
         }
         LAYOUT.resetLimits();
+        if (!config.avoidVanillaHud
+                || Minecraft.getInstance().gui.screen() instanceof HudElementEditor) {
+            INDICATOR.clear();
+        }
+        LAYOUT.setIndicator(INDICATOR.left, INDICATOR.top, INDICATOR.right, INDICATOR.bottom);
+        INDICATOR.clear();
         arrange();
         final boolean isAvoided =
                 obstacleCount > 0

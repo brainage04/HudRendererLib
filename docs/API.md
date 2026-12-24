@@ -287,7 +287,9 @@ The position counts when the other element is missing. Register an element after
 
 An element whose width depends on the free room beside it places itself at its least size, then draws larger and reports that with `HudRenderer.setGrownBounds(settings, box)`. It has to stay clear of the others itself.
 
-A stack that is too high for its place gets lower first, then loses elements. `leastHeight(...)` and `heightWithin(...)` say how low an element can get, and `leaveOutOrder()` which one goes first.
+A stack that is too high for its place gets lower first, then loses elements. `leastHeight(...)` and `heightWithin(...)` say how low an element can get, and `leaveOutOrder()` which one goes first. A stack that grows up from a bottom corner stands on a box that is already there, such as one beside the hotbar.
+
+An element with the Center anchor whose `startsBelowCrosshair()` returns `true` starts one screen margin below the crosshair, whatever its height, and its Y coordinate moves it from there. While the game shows the ready icon of its attack indicator there, the element starts below that. The indicator's bar is drawn over the padding of the element, if the element is on a layer below the crosshair.
 
 ## The game's own HUD
 
