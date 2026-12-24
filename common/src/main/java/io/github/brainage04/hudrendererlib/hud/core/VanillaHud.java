@@ -165,6 +165,11 @@ public final class VanillaHud {
     private static int elementCount;
     private static int obstacleCount;
 
+    /** The size of the screen that the last subtitles were drawn on. */
+    private static int subtitlesWidth;
+
+    private static int subtitlesHeight;
+
     private static int bestX;
     private static int bestY;
     private static boolean hasBest;
@@ -216,7 +221,7 @@ public final class VanillaHud {
         final int height = HudRenderer.getScaledHeight();
         BARS.set((width - BARS_WIDTH) / 2, height - BARS_HEIGHT, (width + BARS_WIDTH) / 2, height);
         AIM.set((width - AIM_WIDTH) / 2, height / 2 - AIM_TOP, (width + AIM_WIDTH) / 2, height);
-        keepSubtitles();
+        keepSubtitles(width, height);
         for (EnumRegion region : EnumRegion.ALL) {
             region.drawn.set(
                     region.drawing.left,
@@ -259,10 +264,13 @@ public final class VanillaHud {
     }
 
     /** Their place only gets larger until the last one is gone, so that elements keep still. */
-    private static void keepSubtitles() {
+    private static void keepSubtitles(final int width, final int height) {
         final Box drawing = EnumRegion.SUBTITLES.drawing;
         final Box drawn = EnumRegion.SUBTITLES.drawn;
-        if (!drawing.isEmpty() && !drawn.isEmpty()) {
+        final boolean isSameScreen = width == subtitlesWidth && height == subtitlesHeight;
+        subtitlesWidth = width;
+        subtitlesHeight = height;
+        if (isSameScreen && !drawing.isEmpty() && !drawn.isEmpty()) {
             drawing.add(drawn.left, drawn.top, drawn.right, drawn.bottom);
         }
     }

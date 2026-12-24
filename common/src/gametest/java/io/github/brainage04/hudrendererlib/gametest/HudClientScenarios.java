@@ -147,7 +147,10 @@ public final class HudClientScenarios {
     private static final int EDITOR_SIDE_PADDING = 3;
 
     /** They show for three seconds after their sound (26.3 SubtitleOverlay.java:51). */
-    private static final int SUBTITLE_TICKS = 100;
+    private static final int SUBTITLE_TICKS = 110;
+
+    private static final int SUBTITLE_STEP = 5;
+    private static final int SHORT_SUBTITLE_TICK = 30;
 
     private HudClientScenarios() {}
 
@@ -1026,8 +1029,7 @@ public final class HudClientScenarios {
     /** Each style draws what it names, for all elements and for one. */
     private static void textStyles(final Minecraft client) {
         final HudRendererLibConfig config = ConfigUtils.getConfig();
-        final CoreSettings settings =
-                new CoreSettings("Text style", true, 20, 20, EnumElementAnchor.TOP_LEFT);
+        final CoreSettings settings = TEXT.getElementConfig().getCoreSettings();
         final EnumTextStyle original = config.textStyle;
         try {
             for (EnumTextStyle style : EnumTextStyle.values()) {
@@ -1040,6 +1042,7 @@ public final class HudClientScenarios {
             }
         } finally {
             config.textStyle = original;
+            settings.elementOverrides.textStyle = EnumTextStyleOverride.GLOBAL;
         }
     }
 
@@ -1605,6 +1608,19 @@ public final class HudClientScenarios {
         assertPlaces(driver, "nothing after everything", 0, 0);
     }
 
+    private static void playSounds(final Minecraft client, final SoundEvent... sounds) {
+        for (SoundEvent sound : sounds) {
+            client.level.playLocalSound(client.player, sound, SoundSource.NEUTRAL, 1.0F, 1.0F);
+        }
+    }
+
+    /** Null without subtitles. The hotbar is always drawn, and comes after them. */
+    private static @Nullable ElementCorners subtitlesPlace() {
+        final List<ElementCorners> drawn = new ArrayList<>();
+        VanillaHud.collectDrawn(drawn);
+        return drawn.size() < 2 ? null : drawn.getFirst();
+    }
+
     /** Elements at the bottom right make room for subtitles, and keep still while they change. */
     private static void subtitles(final IDriver driver) {
         final CoreSettings text = TEXT.getElementConfig().getCoreSettings();
@@ -1626,14 +1642,11 @@ public final class HudClientScenarios {
                 client -> {
                     before[0] = corners(text);
                     before[1] = corners(padded);
-                    for (SoundEvent sound :
-                            List.of(
-                                    SoundEvents.BAT_AMBIENT,
-                                    SoundEvents.ENDERMAN_AMBIENT,
-                                    SoundEvents.GENERIC_EXPLODE.value())) {
-                        client.level.playLocalSound(
-                                client.player, sound, SoundSource.NEUTRAL, 1.0F, 1.0F);
-                    }
+                    playSounds(
+                            client,
+                            SoundEvents.BAT_AMBIENT,
+                            SoundEvents.ENDERMAN_AMBIENT,
+                            SoundEvents.GENERIC_EXPLODE.value());
                 });
         driver.waitTicks(5);
         final int[] shift = new int[2];
@@ -1653,15 +1666,41 @@ public final class HudClientScenarios {
                     shift[0] = padded.shiftX;
                     shift[1] = padded.shiftY;
                 });
-        for (int i = 0; i < SUBTITLE_TICKS / 5; i++) {
-            driver.waitTicks(5);
+        for (int tick = 0; tick < SUBTITLE_TICKS; tick += SUBTITLE_STEP) {
+            // after the longer lines are gone, this short one is left
+            if (tick == SHORT_SUBTITLE_TICK) {
+                driver.onClient(client -> playSounds(client, SoundEvents.BAT_AMBIENT));
+            }
+            driver.waitTicks(SUBTITLE_STEP);
             driver.onClient(
-                    _ ->
-                            check(
-                                    padded.shiftX == shift[0] && padded.shiftY == shift[1]
-                                            || padded.shiftX == 0 && padded.shiftY == 0,
-                                    "Elements must keep still while subtitles change"));
+                    _ -> {
+                        final boolean isShown = subtitlesPlace() != null;
+                        check(
+                                padded.shiftX == (isShown ? shift[0] : 0)
+                                        && padded.shiftY == (isShown ? shift[1] : 0),
+                                "Elements must keep still until the last subtitle is gone");
+                    });
         }
+        driver.onClient(client -> playSounds(client, SoundEvents.ENDERMAN_AMBIENT));
+        driver.waitTicks(3);
+        final int[] size = new int[2];
+        driver.onClient(
+                client -> {
+                    size[0] = subtitlesPlace().right - subtitlesPlace().left;
+                    size[1] = client.options.guiScale().get();
+                    client.options.guiScale().set(client.getWindow().getGuiScale() == 1 ? 2 : 1);
+                    client.resizeGui();
+                });
+        driver.waitTicks(3);
+        driver.onClient(
+                client -> {
+                    check(
+                            subtitlesPlace().right - subtitlesPlace().left == size[0],
+                            "The place of the subtitles must follow the size of the screen");
+                    client.options.guiScale().set(size[1]);
+                    client.resizeGui();
+                });
+        driver.waitTicks(SUBTITLE_TICKS);
         driver.onClient(
                 client -> {
                     check(

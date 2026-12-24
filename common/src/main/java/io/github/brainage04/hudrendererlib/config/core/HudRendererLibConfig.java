@@ -31,7 +31,7 @@ public class HudRendererLibConfig implements ConfigData {
     @ConfigEntry.Gui.Tooltip()
     public boolean avoidVanillaHud = true;
 
-    /** Text Style turns the backdrop off, so an opacity of 0 is no choice. It was the default. */
+    /** Text Style turns the backdrop off, so an opacity of 0 is no choice. */
     @Override
     public void validatePostLoad() {
         if (this.backdropOpacity <= 0) {
