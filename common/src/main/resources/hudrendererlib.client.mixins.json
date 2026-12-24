@@ -9,6 +9,7 @@
     "AbstractConfigEntryMixin",
     "BossHealthOverlayMixin",
     "ElementEntryMixin",
-    "HudMixin"
+    "HudMixin",
+    "SubtitleOverlayMixin"
   ]
 }

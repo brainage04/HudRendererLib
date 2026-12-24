@@ -1,6 +1,7 @@
 package io.github.brainage04.hudrendererlib.neoforge;
 
 import io.github.brainage04.hudrendererlib.HudRendererLib;
+import io.github.brainage04.hudrendererlib.hud.core.HudRenderer;
 import io.github.brainage04.hudrendererlib.hud.core.ICoreHudElement;
 import io.github.brainage04.hudrendererlib.platform.IHudRendererPlatform;
 import io.github.brainage04.hudrendererlib.util.EnumVanillaHudLayer;
@@ -109,7 +110,7 @@ public final class NeoForgeHudRendererPlatform implements IHudRendererPlatform {
                 return;
             }
             for (int i = 0; i < elements.size(); i++) {
-                elements.get(i).extractRenderState(graphics, deltaTracker);
+                HudRenderer.extract(elements.get(i), graphics, deltaTracker);
             }
         };
     }

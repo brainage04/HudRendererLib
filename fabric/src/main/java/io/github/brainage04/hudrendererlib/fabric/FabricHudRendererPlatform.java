@@ -1,5 +1,6 @@
 package io.github.brainage04.hudrendererlib.fabric;
 
+import io.github.brainage04.hudrendererlib.hud.core.HudRenderer;
 import io.github.brainage04.hudrendererlib.hud.core.ICoreHudElement;
 import io.github.brainage04.hudrendererlib.platform.IHudRendererPlatform;
 import io.github.brainage04.hudrendererlib.util.EnumVanillaHudLayer;
@@ -54,7 +55,8 @@ public final class FabricHudRendererPlatform implements IHudRendererPlatform {
             final ICoreHudElement<?> element) {
         // Attached elements are drawn where the game draws the anchor, so they share its
         // conditions.
-        final HudElement hudElement = element::extractRenderState;
+        final HudElement hudElement =
+                (graphics, deltaTracker) -> HudRenderer.extract(element, graphics, deltaTracker);
         if (before) {
             HudElementRegistry.attachElementBefore(layerId(anchor), id, hudElement);
         } else {

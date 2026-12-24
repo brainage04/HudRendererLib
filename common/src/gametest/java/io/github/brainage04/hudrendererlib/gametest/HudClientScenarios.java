@@ -69,6 +69,9 @@ import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.protocol.game.ClientboundBossEventPacket;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.effect.MobEffect;
@@ -138,6 +141,9 @@ public final class HudClientScenarios {
     private static final int WIDEST_TOOLTIP = 171;
 
     private static final int EDITOR_SIDE_PADDING = 3;
+
+    /** They show for three seconds after their sound (26.3 SubtitleOverlay.java:51). */
+    private static final int SUBTITLE_TICKS = 100;
 
     private HudClientScenarios() {}
 
@@ -210,6 +216,7 @@ public final class HudClientScenarios {
             nestedSettings(driver);
             longTooltip(driver);
             editorTexts(driver);
+            hiddenBehindSettings(driver);
             textWrapping(driver);
             numberSpacing(driver);
             textAlignment(driver);
@@ -588,6 +595,19 @@ public final class HudClientScenarios {
                 "At GUI scale %d a long tooltip must wrap, got %d lines, the widest %d"
                         .formatted(guiScale, widths.size() - before, Collections.max(widths)));
         client.setScreenAndShow(null);
+    }
+
+    private static void hiddenBehindSettings(final IDriver driver) {
+        driver.onClient(
+                client ->
+                        client.setScreenAndShow(
+                                AutoConfigClient.getConfigScreen(HudRendererLibConfig.class, null)
+                                        .get()));
+        driver.waitTicks(5);
+        assertStopped(driver, BEFORE_FIRST, "A settings screen must hide the elements behind it");
+        driver.onClient(client -> client.setScreenAndShow(new HudElementEditor()));
+        assertRendering(driver, BEFORE_FIRST, "The element editor must show the elements");
+        driver.onClient(client -> ((HudElementEditor) client.gui.screen()).closeWithoutSaving());
     }
 
     /** The help, and the details of an element that the mouse is over. */
@@ -1479,6 +1499,7 @@ public final class HudClientScenarios {
                                         .enabled =
                                 false);
         everythingAtOnce(driver);
+        subtitles(driver);
         hotbar(driver);
     }
 
@@ -1518,6 +1539,76 @@ public final class HudClientScenarios {
                     removeScoreboard(client);
                 });
         assertPlaces(driver, "nothing after everything", 0, 0);
+    }
+
+    /** Elements at the bottom right make room for subtitles, and keep still while they change. */
+    private static void subtitles(final IDriver driver) {
+        final CoreSettings text = TEXT.getElementConfig().getCoreSettings();
+        final CoreSettings padded = PADDED.getElementConfig().getCoreSettings();
+        driver.onClient(
+                client -> {
+                    for (CoreSettings settings : List.of(text, padded)) {
+                        settings.elementAnchor = EnumElementAnchor.BOTTOM_RIGHT;
+                        settings.x = -5;
+                    }
+                    TEXT.isShort = true;
+                    text.y = -5;
+                    padded.y = -45;
+                    client.options.showSubtitles().set(true);
+                });
+        driver.waitTicks(3);
+        final ElementCorners[] before = new ElementCorners[2];
+        driver.onClient(
+                client -> {
+                    before[0] = corners(text);
+                    before[1] = corners(padded);
+                    for (SoundEvent sound :
+                            List.of(
+                                    SoundEvents.COW_AMBIENT,
+                                    SoundEvents.CHICKEN_AMBIENT,
+                                    SoundEvents.GENERIC_EXPLODE.value())) {
+                        client.level.playLocalSound(
+                                client.player, sound, SoundSource.NEUTRAL, 1.0F, 1.0F);
+                    }
+                });
+        driver.waitTicks(5);
+        final int[] shift = new int[2];
+        driver.onClient(
+                _ -> {
+                    final List<ElementCorners> drawn = new ArrayList<>();
+                    VanillaHud.collectDrawn(drawn);
+                    check(drawn.size() == 2, "The game must draw subtitles and the hotbar");
+                    for (CoreSettings settings : List.of(text, padded)) {
+                        check(!settings.hasNoRoom, settings.elementName + " must have a place");
+                        for (ElementCorners other : drawn) {
+                            check(
+                                    isApart(corners(settings), other),
+                                    settings.elementName + " lies under the subtitles");
+                        }
+                    }
+                    shift[0] = padded.shiftX;
+                    shift[1] = padded.shiftY;
+                });
+        for (int i = 0; i < SUBTITLE_TICKS / 5; i++) {
+            driver.waitTicks(5);
+            driver.onClient(
+                    _ ->
+                            check(
+                                    padded.shiftX == shift[0] && padded.shiftY == shift[1]
+                                            || padded.shiftX == 0 && padded.shiftY == 0,
+                                    "Elements must keep still while subtitles change"));
+        }
+        driver.onClient(
+                client -> {
+                    check(
+                            corners(text).top == before[0].top
+                                    && corners(padded).left == before[1].left,
+                            "Elements must go back when the subtitles are gone");
+                    client.options.showSubtitles().set(false);
+                    TEXT.isShort = false;
+                    placeInCorner();
+                });
+        assertPlaces(driver, "no subtitles", 0, 0);
     }
 
     /** An element just clear of the hotbar makes room for what comes beside it. */

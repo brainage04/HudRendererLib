@@ -19,7 +19,8 @@ import net.minecraft.client.Minecraft;
  * those that say that they move as a row. A block that is closer to one of those rectangles than
  * the screen margin goes to the nearest free place that keeps the margin, on the same side of the
  * screen. If there is none for the whole block, some of its elements are not drawn. A block at the
- * bottom rather leaves elements out than move.
+ * bottom rather leaves elements out than move, except for subtitles, which come and go all the
+ * time.
  */
 public final class VanillaHud {
     public enum EnumRegion {
@@ -28,6 +29,7 @@ public final class VanillaHud {
         BOSS_BARS,
         DEMO_TIME,
         SCOREBOARD,
+        SUBTITLES,
         HOTBAR;
 
         private static final EnumRegion[] ALL = values();
@@ -214,6 +216,7 @@ public final class VanillaHud {
         final int height = HudRenderer.getScaledHeight();
         BARS.set((width - BARS_WIDTH) / 2, height - BARS_HEIGHT, (width + BARS_WIDTH) / 2, height);
         AIM.set((width - AIM_WIDTH) / 2, height / 2 - AIM_TOP, (width + AIM_WIDTH) / 2, height);
+        keepSubtitles();
         for (EnumRegion region : EnumRegion.ALL) {
             region.drawn.set(
                     region.drawing.left,
@@ -252,6 +255,15 @@ public final class VanillaHud {
         if (elementCount > 0) {
             findBlocks(margin);
             placeAll(margin);
+        }
+    }
+
+    /** Their place only gets larger until the last one is gone, so that elements keep still. */
+    private static void keepSubtitles() {
+        final Box drawing = EnumRegion.SUBTITLES.drawing;
+        final Box drawn = EnumRegion.SUBTITLES.drawn;
+        if (!drawing.isEmpty() && !drawn.isEmpty()) {
+            drawing.add(drawn.left, drawn.top, drawn.right, drawn.bottom);
         }
     }
 
@@ -319,7 +331,7 @@ public final class VanillaHud {
             if (element.block != element) {
                 continue;
             }
-            if (element.settings.elementAnchor.isBottom()) {
+            if (element.settings.elementAnchor.isBottom() && !isUnderSubtitles(element, i)) {
                 keepBlock(element, i, vanillaCount);
             } else if (element.settings.elementAnchor == EnumElementAnchor.CENTER
                     && fits(element, i, 0, 0, vanillaCount)) {
@@ -332,6 +344,22 @@ public final class VanillaHud {
                 placeBlock(first, i, margin);
             }
         }
+    }
+
+    private static boolean isUnderSubtitles(final Element first, final int start) {
+        if (EnumRegion.SUBTITLES.drawn.isEmpty()) {
+            return false;
+        }
+        final ElementCorners subtitles = EnumRegion.SUBTITLES.kept;
+        for (int i = start; i < elementCount; i++) {
+            final Element element = ELEMENTS.get(i);
+            if (element.block == first
+                    && element.overlaps(
+                            subtitles.left, subtitles.top, subtitles.right, subtitles.bottom)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void fixBlock(final Element first, final int start) {

@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import me.shedaniel.clothconfig2.gui.AbstractConfigScreen;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -180,6 +181,16 @@ public class HudRenderer {
 
     public static int getPosY(final CoreSettings coreSettings, final int elementHeight) {
         return coreSettings.y + coreSettings.shiftY + getYOffset(coreSettings, elementHeight);
+    }
+
+    /** Draws an element, but not behind a settings screen, whose text it would run into. */
+    public static void extract(
+            final ICoreHudElement<?> element,
+            final GuiGraphicsExtractor graphics,
+            final DeltaTracker deltaTracker) {
+        if (!(Minecraft.getInstance().gui.screen() instanceof AbstractConfigScreen)) {
+            element.extractRenderState(graphics, deltaTracker);
+        }
     }
 
     static CoreSettings usableSettings(
