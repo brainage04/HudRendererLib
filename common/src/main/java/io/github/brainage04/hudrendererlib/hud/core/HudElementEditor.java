@@ -619,24 +619,22 @@ public class HudElementEditor extends Screen {
                     Math.min(
                             HudRenderer.boxPadding(node.settings()),
                             HudRenderer.boxPadding(other.settings()));
-            if (space < CHAIN_SIDE) {
+            // the tail of a letter like g takes one row of it
+            if (space <= CHAIN_BOX_SIDE) {
                 continue;
             }
-            final int side = Math.min(CHAIN_BOX_SIDE, space);
             if (node.column() == other.column()) {
                 drawChainAcross(
                         context,
                         (node.left() + node.right()) / 2,
-                        Math.max(node.top(), other.top()),
-                        side);
+                        Math.max(node.top(), other.top()));
             } else {
                 drawChainUpright(
                         context,
                         Math.max(node.left(), other.left()),
                         (Math.max(node.top(), other.top())
                                         + Math.min(node.bottom(), other.bottom()))
-                                / 2,
-                        side);
+                                / 2);
             }
         }
         final CoreSettingsElement selected = CORE_SETTINGS_ELEMENTS.get(this.selectedElementIndex);
@@ -705,19 +703,29 @@ public class HudElementEditor extends Screen {
 
     /**
      * Two links of a chain in a small box along the edge between an upper and a lower element, in
-     * the space that both keep free of text.
+     * the space that both keep free of text. There is none where that space is too narrow for it.
      */
     private static void drawChainAcross(
-            final GuiGraphicsExtractor context, final int x, final int y, final int side) {
-        context.fill(x - CHAIN_BOX_REACH, y - side, x + CHAIN_BOX_REACH, y + side, LINK_BOX_COLOUR);
+            final GuiGraphicsExtractor context, final int x, final int y) {
+        context.fill(
+                x - CHAIN_BOX_REACH,
+                y - CHAIN_BOX_SIDE,
+                x + CHAIN_BOX_REACH,
+                y + CHAIN_BOX_SIDE,
+                LINK_BOX_COLOUR);
         outline(context, x - CHAIN_REACH, y - CHAIN_SIDE, x + 1, y + CHAIN_SIDE);
         outline(context, x - 1, y - CHAIN_SIDE, x + CHAIN_REACH, y + CHAIN_SIDE);
     }
 
     /** The same between two elements beside each other. */
     private static void drawChainUpright(
-            final GuiGraphicsExtractor context, final int x, final int y, final int side) {
-        context.fill(x - side, y - CHAIN_BOX_REACH, x + side, y + CHAIN_BOX_REACH, LINK_BOX_COLOUR);
+            final GuiGraphicsExtractor context, final int x, final int y) {
+        context.fill(
+                x - CHAIN_BOX_SIDE,
+                y - CHAIN_BOX_REACH,
+                x + CHAIN_BOX_SIDE,
+                y + CHAIN_BOX_REACH,
+                LINK_BOX_COLOUR);
         outline(context, x - CHAIN_SIDE, y - CHAIN_REACH, x + CHAIN_SIDE, y + 1);
         outline(context, x - CHAIN_SIDE, y - 1, x + CHAIN_SIDE, y + CHAIN_REACH);
     }

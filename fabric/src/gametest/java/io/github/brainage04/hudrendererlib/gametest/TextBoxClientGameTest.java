@@ -93,13 +93,13 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
                         context.runOnClient(_ -> config.elementPadding = padding);
                         for (int lines = 1; lines <= MOST_LINES; lines++) {
                             for (int linked = 1; linked <= MOST_LINES; linked++) {
-                                this.checkSign(context, side, lines, linked);
+                                this.checkSign(context, side, lines, linked, true);
                             }
                         }
-                        for (int space = 0; space < padding; space++) {
-                            final int narrow = space;
-                            context.runOnClient(_ -> config.elementPadding = narrow);
-                            this.checkSign(context, side, MOST_LINES, MOST_LINES);
+                        for (int space = 0; space <= padding + 1; space++) {
+                            final int changed = space;
+                            context.runOnClient(_ -> config.elementPadding = changed);
+                            this.checkSign(context, side, 1, 1, space >= padding);
                         }
                     }
                     context.runOnClient(
@@ -162,7 +162,8 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
             final ClientGameTestContext context,
             final EnumLinkSide side,
             final int lines,
-            final int linkedLines) {
+            final int linkedLines,
+            final boolean hasRoom) {
         context.runOnClient(
                 _ -> {
                     PROBE.lines = Collections.nCopies(lines, FULL_LINE);
@@ -204,7 +205,7 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
         System.out.printf(
                 "[STDOUT]: link sign, %s: %d pixels, covers %d of %d%n",
                 where, sign, covered, letters);
-        if (letters == 0 || covered > 0 || sign > 0 != space > 0) {
+        if (letters == 0 || covered > 0 || sign > 0 != hasRoom) {
             this.faults.add(
                     "%s: the sign has %d pixels and covers %d of the letters' %d"
                             .formatted(where, sign, covered, letters));
