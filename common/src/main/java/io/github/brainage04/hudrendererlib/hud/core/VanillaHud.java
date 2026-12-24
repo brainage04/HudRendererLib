@@ -288,7 +288,18 @@ public final class VanillaHud {
         if (elementCount > 0) {
             findBlocks(margin);
             placeAll(margin);
+            releaseUnmoved();
             shareWidths();
+        }
+    }
+
+    /** So that a stack at its own place can get larger in this frame already. */
+    private static void releaseUnmoved() {
+        for (int i = 0; i < elementCount; i++) {
+            final CoreSettings settings = ELEMENTS.get(i).settings;
+            if (settings.shiftX == 0 && settings.shiftY == 0) {
+                ELEMENTS.get(i).node.hold(Integer.MAX_VALUE);
+            }
         }
     }
 
@@ -718,7 +729,10 @@ public final class VanillaHud {
             } else if (!element.settings.hasNoRoom) {
                 // it stays where it is, also when the stack that it hangs on gets another size
                 element.settings.shiftX += element.left - element.node.left();
-                element.settings.shiftY += element.top - element.node.top();
+                element.settings.shiftY +=
+                        element.anchor.isBottom()
+                                ? element.bottom - element.node.bottom()
+                                : element.top - element.node.top();
                 element.set(
                         element.node.left(),
                         element.node.top(),
@@ -739,6 +753,10 @@ public final class VanillaHud {
         element.settings.shiftX = x;
         element.settings.shiftY = y;
         element.settings.hasNoRoom = false;
+        if (element.node.isLinked()) {
+            // it would grow into a place that the stacks after it leave or take
+            element.node.hold(element.node.column().height());
+        }
         if (!element.isFixed) {
             addObstacle(
                     element,

@@ -45,6 +45,9 @@ public final class LinkedLayout {
         /** The most that the game's own HUD leaves to the column of this element. */
         private int limit = Integer.MAX_VALUE;
 
+        /** The height that the column has at the place that it got in this frame. */
+        private int heldHeight = Integer.MAX_VALUE;
+
         /** Whether it stays left out until the next frame, also when there is room again. */
         private boolean staysOut;
 
@@ -146,6 +149,10 @@ public final class LinkedLayout {
 
         void setLimit(final int maxHeight) {
             this.limit = maxHeight;
+        }
+
+        void hold(final int columnHeight) {
+            this.heldHeight = columnHeight;
         }
 
         /** Whether the column has room for all of its elements at this height. */
@@ -292,6 +299,7 @@ public final class LinkedLayout {
     void resetLimits() {
         for (Node node : this.nodes) {
             node.limit = Integer.MAX_VALUE;
+            node.heldHeight = Integer.MAX_VALUE;
             node.staysOut = false;
         }
     }
@@ -661,7 +669,7 @@ public final class LinkedLayout {
         boolean isLimited = false;
         for (Node node : column.nodes) {
             isLimited |= node.limit != Integer.MAX_VALUE;
-            limit = Math.min(limit, node.limit);
+            limit = Math.min(limit, Math.min(node.limit, node.heldHeight));
             node.height = node.leastHeight(node.ownHeight);
             leastHeight += node.height;
         }
