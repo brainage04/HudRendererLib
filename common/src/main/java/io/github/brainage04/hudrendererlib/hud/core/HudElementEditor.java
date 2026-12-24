@@ -53,9 +53,12 @@ public class HudElementEditor extends Screen {
     private static final int LINK_BOX_COLOUR = 0xe01b2a38;
     private static final int SNAP_FILL_COLOUR = 0x307fd4ff;
 
-    private static final int CHAIN_BOX_WIDTH = 14;
-    private static final int CHAIN_BOX_HEIGHT = 8;
-    private static final int CHAIN_LINK_END = 5;
+    /** The sign of a link: half its length along the edge, and half its width across it. */
+    private static final int CHAIN_BOX_REACH = 7;
+
+    private static final int CHAIN_BOX_SIDE = 3;
+    private static final int CHAIN_REACH = 5;
+    private static final int CHAIN_SIDE = 2;
 
     /** How close to an edge a dragged element has to be to snap to it. */
     private static final int SNAP_DISTANCE = 6;
@@ -612,18 +615,28 @@ public class HudElementEditor extends Screen {
                 continue;
             }
             final LinkedLayout.Node other = node.parent();
+            final int space =
+                    Math.min(
+                            HudRenderer.boxPadding(node.settings()),
+                            HudRenderer.boxPadding(other.settings()));
+            if (space < CHAIN_SIDE) {
+                continue;
+            }
+            final int side = Math.min(CHAIN_BOX_SIDE, space);
             if (node.column() == other.column()) {
-                drawChain(
+                drawChainAcross(
                         context,
                         (node.left() + node.right()) / 2,
-                        Math.max(node.top(), other.top()));
+                        Math.max(node.top(), other.top()),
+                        side);
             } else {
-                drawChain(
+                drawChainUpright(
                         context,
                         Math.max(node.left(), other.left()),
                         (Math.max(node.top(), other.top())
                                         + Math.min(node.bottom(), other.bottom()))
-                                / 2);
+                                / 2,
+                        side);
             }
         }
         final CoreSettingsElement selected = CORE_SETTINGS_ELEMENTS.get(this.selectedElementIndex);
@@ -690,16 +703,23 @@ public class HudElementEditor extends Screen {
         }
     }
 
-    /** Two links of a chain in the middle of a small box. */
-    private static void drawChain(final GuiGraphicsExtractor context, final int x, final int y) {
-        context.fill(
-                x - CHAIN_BOX_WIDTH / 2,
-                y - CHAIN_BOX_HEIGHT / 2,
-                x + CHAIN_BOX_WIDTH / 2,
-                y + CHAIN_BOX_HEIGHT / 2,
-                LINK_BOX_COLOUR);
-        outline(context, x - CHAIN_LINK_END, y - 2, x + 1, y + 2);
-        outline(context, x - 1, y - 2, x + CHAIN_LINK_END, y + 2);
+    /**
+     * Two links of a chain in a small box along the edge between an upper and a lower element, in
+     * the space that both keep free of text.
+     */
+    private static void drawChainAcross(
+            final GuiGraphicsExtractor context, final int x, final int y, final int side) {
+        context.fill(x - CHAIN_BOX_REACH, y - side, x + CHAIN_BOX_REACH, y + side, LINK_BOX_COLOUR);
+        outline(context, x - CHAIN_REACH, y - CHAIN_SIDE, x + 1, y + CHAIN_SIDE);
+        outline(context, x - 1, y - CHAIN_SIDE, x + CHAIN_REACH, y + CHAIN_SIDE);
+    }
+
+    /** The same between two elements beside each other. */
+    private static void drawChainUpright(
+            final GuiGraphicsExtractor context, final int x, final int y, final int side) {
+        context.fill(x - side, y - CHAIN_BOX_REACH, x + side, y + CHAIN_BOX_REACH, LINK_BOX_COLOUR);
+        outline(context, x - CHAIN_SIDE, y - CHAIN_REACH, x + CHAIN_SIDE, y + 1);
+        outline(context, x - CHAIN_SIDE, y - 1, x + CHAIN_SIDE, y + CHAIN_REACH);
     }
 
     private static void outline(
