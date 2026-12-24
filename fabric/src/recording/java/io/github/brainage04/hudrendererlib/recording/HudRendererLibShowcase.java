@@ -17,6 +17,7 @@ import io.github.brainage04.minecraftmodconventions.ClientGameTestServers;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestStages;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestWaits;
 import io.github.brainage04.minecraftmodconventions.InputOverlay;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -52,10 +53,13 @@ public final class HudRendererLibShowcase {
 
     private static final List<String> SCENERY =
             List.of(
+                    // film-setting: the light stays the same through the film
                     "gamerule advance_time false",
+                    // film-setting: no rain over the captions
                     "gamerule advance_weather false",
                     "gamerule spawn_mobs false",
                     "gamerule show_advancement_messages false",
+                    // film-setting: set once, before the player joins
                     "time set noon",
                     "place template minecraft:igloo/top -3 -60 13",
                     "place feature minecraft:spruce -9 -60 15",
@@ -87,6 +91,7 @@ public final class HudRendererLibShowcase {
     private final ClientGameTestContext context;
     private final TestDedicatedServerContext server;
     private final ScreenMouse mouse;
+    private final List<String> faults = new ArrayList<>();
 
     private HudRendererLibShowcase(
             final ClientGameTestContext context, final TestDedicatedServerContext server) {
@@ -136,6 +141,7 @@ public final class HudRendererLibShowcase {
         this.styles();
         this.opacity();
         this.gameHud();
+        check(this.faults.isEmpty(), String.join("\n", this.faults));
     }
 
     private void editor() {
@@ -318,8 +324,19 @@ public final class HudRendererLibShowcase {
         final String id = "hudrendererlib." + name;
         ClientGameTestStages.markStage(id);
         ClientGameTestRecorder.showStep(this.context, id, title, subtitle);
-        action.run();
-        ClientGameTestStages.endStage(this.context, id);
+        this.collectFault(id, action);
+        this.collectFault(id, () -> ClientGameTestStages.endStage(this.context, id));
+        // A scene that failed may leave its screen open for the next one.
+        this.context.runOnClient(client -> client.gui.setScreen(null));
+    }
+
+    /** A run takes long, so it reports the faults of every scene together. */
+    private void collectFault(final String id, final Runnable step) {
+        try {
+            step.run();
+        } catch (final AssertionError fault) {
+            this.faults.add(id + ": " + fault.getMessage());
+        }
     }
 
     /** The picture may stand still while the viewer reads it. */
