@@ -2,6 +2,7 @@ package io.github.brainage04.hudrendererlib.gametest;
 
 import io.github.brainage04.hudrendererlib.HudRendererLib;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
+import io.github.brainage04.hudrendererlib.config.core.HudRendererLibConfig;
 import io.github.brainage04.hudrendererlib.hud.core.HudElementEditor;
 import io.github.brainage04.hudrendererlib.hud.core.HudRenderer;
 import io.github.brainage04.hudrendererlib.hud.core.ICoreHudElement;
@@ -9,6 +10,7 @@ import io.github.brainage04.minecraftmodconventions.ClientGameTestServers;
 import io.github.brainage04.minecraftmodconventions.UiChecks;
 import java.util.ArrayList;
 import java.util.List;
+import me.shedaniel.autoconfig.AutoConfigClient;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.DeltaTracker;
@@ -38,7 +40,14 @@ public final class UiChecksClientGameTest implements FabricClientGameTest {
                     }
                     final UiChecks checks =
                             UiChecks.forMod(HudRendererLib.MOD_ID)
-                                    .screen("HUD editor", HudElementEditor::new);
+                                    .screen("HUD editor", HudElementEditor::new)
+                                    .screen(
+                                            "Settings",
+                                            () ->
+                                                    AutoConfigClient.getConfigScreen(
+                                                                    HudRendererLibConfig.class,
+                                                                    null)
+                                                            .get());
                     stack.forEach(
                             element ->
                                     checks.hud(
