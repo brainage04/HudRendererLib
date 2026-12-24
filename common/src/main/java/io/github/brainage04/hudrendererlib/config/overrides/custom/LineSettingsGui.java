@@ -1,6 +1,5 @@
 package io.github.brainage04.hudrendererlib.config.overrides.custom;
 
-import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -22,15 +21,16 @@ public final class LineSettingsGui {
         AutoConfigClient.getGuiRegistry(configClass)
                 .registerTypeProvider(
                         (name, field, config, defaults, registry) ->
-                                entries(name, field, config, defaults),
+                                entries(
+                                        name,
+                                        Utils.getUnsafely(field, config, new LineSettings()),
+                                        Utils.getUnsafely(field, defaults, new LineSettings())),
                         LineSettings.class);
     }
 
     @SuppressWarnings("rawtypes") // the type of AutoConfig's GuiProvider
     private static List<AbstractConfigListEntry> entries(
-            final String name, final Field field, final Object config, final Object defaults) {
-        final LineSettings settings = Utils.getUnsafely(field, config, new LineSettings());
-        final LineSettings defaultSettings = Utils.getUnsafely(field, defaults, new LineSettings());
+            final String name, final LineSettings settings, final LineSettings defaultSettings) {
         final ConfigEntryBuilder builder = ConfigEntryBuilder.create();
         final List<AbstractConfigListEntry> lines = new ArrayList<>();
         for (Map.Entry<String, LineSettings.Line> entry : settings.all().entrySet()) {
