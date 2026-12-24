@@ -41,8 +41,8 @@ public class HudRendererLib {
     public static final int OPAQUE_ALPHA = 0xFF_00_00_00;
     public static final int DEFAULT_TEXT_COLOUR = 0xffffff;
 
-    /** 40 percent. */
-    public static final int DEFAULT_BACKDROP_OPACITY = 102;
+    /** 50 percent. */
+    public static final int DEFAULT_BACKDROP_OPACITY = 128;
 
     public static final int DEFAULT_SCREEN_MARGIN = 5;
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
