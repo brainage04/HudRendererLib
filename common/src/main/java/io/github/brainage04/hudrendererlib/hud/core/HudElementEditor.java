@@ -524,6 +524,7 @@ public class HudElementEditor extends Screen {
                 this.selectedElementY = coreSettings.y;
 
                 this.updateElementPosition(xDirection, yDirection);
+                VanillaHud.arrange();
             }
             return true;
         }
