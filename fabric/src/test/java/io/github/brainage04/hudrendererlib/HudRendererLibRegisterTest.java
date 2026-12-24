@@ -465,10 +465,14 @@ class HudRendererLibRegisterTest {
 
     @Test
     void aGlobalFileFromBeforeTextStyleLoadsTheBackdrop() {
-        final HudRendererLibConfig old =
-                globalConfig("{ \"textShadows\": false, \"backdropOpacity\": 0 }");
-        assertEquals(EnumTextStyle.BACKDROP, old.textStyle);
-        assertEquals(HudRendererLib.DEFAULT_BACKDROP_OPACITY, old.backdropOpacity);
+        for (int opacity : new int[] {0, 180}) {
+            final HudRendererLibConfig old =
+                    globalConfig(
+                            "{ \"textShadows\": false, \"backdropOpacity\": %d }"
+                                    .formatted(opacity));
+            assertEquals(EnumTextStyle.BACKDROP, old.textStyle);
+            assertEquals(HudRendererLib.DEFAULT_BACKDROP_OPACITY, old.backdropOpacity);
+        }
     }
 
     @Test
