@@ -25,6 +25,15 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nullable;
 
 public class HudRenderer {
+    /**
+     * The rows of a line below its letters: {@link Font#lineHeight} is 9 and the letters of the
+     * default font are 7 high. The tail of a letter like g is in the first of them.
+     */
+    public static final int EMPTY_ROWS = 2;
+
+    /** {@link Font#width} counts the empty column behind the last letter. */
+    public static final int EMPTY_COLUMNS = 1;
+
     private static final int ALPHA_SHIFT = 24;
 
     private static final GuiRenderState UNSEEN_STATE = new GuiRenderState();
@@ -87,7 +96,7 @@ public class HudRenderer {
         coreSettings.ownWidth = 0;
         return place(
                 coreSettings,
-                width + boxPadding(coreSettings) * 2,
+                width + textPadding(coreSettings),
                 textBoxHeight(renderer, wrappedLines.size(), coreSettings));
     }
 
@@ -96,11 +105,33 @@ public class HudRenderer {
         return HudRendererLib.getPadding(coreSettings) * 2;
     }
 
-    /** The height of the box around {@code lineCount} lines of text. */
+    /**
+     * What a box is wider than {@link Font#width} of its widest text, so that both sides have the
+     * same space.
+     */
+    public static int textPadding(final CoreSettings coreSettings) {
+        return boxPadding(coreSettings) * 2 - EMPTY_COLUMNS;
+    }
+
+    /**
+     * The height of the box around {@code lineCount} lines of text, with as much space below the
+     * letters as above them.
+     */
     public static int textBoxHeight(
             final Font renderer, final int lineCount, final CoreSettings coreSettings) {
         final int padding = HudRendererLib.getPadding(coreSettings);
-        return (renderer.lineHeight + padding) * lineCount + padding + boxPadding(coreSettings);
+        return (renderer.lineHeight + padding) * lineCount
+                - padding
+                - EMPTY_ROWS
+                + boxPadding(coreSettings) * 2;
+    }
+
+    /** The most lines of text that a box of {@code boxHeight} has room for. */
+    public static int linesWithin(
+            final Font renderer, final int boxHeight, final CoreSettings coreSettings) {
+        final int padding = HudRendererLib.getPadding(coreSettings);
+        return (boxHeight - boxPadding(coreSettings) * 2 + padding + EMPTY_ROWS)
+                / (renderer.lineHeight + padding);
     }
 
     /** Draws lines and their backdrop in a box from {@link #place}. */
@@ -122,7 +153,7 @@ public class HudRenderer {
                     alignContentX(
                             coreSettings,
                             box.left + boxPadding(coreSettings),
-                            box.right - box.left - boxPadding(coreSettings) * 2,
+                            box.right - box.left - textPadding(coreSettings),
                             line.width()),
                     posY,
                     HudRendererLib.getTextColour(coreSettings),
