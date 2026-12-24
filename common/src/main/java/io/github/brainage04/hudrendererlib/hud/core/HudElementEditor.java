@@ -110,6 +110,7 @@ public class HudElementEditor extends Screen {
             settings.listsNamesAndValues = coreHudElement.listsNamesAndValues();
             settings.placesItself = coreHudElement.placesItself();
             settings.movesAsRow = coreHudElement.movesAsRow();
+            settings.keepsOwnWidth = coreHudElement.keepsOwnWidth();
             settings.leaveOutOrder = coreHudElement.leaveOutOrder();
             final CoreSettingsElement known = previous.get(settings.elementId);
             final CoreSettingsElement element =

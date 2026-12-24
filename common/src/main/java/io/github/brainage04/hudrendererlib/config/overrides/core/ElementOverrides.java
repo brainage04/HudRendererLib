@@ -22,7 +22,7 @@ public class ElementOverrides {
 
     @ConfigEntry.Gui.CollapsibleObject
     public OpacityOverride backdropOpacity =
-            new OpacityOverride(false, HudRendererLib.DEFAULT_BACKDROP_OPACITY);
+            new OpacityOverride(false, HudRendererLib.DEFAULT_BACKDROP_OPACITY_PERCENT);
 
     // All three are null after a load from a config file without them, so that RepairingSerializer
     // puts the element's own defaults there. Without that repair they follow the global settings.

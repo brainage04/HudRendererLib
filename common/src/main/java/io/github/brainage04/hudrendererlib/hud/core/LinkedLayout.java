@@ -14,9 +14,10 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Places the boxes of elements that are linked to each other. Elements above and below each other
- * are a column, which is as wide as its widest element. An element that is not shown leaves no gap:
- * one that hangs on it takes its place. A column that is too high for its place gets lower where
- * its elements allow it, and then loses elements. Knows nothing of the game but what it is given.
+ * are a column. All that do not keep their own width are as wide as the widest one. An element that
+ * is not shown leaves no gap: one that hangs on it takes its place. A column that is too high for
+ * its place gets lower where its elements allow it, and then loses elements. Knows nothing of the
+ * game but what it is given.
  */
 @ApiStatus.Internal
 public final class LinkedLayout {
@@ -232,6 +233,10 @@ public final class LinkedLayout {
     private final List<Node> nodes = new ArrayList<>();
     private final Map<String, Node> byName = new HashMap<>();
     private final List<Node> placed = new ArrayList<>();
+
+    /** The stack that ends the room of the column that is placed now. */
+    private @Nullable Column below;
+
     private int screenWidth;
     private int screenHeight;
     private int margin;
@@ -429,6 +434,7 @@ public final class LinkedLayout {
     }
 
     private boolean placeRoot(final Node root) {
+        this.below = null;
         final CoreSettings position = root.origin.settings;
         final EnumElementAnchor anchor = position.elementAnchor;
         final Column column = columnOf(root);
@@ -462,8 +468,8 @@ public final class LinkedLayout {
     private boolean stack(final Column column, final EnumElementAnchor anchor) {
         int top = column.top;
         for (Node node : column.nodes) {
-            node.left = column.left;
-            node.width = column.width;
+            node.width = node.settings.keepsOwnWidth ? node.ownWidth : column.width;
+            node.left = column.left + anchor.offsetX(column.width - node.width);
             node.top = top;
             top += node.height;
             this.placed.add(node);
@@ -513,11 +519,14 @@ public final class LinkedLayout {
     /** The end of the screen, or the first box that starts below the top of the column. */
     private int floor(final Column column) {
         int floor = this.screenHeight - this.margin;
+        this.below = null;
         for (Node other : this.placed) {
             if (other.left < column.left + column.width
                     && column.left < other.right()
-                    && other.top > column.top) {
-                floor = Math.min(floor, other.top);
+                    && other.top > column.top
+                    && other.top < floor) {
+                floor = other.top;
+                this.below = other.isFixed ? null : other.column;
             }
         }
         return floor;
@@ -538,7 +547,10 @@ public final class LinkedLayout {
             leastHeight += node.height;
         }
         if (leastHeight > limit && (column.nodes.size() > 1 || isLimited)) {
-            nextToLeaveOut(column).isLeftOut = true;
+            final Node next = nextToLeaveOut(column);
+            final Node other = this.below == null ? next : nextToLeaveOut(this.below);
+            (other.settings.leaveOutOrder > next.settings.leaveOutOrder ? other : next).isLeftOut =
+                    true;
             return false;
         }
         int spare = Math.max(0, limit - leastHeight);

@@ -41,8 +41,9 @@ public class HudRendererLib {
     public static final int OPAQUE_ALPHA = 0xFF_00_00_00;
     public static final int DEFAULT_TEXT_COLOUR = 0xffffff;
 
-    /** 50 percent. */
-    public static final int DEFAULT_BACKDROP_OPACITY = 128;
+    public static final int MAX_OPACITY_PERCENT = 100;
+    public static final int DEFAULT_BACKDROP_OPACITY_PERCENT = 40;
+    private static final int OPAQUE = 255;
 
     public static final int DEFAULT_SCREEN_MARGIN = 5;
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
@@ -252,15 +253,19 @@ public class HudRendererLib {
                 .in(coreSettings.drawnAnchor(), coreSettings.listsNamesAndValues);
     }
 
-    /** 0 without a backdrop. */
+    /** From 0, which is also the value without a backdrop, to 255. */
     public static int getOpacity(final CoreSettings coreSettings) {
         if (getTextStyle(coreSettings) != EnumTextStyle.BACKDROP) {
             return 0;
         }
-        if (coreSettings.elementOverrides.backdropOpacity.enabled) {
-            return coreSettings.elementOverrides.backdropOpacity.value;
-        } else {
-            return ConfigUtils.getConfig().backdropOpacity;
-        }
+        return opacityOf(
+                coreSettings.elementOverrides.backdropOpacity.enabled
+                        ? coreSettings.elementOverrides.backdropOpacity.value
+                        : ConfigUtils.getConfig().backdropOpacity);
+    }
+
+    /** The alpha from 0 to 255 for an opacity in percent. */
+    public static int opacityOf(final int percent) {
+        return Math.round(percent * OPAQUE / (float) MAX_OPACITY_PERCENT);
     }
 }

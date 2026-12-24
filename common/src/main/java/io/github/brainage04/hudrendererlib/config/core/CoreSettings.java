@@ -37,6 +37,8 @@ public class CoreSettings {
 
     @ConfigEntry.Gui.Excluded public transient boolean movesAsRow;
 
+    @ConfigEntry.Gui.Excluded public transient boolean keepsOwnWidth;
+
     @ConfigEntry.Gui.Excluded public transient int leaveOutOrder;
 
     public final String elementName;
