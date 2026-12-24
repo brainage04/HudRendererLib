@@ -31,6 +31,7 @@ public final class LinkedLayout {
 
         private boolean isShown;
         private int offsetX;
+        private int offsetY;
         private int ownWidth;
         private int ownHeight;
 
@@ -72,11 +73,13 @@ public final class LinkedLayout {
                     !this.isShown
                             || this.isFixed
                             || this.offsetX != this.settings.offsetX
+                            || this.offsetY != this.settings.offsetY
                             || this.ownWidth != newWidth
                             || this.ownHeight != newHeight;
             this.isShown = true;
             this.isFixed = false;
             this.offsetX = this.settings.offsetX;
+            this.offsetY = this.settings.offsetY;
             this.ownWidth = newWidth;
             this.ownHeight = newHeight;
             return isNew;
@@ -441,13 +444,13 @@ public final class LinkedLayout {
         column.left =
                 position.x + position.offsetX + anchor.offsetX(this.screenWidth - column.width);
         if (anchor.isBottom()) {
-            final int bottom = this.screenHeight + position.y;
+            final int bottom = this.screenHeight + position.y + position.offsetY;
             if (!this.setHeights(column, bottom - this.margin)) {
                 return false;
             }
             column.top = bottom - column.height;
         } else {
-            column.top = position.y;
+            column.top = position.y + position.offsetY;
             if (!anchor.isTop()) {
                 column.top += anchor.offsetY(this.screenHeight - root.ownHeight);
                 for (Node node : column.nodes) {

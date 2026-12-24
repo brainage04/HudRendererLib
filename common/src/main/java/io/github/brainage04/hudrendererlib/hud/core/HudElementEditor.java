@@ -279,6 +279,7 @@ public class HudElementEditor extends Screen {
         final boolean isMiddle = !anchor.isTop() && !anchor.isBottom();
         position.y =
                 top
+                        - position.offsetY
                         + (isMiddle ? root.top() - column.top() : 0)
                         - anchor.offsetY(
                                 HudRenderer.getScaledHeight()

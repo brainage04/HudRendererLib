@@ -22,6 +22,9 @@ public class CoreSettings {
     /** Set by an element that puts itself this far to the right of its position. */
     @ConfigEntry.Gui.Excluded public transient int offsetX;
 
+    /** The same downwards. */
+    @ConfigEntry.Gui.Excluded public transient int offsetY;
+
     /** The width of the text that a linked element shares with its stack, or 0. */
     @ConfigEntry.Gui.Excluded public transient int stackWidth;
 
