@@ -9,6 +9,7 @@ import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
 import io.github.brainage04.hudrendererlib.hud.core.HudElementEditor;
 import io.github.brainage04.hudrendererlib.hud.core.HudRenderer;
 import io.github.brainage04.hudrendererlib.hud.core.IBasicCoreHudElement;
+import io.github.brainage04.hudrendererlib.util.NumberLines;
 import io.github.brainage04.hudrendererlib.util.TextList;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestServers;
 import io.github.brainage04.minecraftmodconventions.UiChecks;
@@ -31,9 +32,9 @@ public final class UiChecksClientGameTest implements FabricClientGameTest {
     private static final List<ListElement> ELEMENTS =
             List.of(
                     new ListElement(
-                            config -> config.place, "X: 128.5", "Y: -60.0", "Biome: Plains"),
-                    new ListElement(config -> config.speed, "Speed: 4.32 m/s", "FPS: 144"),
-                    new ListElement(config -> config.food, "Steak: 26", "Golden Apple: 3"));
+                            config -> config.place, "X", "128.5", "Y", "-60.0", "Biome", "Plains"),
+                    new ListElement(config -> config.speed, "Speed", "4.32 m/s", "FPS", "144"),
+                    new ListElement(config -> config.food, "Steak", "26", "Golden Apple", "3"));
 
     @Override
     public void runTest(final ClientGameTestContext context) {
@@ -118,14 +119,12 @@ public final class UiChecksClientGameTest implements FabricClientGameTest {
 
     private static final class ListElement implements IBasicCoreHudElement<ListSettings> {
         private final Function<ListConfig, ListSettings> settings;
-        private final TextList lines = new TextList();
+        private final String[] namesAndValues;
 
         private ListElement(
-                final Function<ListConfig, ListSettings> settings, final String... lines) {
+                final Function<ListConfig, ListSettings> settings, final String... namesAndValues) {
             this.settings = settings;
-            for (String line : lines) {
-                this.lines.add(line);
-            }
+            this.namesAndValues = namesAndValues;
         }
 
         @Override
@@ -140,7 +139,12 @@ public final class UiChecksClientGameTest implements FabricClientGameTest {
 
         @Override
         public TextList getLines() {
-            return this.lines;
+            final NumberLines lines = new NumberLines(this.getElementConfig().getCoreSettings());
+            for (int i = 0; i < this.namesAndValues.length; i += 2) {
+                final String name = this.namesAndValues[i];
+                lines.line(name).label(name + ": ").text(this.namesAndValues[i + 1]);
+            }
+            return lines.build();
         }
     }
 }
