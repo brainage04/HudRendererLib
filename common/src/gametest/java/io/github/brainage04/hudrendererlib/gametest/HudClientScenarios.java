@@ -7,6 +7,7 @@ import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettingsIdAssigner;
 import io.github.brainage04.hudrendererlib.config.core.ElementCorners;
 import io.github.brainage04.hudrendererlib.config.core.EnumElementAnchor;
+import io.github.brainage04.hudrendererlib.config.core.EnumLinkSide;
 import io.github.brainage04.hudrendererlib.config.core.EnumNumberSpacing;
 import io.github.brainage04.hudrendererlib.config.core.EnumTextAlignment;
 import io.github.brainage04.hudrendererlib.config.core.EnumTextStyle;
@@ -40,6 +41,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 import me.shedaniel.autoconfig.AutoConfig;
 import me.shedaniel.autoconfig.AutoConfigClient;
@@ -106,6 +108,11 @@ public final class HudClientScenarios {
     private static boolean collectOrder;
     private static final TextProbe TEXT = new TextProbe();
     private static final PaddedProbe PADDED = new PaddedProbe();
+    private static final List<LinkedProbe> LINKED =
+            List.of(
+                    new LinkedProbe(config -> config.linkedFirst, 60, 20),
+                    new LinkedProbe(config -> config.linkedSecond, 90, 30),
+                    new LinkedProbe(config -> config.linkedThird, 50, 20));
 
     /** Longer than the widest single pixel space, 256. */
     private static final String WIDE_HEADING = "The longest heading of them all ".repeat(4).strip();
@@ -174,6 +181,7 @@ public final class HudClientScenarios {
                     HudRendererLib.registerHudElement(AFTER_SECOND);
                     HudRendererLib.registerHudElement(TEXT);
                     HudRendererLib.registerHudElement(PADDED);
+                    LINKED.forEach(HudRendererLib::registerHudElement);
                     // A mod whose own serializer hides a missing HUD section from the repair.
                     HudRendererLib.register(
                             UnrepairedConfig.class,
@@ -233,6 +241,7 @@ public final class HudClientScenarios {
             editorLifecycle(driver);
             editorReplacement(driver);
             oversizedDrags(driver);
+            links(driver);
             missingElementName(driver);
             statusEffects(driver);
             vanillaHud(driver);
@@ -1190,6 +1199,158 @@ public final class HudClientScenarios {
                 });
     }
 
+    /** Links three elements with the mouse, puts one between two others, and takes one out. */
+    private static void links(final IDriver driver) {
+        final List<Boolean> wereEnabled = new ArrayList<>();
+        final List<Probe> others = List.of(BEFORE_FIRST, BEFORE_SECOND, AFTER_FIRST, AFTER_SECOND);
+        driver.onClient(
+                client -> {
+                    for (Probe probe : others) {
+                        wereEnabled.add(settings(probe).enabled);
+                        settings(probe).enabled = false;
+                    }
+                    settings(TEXT).enabled = false;
+                    settings(PADDED).enabled = false;
+                    LINKED.forEach(probe -> settings(probe).enabled = true);
+                    client.setScreenAndShow(new HudElementEditor());
+                });
+        driver.waitTicks(4);
+        // near the bottom of the first one, so that it snaps
+        dragTo(driver, 1, 222, 43);
+        driver.onClient(
+                _ -> {
+                    checkLink(1, "Linked first", EnumLinkSide.BELOW);
+                    checkBox(0, 220, 20, 310, 40);
+                    checkBox(1, 220, 40, 310, 70);
+                });
+        dragTo(driver, 2, 218, 72);
+        driver.onClient(_ -> checkBox(2, 220, 70, 310, 90));
+        driver.onClient(
+                _ -> {
+                    settings(LINKED.get(1)).enabled = false;
+                });
+        driver.waitTicks(2);
+        driver.onClient(
+                _ -> {
+                    checkBox(0, 220, 20, 280, 40);
+                    checkBox(2, 220, 40, 280, 60);
+                    settings(LINKED.get(1)).enabled = true;
+                });
+        driver.waitTicks(2);
+        // the first one moves all three
+        dragTo(driver, 0, 200, 30);
+        driver.onClient(
+                _ -> {
+                    checkBox(0, 200, 30, 290, 50);
+                    checkBox(1, 200, 50, 290, 80);
+                    checkBox(2, 200, 80, 290, 100);
+                });
+        // away from the stack, whose gap closes
+        dragTo(driver, 1, 60, 150);
+        driver.onClient(
+                _ -> {
+                    checkLink(1, "", EnumLinkSide.NONE);
+                    checkLink(2, "Linked first", EnumLinkSide.BELOW);
+                    checkBox(0, 200, 30, 260, 50);
+                    checkBox(1, 60, 150, 150, 180);
+                    checkBox(2, 200, 50, 260, 70);
+                });
+        // onto the edge between the other two
+        dragTo(driver, 1, 201, 52);
+        driver.onClient(
+                _ -> {
+                    checkLink(1, "Linked first", EnumLinkSide.BELOW);
+                    checkLink(2, "Linked second", EnumLinkSide.BELOW);
+                    checkBox(1, 200, 50, 290, 80);
+                });
+        dragTo(driver, 2, 60, 150);
+        dragTo(driver, 2, 292, 31);
+        driver.onClient(
+                _ -> {
+                    checkLink(2, "Linked first", EnumLinkSide.RIGHT);
+                    checkBox(2, 290, 30, 340, 50);
+                });
+        driver.onClient(
+                client -> {
+                    ((HudElementEditor) client.gui.screen()).closeWithoutSaving();
+                    for (int i = 0; i < LINKED.size(); i++) {
+                        checkLink(i, "", EnumLinkSide.NONE);
+                        settings(LINKED.get(i)).enabled = false;
+                    }
+                    for (int i = 0; i < others.size(); i++) {
+                        settings(others.get(i)).enabled = wereEnabled.get(i);
+                    }
+                    settings(TEXT).enabled = true;
+                    settings(PADDED).enabled = true;
+                });
+    }
+
+    /** Drags the box of an element with the mouse, so that its corner ends at a place. */
+    private static void dragTo(
+            final IDriver driver, final int index, final int left, final int top) {
+        final double[] grab = new double[4];
+        driver.onClient(
+                client -> {
+                    final HudElementEditor editor = (HudElementEditor) client.gui.screen();
+                    final ElementCorners corners = corners(settings(LINKED.get(index)));
+                    grab[0] = corners.left + 3;
+                    grab[1] = corners.top + 3;
+                    grab[2] = left + 3;
+                    grab[3] = top + 3;
+                    editor.mouseClicked(mouse(grab[0], grab[1]), false);
+                    // far away first: an element that starts at an edge has to leave it
+                    editor.mouseDragged(mouse(grab[2] + 20, grab[3] + 20), 0, 0);
+                });
+        driver.waitTicks(2);
+        driver.onClient(
+                client -> {
+                    final HudElementEditor editor = (HudElementEditor) client.gui.screen();
+                    editor.mouseDragged(mouse(grab[2], grab[3]), 0, 0);
+                });
+        driver.waitTicks(2);
+        driver.onClient(
+                client ->
+                        ((HudElementEditor) client.gui.screen())
+                                .mouseReleased(mouse(grab[2], grab[3])));
+        driver.waitTicks(2);
+    }
+
+    private static void checkLink(
+            final int index, final String element, final EnumLinkSide side) {
+        final CoreSettings settings = settings(LINKED.get(index));
+        check(
+                settings.link.element.equals(element) && settings.link.side == side,
+                "%s must be %s \"%s\", is %s \"%s\""
+                        .formatted(
+                                settings.elementName,
+                                side,
+                                element,
+                                settings.link.side,
+                                settings.link.element));
+    }
+
+    private static void checkBox(
+            final int index, final int left, final int top, final int right, final int bottom) {
+        final CoreSettings settings = settings(LINKED.get(index));
+        final ElementCorners corners = corners(settings);
+        check(
+                corners.left == left
+                        && corners.top == top
+                        && corners.right == right
+                        && corners.bottom == bottom,
+                "%s must be at %d,%d to %d,%d, is at %d,%d to %d,%d"
+                        .formatted(
+                                settings.elementName,
+                                left,
+                                top,
+                                right,
+                                bottom,
+                                corners.left,
+                                corners.top,
+                                corners.right,
+                                corners.bottom));
+    }
+
     private static void editorReplacement(final IDriver driver) {
         final int[] savedX = new int[1];
         driver.onClient(
@@ -1979,13 +2140,20 @@ public final class HudClientScenarios {
         public Settings fourth = new Settings("Fourth", 16, 90);
         public Settings text = new Settings("Text", 130, 18);
         public Settings padded = new Settings("Padded custom", 16, 116);
+        public Settings linkedFirst = new Settings("Linked first", 220, 20, false);
+        public Settings linkedSecond = new Settings("Linked second", 220, 90, false);
+        public Settings linkedThird = new Settings("Linked third", 220, 150, false);
     }
 
     public static final class Settings implements ICoreSettingsContainer {
         private CoreSettings coreSettings;
 
         public Settings(final String name, final int x, final int y) {
-            this.coreSettings = new CoreSettings(name, true, x, y, EnumElementAnchor.TOP_LEFT);
+            this(name, x, y, true);
+        }
+
+        public Settings(final String name, final int x, final int y, final boolean enabled) {
+            this.coreSettings = new CoreSettings(name, enabled, x, y, EnumElementAnchor.TOP_LEFT);
         }
 
         @Override
@@ -2022,6 +2190,26 @@ public final class HudClientScenarios {
             lines.addEmpty();
             return lines;
         }
+    }
+
+    /** A custom element that can be linked. */
+    private record LinkedProbe(Function<FixtureConfig, Settings> config, int width, int height)
+            implements ICoreHudElement<Settings> {
+        @Override
+        public Settings getElementConfig() {
+            return this.config.apply(AutoConfig.getConfigHolder(FixtureConfig.class).getConfig());
+        }
+
+        @Override
+        public void render(final GuiGraphicsExtractor graphics, final DeltaTracker deltaTracker) {
+            final CoreSettings settings = settings(this);
+            HudRenderer.renderBackdrop(
+                    graphics, HudRenderer.place(settings, this.width, this.height), settings);
+        }
+    }
+
+    private static CoreSettings settings(final ICoreHudElement<Settings> element) {
+        return element.getElementConfig().getCoreSettings();
     }
 
     private static final class PaddedProbe implements ICoreHudElement<Settings> {

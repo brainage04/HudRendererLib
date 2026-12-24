@@ -1,7 +1,7 @@
 package io.github.brainage04.hudrendererlib.hud.core;
 
+import io.github.brainage04.hudrendererlib.HudRendererLib;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
-import io.github.brainage04.hudrendererlib.config.core.CoreSettingsElement;
 import io.github.brainage04.hudrendererlib.config.core.ElementCorners;
 import io.github.brainage04.hudrendererlib.config.core.EnumElementAnchor;
 import io.github.brainage04.hudrendererlib.config.core.HudRendererLibConfig;
@@ -91,7 +91,8 @@ public final class VanillaHud {
     /** An element and where it is without this class. */
     private static final class Element extends Box {
         private CoreSettings settings;
-        private ElementCorners corners;
+        private LinkedLayout.Node node;
+        private EnumElementAnchor anchor;
 
         /** The first element of its block, or itself. */
         private Element block;
@@ -122,15 +123,21 @@ public final class VanillaHud {
             return this.block == first && !this.isPlaced && !this.isSkipped;
         }
 
+        /** Takes the box that the layout gives the element without the game's own HUD. */
+        void takeBox() {
+            this.isSkipped = !this.node.isDrawn();
+            this.set(this.node.left(), this.node.top(), this.node.right(), this.node.bottom());
+        }
+
         boolean isInRowOf(final Element other, final int margin) {
             return this.settings.movesAsRow
                     && other.settings.movesAsRow
-                    && this.settings.elementAnchor == other.settings.elementAnchor
+                    && this.anchor == other.anchor
                     && Math.abs(this.top - other.top) <= margin;
         }
 
         boolean isDirectlyBelow(final Element other, final int margin) {
-            return this.settings.elementAnchor == other.settings.elementAnchor
+            return this.anchor == other.anchor
                     && this.left < other.right
                     && other.left < this.right
                     && this.top >= other.bottom - margin
@@ -162,6 +169,7 @@ public final class VanillaHud {
 
     private static final List<Element> ELEMENTS = new ArrayList<>();
     private static final List<Obstacle> OBSTACLES = new ArrayList<>();
+    private static final LinkedLayout LAYOUT = new LinkedLayout();
     private static int elementCount;
     private static int obstacleCount;
 
@@ -238,28 +246,60 @@ public final class VanillaHud {
                 addObstacle(null, kept.left, kept.top, kept.right, kept.bottom);
             }
         }
+        LAYOUT.clear();
+        for (int i = 0; i < HudElementEditor.ELEMENTS.size(); i++) {
+            LAYOUT.add(HudElementEditor.ELEMENTS.get(i).node);
+        }
+        LAYOUT.resetLimits();
+        arrange();
         final boolean isAvoided =
                 obstacleCount > 0
                         && config.avoidVanillaHud
                         && !(Minecraft.getInstance().gui.screen() instanceof HudElementEditor);
         for (int i = 0; i < HudElementEditor.ELEMENTS.size(); i++) {
-            final CoreSettingsElement element = HudElementEditor.ELEMENTS.get(i);
-            final CoreSettings settings = element.coreSettings;
+            final LinkedLayout.Node node = HudElementEditor.ELEMENTS.get(i).node;
+            final CoreSettings settings = node.settings();
             if (isAvoided
-                    && settings.enabled
+                    && node.isDrawn()
                     && !settings.placesItself
-                    && element.corners.right > element.corners.left
                     && settings.elementAnchor != null) {
-                insert(element);
+                insert(node);
             } else {
                 settings.shiftX = 0;
                 settings.shiftY = 0;
-                settings.hasNoRoom = false;
+                settings.hasNoRoom = node.isLeftOut();
             }
         }
         if (elementCount > 0) {
             findBlocks(margin);
             placeAll(margin);
+            shareWidths();
+        }
+    }
+
+    /** Gives the elements their places next to each other, for the sizes that are known now. */
+    static void arrange() {
+        LAYOUT.arrange(
+                HudRenderer.getScaledWidth(),
+                HudRenderer.getScaledHeight(),
+                ConfigUtils.getConfig().screenMargin);
+        shareWidths();
+    }
+
+    private static void shareWidths() {
+        for (LinkedLayout.Node node : LAYOUT.nodes()) {
+            final CoreSettings settings = node.settings();
+            final boolean isDrawn = node.isLinked() && node.isDrawn();
+            settings.stackAnchor = isDrawn ? node.origin().settings().elementAnchor : null;
+            settings.stackWidth =
+                    isDrawn && node.column().nodes().size() > 1
+                            ? node.right()
+                                    - node.left()
+                                    - HudRendererLib.getPadding(settings) * 4
+                            : 0;
+            if (node.isLeftOut()) {
+                settings.hasNoRoom = true;
+            }
         }
     }
 
@@ -293,20 +333,16 @@ public final class VanillaHud {
     }
 
     /** Keeps the elements in order from the top down, and from the right in one row. */
-    private static void insert(final CoreSettingsElement coreSettingsElement) {
+    private static void insert(final LinkedLayout.Node node) {
         if (elementCount == ELEMENTS.size()) {
             ELEMENTS.add(new Element());
         }
         final Element element = ELEMENTS.get(elementCount);
-        element.settings = coreSettingsElement.coreSettings;
-        element.corners = coreSettingsElement.corners;
+        element.settings = node.settings();
+        element.node = node;
+        element.anchor = element.settings.drawnAnchor();
         element.isPlaced = false;
-        element.isSkipped = false;
-        element.set(
-                element.corners.left - element.settings.shiftX,
-                element.corners.top - element.settings.shiftY,
-                element.corners.right - element.settings.shiftX,
-                element.corners.bottom - element.settings.shiftY);
+        element.takeBox();
         element.isFixed = false;
         int index = elementCount;
         while (index > 0 && element.comesBefore(ELEMENTS.get(index - 1))) {
@@ -322,6 +358,12 @@ public final class VanillaHud {
             final Element element = ELEMENTS.get(i);
             element.block = element;
             for (int j = i - 1; j >= 0; j--) {
+                if (ELEMENTS.get(j).node.column() == element.node.column()) {
+                    element.block = ELEMENTS.get(j).block;
+                    break;
+                }
+            }
+            for (int j = i - 1; j >= 0 && element.block == element; j--) {
                 final Element above = ELEMENTS.get(j);
                 if (element.isInRowOf(above, margin) || element.isDirectlyBelow(above, margin)) {
                     element.block = above.block;
@@ -341,9 +383,11 @@ public final class VanillaHud {
             if (element.block != element) {
                 continue;
             }
-            if (element.settings.elementAnchor.isBottom() && !isUnderSubtitles(element, i)) {
+            if (element.anchor.isBottom()
+                    && !isLinked(element, i)
+                    && !isUnderSubtitles(element, i)) {
                 keepBlock(element, i, vanillaCount);
-            } else if (element.settings.elementAnchor == EnumElementAnchor.CENTER
+            } else if (element.anchor == EnumElementAnchor.CENTER
                     && fits(element, i, 0, 0, vanillaCount)) {
                 fixBlock(element, i);
             }
@@ -417,7 +461,7 @@ public final class VanillaHud {
             if (next == null
                     || order > next.settings.leaveOutOrder
                     || order == next.settings.leaveOutOrder
-                            && !first.settings.elementAnchor.isBottom()) {
+                            && !first.anchor.isBottom()) {
                 next = element;
             }
         }
@@ -434,21 +478,137 @@ public final class VanillaHud {
         }
     }
 
+    private static boolean isLinked(final Element first, final int start) {
+        for (int i = start; i < elementCount; i++) {
+            final Element element = ELEMENTS.get(i);
+            if (element.block == first && element.node.isLinked()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Leaves out one element after the other until the rest has a place. */
     private static void placeBlock(final Element first, final int start, final int margin) {
-        while (!findPlace(first, start, margin)) {
-            leaveOut(nextToLeaveOut(first, start));
-            measureBlock(first, start);
-            if (first.blockBox.isEmpty()) {
-                return;
+        if (isLinked(first, start)) {
+            findLinkedPlace(first, start, margin);
+        } else {
+            while (!findPlace(first, start, margin)) {
+                leaveOut(nextToLeaveOut(first, start));
+                measureBlock(first, start);
+                if (first.blockBox.isEmpty()) {
+                    return;
+                }
             }
         }
         for (int i = start; i < elementCount; i++) {
             final Element element = ELEMENTS.get(i);
-            if (element.block == first && !element.isPlaced) {
+            if (element.block != first || element.isPlaced) {
+                continue;
+            }
+            if (element.isSkipped) {
+                leaveOut(element);
+            } else {
                 setPlace(element, bestX, bestY);
             }
         }
+    }
+
+    /**
+     * A stack first gets lower where it is, if none of its elements has to go. Then it moves, and
+     * then it gets as low as its nearest free place needs.
+     */
+    private static void findLinkedPlace(final Element first, final int start, final int margin) {
+        if (fits(first, start, 0, 0, obstacleCount)) {
+            bestX = 0;
+            bestY = 0;
+            return;
+        }
+        final int height = first.blockBox.bottom - first.blockBox.top;
+        final int room = roomInPlace(first, start);
+        if (room < height && canGetLower(first, start, room)) {
+            limit(first, start, room);
+            if (fits(first, start, 0, 0, obstacleCount)) {
+                bestX = 0;
+                bestY = 0;
+                return;
+            }
+            limit(first, start, Integer.MAX_VALUE);
+        }
+        if (findPlace(first, start, margin)) {
+            return;
+        }
+        int least = 0;
+        int most = height;
+        while (least < most) {
+            final int middle = (least + most + 1) / 2;
+            limit(first, start, middle);
+            if (!first.blockBox.isEmpty() && findPlace(first, start, margin)) {
+                least = middle;
+            } else {
+                most = middle - 1;
+            }
+        }
+        limit(first, start, least);
+        findPlace(first, start, margin);
+    }
+
+    /** The height above the first part of the game's HUD that is below the top of the block. */
+    private static int roomInPlace(final Element first, final int start) {
+        final Box box = first.blockBox;
+        int bottom = box.bottom;
+        for (int i = 0; i < obstacleCount; i++) {
+            final Obstacle obstacle = OBSTACLES.get(i);
+            if (obstacle.element == null
+                    && obstacle.top > box.top
+                    && isUnder(obstacle, first, start)) {
+                bottom = Math.min(bottom, obstacle.top);
+            }
+        }
+        return bottom - box.top;
+    }
+
+    private static boolean isUnder(final Box obstacle, final Element first, final int start) {
+        for (int i = start; i < elementCount; i++) {
+            final Element element = ELEMENTS.get(i);
+            if (element.isTriedWith(first)
+                    && element.left < obstacle.right
+                    && obstacle.left < element.right) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean canGetLower(final Element first, final int start, final int room) {
+        for (int i = start; i < elementCount; i++) {
+            final Element element = ELEMENTS.get(i);
+            if (element.isTriedWith(first) && !element.node.fitsIn(room)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Arranges the stacks again with columns in this block that are at most this high. */
+    private static void limit(final Element first, final int start, final int maxHeight) {
+        for (int i = start; i < elementCount; i++) {
+            final Element element = ELEMENTS.get(i);
+            if (element.block == first) {
+                element.node.setLimit(maxHeight);
+            }
+        }
+        LAYOUT.arrange(
+                HudRenderer.getScaledWidth(),
+                HudRenderer.getScaledHeight(),
+                ConfigUtils.getConfig().screenMargin);
+        for (int i = 0; i < elementCount; i++) {
+            final Element element = ELEMENTS.get(i);
+            if (!element.isPlaced) {
+                element.takeBox();
+            }
+        }
+        measureBlock(first, start);
     }
 
     private static void setPlace(final Element element, final int x, final int y) {
@@ -471,11 +631,6 @@ public final class VanillaHud {
         element.settings.shiftX = 0;
         element.settings.shiftY = 0;
         element.settings.hasNoRoom = true;
-        // it is not drawn, so its size stays known from here
-        element.corners.left = element.left;
-        element.corners.top = element.top;
-        element.corners.right = element.right;
-        element.corners.bottom = element.bottom;
     }
 
     /** Looks for the shortest way to a free place: only edges of obstacles can end it. */
@@ -508,7 +663,7 @@ public final class VanillaHud {
     private static void tryColumn(
             final Element first, final int start, final int x, final int margin) {
         final Box box = first.blockBox;
-        final EnumElementAnchor anchor = first.settings.elementAnchor;
+        final EnumElementAnchor anchor = first.anchor;
         final int centre = box.left + box.right + x * 2;
         final int middle = HudRenderer.getScaledWidth();
         if (hasBest && Math.abs(x) >= Math.abs(bestX) + Math.abs(bestY)

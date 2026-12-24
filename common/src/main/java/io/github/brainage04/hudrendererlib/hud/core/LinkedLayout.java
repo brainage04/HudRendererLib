@@ -1,0 +1,543 @@
+package io.github.brainage04.hudrendererlib.hud.core;
+
+import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
+import io.github.brainage04.hudrendererlib.config.core.EnumElementAnchor;
+import io.github.brainage04.hudrendererlib.config.core.EnumLinkSide;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * Places the boxes of elements that are linked to each other. Elements above and below each other
+ * are a column, which is as wide as its widest element. An element that is not shown leaves no gap:
+ * one that hangs on it takes its place. A column that is too high for its place gets lower where its
+ * elements allow it, and then loses elements. Knows nothing of the game but what it is given.
+ */
+@ApiStatus.Internal
+public final class LinkedLayout {
+    /** Who takes the place of an element that is not shown, among those that hang on it. */
+    private static final List<EnumLinkSide> HEIRS =
+            List.of(
+                    EnumLinkSide.BELOW,
+                    EnumLinkSide.ABOVE,
+                    EnumLinkSide.RIGHT,
+                    EnumLinkSide.LEFT);
+
+    /** An element, its size, and the place that it gets. */
+    public static class Node {
+        private final CoreSettings settings;
+
+        private boolean isShown;
+        private int offsetX;
+        private int ownWidth;
+        private int ownHeight;
+
+        /** Set by an element that draws at a place of its own choice. */
+        private boolean isFixed;
+
+        /** The most that the game's own HUD leaves to the column of this element. */
+        private int limit = Integer.MAX_VALUE;
+
+        private int left;
+        private int top;
+        private int width;
+        private int height;
+        private boolean isLeftOut;
+        private boolean isLinked;
+        private Column column;
+
+        private @Nullable Node parent;
+        private EnumLinkSide side = EnumLinkSide.NONE;
+        private final Map<EnumLinkSide, Node> children = new EnumMap<>(EnumLinkSide.class);
+
+        /** The first element of the stack when all of it is shown, which has the position. */
+        private Node origin = this;
+
+        public Node(final CoreSettings settings) {
+            this.settings = settings;
+        }
+
+        public CoreSettings settings() {
+            return this.settings;
+        }
+
+        /** The size of the box that shows everything. Returns whether that is new. */
+        public boolean show(final int newWidth, final int newHeight) {
+            final boolean isNew =
+                    !this.isShown
+                            || this.isFixed
+                            || this.offsetX != this.settings.offsetX
+                            || this.ownWidth != newWidth
+                            || this.ownHeight != newHeight;
+            this.isShown = true;
+            this.isFixed = false;
+            this.offsetX = this.settings.offsetX;
+            this.ownWidth = newWidth;
+            this.ownHeight = newHeight;
+            return isNew;
+        }
+
+        void showAt(final int newLeft, final int newTop, final int newWidth, final int newHeight) {
+            this.show(newWidth, newHeight);
+            this.isFixed = true;
+            this.left = newLeft;
+            this.top = newTop;
+        }
+
+        /** Returns whether it was shown. */
+        public boolean hide() {
+            final boolean wasShown = this.isShown;
+            this.isShown = false;
+            return wasShown;
+        }
+
+        /** The least height that the box can have. */
+        protected int leastHeight(final int fullHeight) {
+            return fullHeight;
+        }
+
+        /** The height of the box when it may be {@code maxHeight} high, which is enough. */
+        protected int heightWithin(final int fullHeight, final int maxHeight) {
+            return Math.min(fullHeight, maxHeight);
+        }
+
+        public boolean isDrawn() {
+            return this.isShown && this.settings.enabled && !this.isLeftOut;
+        }
+
+        public boolean isLeftOut() {
+            return this.isLeftOut;
+        }
+
+        public boolean isFixed() {
+            return this.isFixed;
+        }
+
+        /** Whether another element hangs on this one, or the other way round. */
+        public boolean isLinked() {
+            return this.isLinked;
+        }
+
+        public int left() {
+            return this.left;
+        }
+
+        public int top() {
+            return this.top;
+        }
+
+        public int right() {
+            return this.left + this.width;
+        }
+
+        public int bottom() {
+            return this.top + this.height;
+        }
+
+        void setLimit(final int maxHeight) {
+            this.limit = maxHeight;
+        }
+
+        /** Whether the column has room for all of its elements at this height. */
+        boolean fitsIn(final int maxHeight) {
+            int leastHeight = 0;
+            for (Node node : this.column.nodes) {
+                leastHeight += node.leastHeight(node.ownHeight);
+            }
+            return leastHeight <= maxHeight;
+        }
+
+        /** The column that this element is in while it is drawn. */
+        Column column() {
+            return this.column;
+        }
+
+        /** The element that this one hangs on now, or null for the first of a stack. */
+        @Nullable Node parent() {
+            return this.parent;
+        }
+
+        /** The side of {@link #parent} that this one is on. */
+        EnumLinkSide side() {
+            return this.side;
+        }
+
+        boolean isFollower() {
+            return this.parent != null;
+        }
+
+        /** The first element of the stack that is drawn. */
+        Node root() {
+            Node root = this;
+            while (root.parent != null) {
+                root = root.parent;
+            }
+            return root;
+        }
+
+        /** The element with the position that this one follows. */
+        Node origin() {
+            return this.root().origin;
+        }
+
+        private boolean hangsOn(final Node other) {
+            for (Node node = this; node != null; node = node.parent) {
+                if (node == other) {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
+    /** Elements above each other, from the top down. */
+    static final class Column {
+        private final List<Node> nodes = new ArrayList<>();
+        private int left;
+        private int top;
+        private int width;
+        private int height;
+
+        List<Node> nodes() {
+            return this.nodes;
+        }
+
+        int left() {
+            return this.left;
+        }
+
+        int top() {
+            return this.top;
+        }
+
+        int width() {
+            return this.width;
+        }
+
+        int height() {
+            return this.height;
+        }
+    }
+
+    private final List<Node> nodes = new ArrayList<>();
+    private final Map<String, Node> byName = new HashMap<>();
+    private final List<Node> placed = new ArrayList<>();
+    private int screenWidth;
+    private int screenHeight;
+    private int margin;
+
+    public void clear() {
+        this.nodes.clear();
+    }
+
+    public void add(final Node node) {
+        this.nodes.add(node);
+    }
+
+    public List<Node> nodes() {
+        return this.nodes;
+    }
+
+    /** Forgets what the game's own HUD left to the columns. */
+    void resetLimits() {
+        for (Node node : this.nodes) {
+            node.limit = Integer.MAX_VALUE;
+        }
+    }
+
+    public void arrange(final int newScreenWidth, final int newScreenHeight, final int newMargin) {
+        this.screenWidth = newScreenWidth;
+        this.screenHeight = newScreenHeight;
+        this.margin = newMargin;
+        for (Node node : this.nodes) {
+            node.isLeftOut = false;
+        }
+        this.connect();
+        for (Node node : this.nodes) {
+            node.isLinked = node.parent != null || !node.children.isEmpty();
+        }
+        // an element that is left out makes room for others, so everything is placed again
+        while (!this.placeAll()) {
+            this.connect();
+        }
+    }
+
+    /** Turns the links into a tree for each stack. A link that would close a loop is ignored. */
+    private void connect() {
+        this.byName.clear();
+        for (Node node : this.nodes) {
+            node.parent = null;
+            node.side = EnumLinkSide.NONE;
+            node.children.clear();
+            node.origin = node;
+            this.byName.putIfAbsent(node.settings.elementName, node);
+        }
+        for (Node node : this.nodes) {
+            final EnumLinkSide side = node.settings.link.side;
+            final Node parent = this.byName.get(node.settings.link.element);
+            if (side != EnumLinkSide.NONE
+                    && parent != null
+                    && !node.isFixed
+                    && !parent.isFixed
+                    && !parent.hangsOn(node)) {
+                attach(node, parent, side);
+            }
+        }
+    }
+
+    /** At a side that is taken, the element goes behind the ones that are there. */
+    private static void attach(final Node node, final Node to, final EnumLinkSide side) {
+        final Node parent = to.parent;
+        if (parent != null && to.side.opposite() == side) {
+            final EnumLinkSide parentSide = to.side;
+            put(node, parent, parentSide);
+            attach(to, node, parentSide);
+            return;
+        }
+        Node last = to;
+        while (last.children.get(side) != null) {
+            last = last.children.get(side);
+        }
+        put(node, last, side);
+    }
+
+    private static void put(final Node node, final Node parent, final EnumLinkSide side) {
+        node.parent = parent;
+        node.side = side;
+        parent.children.put(side, node);
+    }
+
+    private void closeGaps() {
+        for (Node node : this.nodes) {
+            if (!node.isDrawn()) {
+                takeOut(node);
+            }
+        }
+    }
+
+    private static void takeOut(final Node node) {
+        final List<Node> others = new ArrayList<>();
+        Node heir = null;
+        for (EnumLinkSide side : HEIRS) {
+            final Node child = node.children.get(side);
+            if (child != null && heir == null) {
+                heir = child;
+            } else if (child != null) {
+                others.add(child);
+            }
+        }
+        node.children.clear();
+        final Node parent = node.parent;
+        node.parent = null;
+        if (parent != null) {
+            parent.children.remove(node.side);
+        }
+        if (heir == null) {
+            return;
+        }
+        if (parent == null) {
+            heir.parent = null;
+            heir.side = EnumLinkSide.NONE;
+            heir.origin = node.origin;
+        } else {
+            put(heir, parent, node.side);
+        }
+        for (Node other : others) {
+            attach(other, heir, other.side);
+        }
+    }
+
+    /** Returns false when an element had to be left out. */
+    private boolean placeAll() {
+        this.closeGaps();
+        this.placed.clear();
+        final List<Node> roots = new ArrayList<>();
+        for (Node node : this.nodes) {
+            if (node.isDrawn() && node.parent == null) {
+                if (node.isFixed) {
+                    node.width = node.ownWidth;
+                    node.height = node.ownHeight;
+                    node.column = columnOf(node);
+                    this.placed.add(node);
+                } else {
+                    roots.add(node);
+                }
+            }
+        }
+        // what grows down from the top keeps clear of the others
+        roots.sort(
+                Comparator.comparingInt((Node node) -> rank(node.origin.settings.elementAnchor))
+                        .thenComparing(node -> !node.children.isEmpty()));
+        for (Node root : roots) {
+            if (!this.placeRoot(root)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static int rank(final EnumElementAnchor anchor) {
+        return anchor.isBottom() ? 0 : anchor.isTop() ? 2 : 1;
+    }
+
+    private static Column columnOf(final Node head) {
+        final Column column = new Column();
+        for (Node node = head; node != null; node = node.children.get(EnumLinkSide.ABOVE)) {
+            column.nodes.addFirst(node);
+        }
+        for (Node node = head.children.get(EnumLinkSide.BELOW);
+                node != null;
+                node = node.children.get(EnumLinkSide.BELOW)) {
+            column.nodes.add(node);
+        }
+        for (Node node : column.nodes) {
+            node.column = column;
+            column.width = Math.max(column.width, node.ownWidth);
+        }
+        return column;
+    }
+
+    private boolean placeRoot(final Node root) {
+        final CoreSettings position = root.origin.settings;
+        final EnumElementAnchor anchor = position.elementAnchor;
+        final Column column = columnOf(root);
+        column.left =
+                position.x
+                        + position.offsetX
+                        + anchor.offsetX(this.screenWidth - column.width);
+        if (anchor.isBottom()) {
+            final int bottom = this.screenHeight + position.y;
+            if (!this.setHeights(column, bottom - this.margin)) {
+                return false;
+            }
+            column.top = bottom - column.height;
+        } else {
+            column.top = position.y;
+            if (!anchor.isTop()) {
+                column.top += anchor.offsetY(this.screenHeight - root.ownHeight);
+                for (Node node : column.nodes) {
+                    if (node == root) {
+                        break;
+                    }
+                    column.top -= node.ownHeight;
+                }
+            }
+            if (!this.setHeights(column, this.floor(column) - column.top)) {
+                return false;
+            }
+        }
+        return this.stack(column, anchor);
+    }
+
+    /** Gives the elements their boxes, then places what is beside them, from the bottom up. */
+    private boolean stack(final Column column, final EnumElementAnchor anchor) {
+        int top = column.top;
+        for (Node node : column.nodes) {
+            node.left = column.left;
+            node.width = column.width;
+            node.top = top;
+            top += node.height;
+            this.placed.add(node);
+        }
+        for (Node node : column.nodes.reversed()) {
+            for (EnumLinkSide side : List.of(EnumLinkSide.RIGHT, EnumLinkSide.LEFT)) {
+                final Node beside = node.children.get(side);
+                if (beside != null && !this.placeBeside(beside, node, side, anchor)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private boolean placeBeside(
+            final Node head,
+            final Node parent,
+            final EnumLinkSide side,
+            final EnumElementAnchor anchor) {
+        final Column column = columnOf(head);
+        column.left =
+                side == EnumLinkSide.RIGHT ? parent.right() : parent.left - column.width;
+        column.top = parent.top;
+        if (anchor.isBottom()) {
+            int fullHeight = 0;
+            for (Node node : column.nodes) {
+                fullHeight += node.ownHeight;
+            }
+            column.top =
+                    Math.max(this.margin, Math.min(parent.top, this.floor(column) - fullHeight));
+        }
+        if (!this.setHeights(column, this.floor(column) - column.top)) {
+            return false;
+        }
+        for (Node other : this.placed) {
+            if (other.left < column.left + column.width
+                    && column.left < other.right()
+                    && other.top < column.top + column.height
+                    && column.top < other.bottom()) {
+                nextToLeaveOut(column).isLeftOut = true;
+                return false;
+            }
+        }
+        return this.stack(column, anchor);
+    }
+
+    /** The end of the screen, or the first box that starts below the top of the column. */
+    private int floor(final Column column) {
+        int floor = this.screenHeight - this.margin;
+        for (Node other : this.placed) {
+            if (other.left < column.left + column.width
+                    && column.left < other.right()
+                    && other.top > column.top) {
+                floor = Math.min(floor, other.top);
+            }
+        }
+        return floor;
+    }
+
+    /**
+     * Shares {@code room} between the elements. Returns false when one had to be left out. One
+     * alone is only left out when the game's own HUD takes its place.
+     */
+    private boolean setHeights(final Column column, final int room) {
+        int limit = room;
+        int leastHeight = 0;
+        for (Node node : column.nodes) {
+            limit = Math.min(limit, node.limit);
+            node.height = node.leastHeight(node.ownHeight);
+            leastHeight += node.height;
+        }
+        final boolean isLimited = limit < room;
+        if (leastHeight > limit && (column.nodes.size() > 1 || isLimited)) {
+            nextToLeaveOut(column).isLeftOut = true;
+            return false;
+        }
+        int spare = Math.max(0, limit - leastHeight);
+        column.height = 0;
+        final List<Node> firstServed = new ArrayList<>(column.nodes);
+        firstServed.sort(Comparator.comparingInt(node -> node.settings.leaveOutOrder));
+        for (Node node : firstServed) {
+            final int height = node.heightWithin(node.ownHeight, node.height + spare);
+            spare -= height - node.height;
+            node.height = height;
+            column.height += height;
+        }
+        return true;
+    }
+
+    /** The highest order, and the last one among equals. */
+    private static Node nextToLeaveOut(final Column column) {
+        Node next = column.nodes.getFirst();
+        for (Node node : column.nodes) {
+            if (node.settings.leaveOutOrder >= next.settings.leaveOutOrder) {
+                next = node;
+            }
+        }
+        return next;
+    }
+}

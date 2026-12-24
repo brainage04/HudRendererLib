@@ -235,7 +235,7 @@ public TextList getLines() {
 
 Number Spacing reserves the room for the widest values outside the text, never between a number and what follows it. With leading zeros, a number becomes as long as its widest value. Without one it becomes as long as the longest number at its place in the lines with the same name in `line(...)`. Add every line of the element to the same `NumberLines`, or the edges will not be those of the widest line.
 
-Number Spacing is off and Text Alignment is Automatic by default. To give an element another number spacing, pass an `EnumNumberSpacingOverride` to the `CoreSettings` constructor. A config file from before 2.0.0 gets these defaults too.
+Number Spacing is off and Text Alignment is Automatic by default. To give an element another number spacing, pass an `EnumNumberSpacingOverride` to the `CoreSettings` constructor.
 
 At the edges, a value is at least three spaces behind its name. `leastGap(...)` on a line sets less, for the line that makes the element wide.
 
@@ -267,13 +267,29 @@ Text Style keeps text readable on a bright background, for all elements or for o
 
 `HudRenderer.renderElement(...)` applies it. A custom layout calls `HudRenderer.renderBackdrop(...)`, which draws nothing in the other two styles, and `HudRenderer.drawText(...)` for its text.
 
-Version 2.1.0 replaced the Text Shadows switch with it. A global config file from 2.0.x loads with the Backdrop style at 50 percent: its Text Shadows and Backdrop Opacity are ignored. The Backdrop Opacity in an element's Style Overrides stays.
+Your mod provides the translation `...coreSettings.elementOverrides.textStyle` with a `.@Tooltip`.
 
-Your mod provides the translation `...coreSettings.elementOverrides.textStyle` with a `.@Tooltip`, in place of `...textShadows`, `...textShadows.enabled` and `...textShadows.value`.
+## Linked elements
+
+An element can hang on the top, bottom, left or right side of another one, and then has no position of its own. Elements above each other are a stack, which is as wide as its widest element. When an element is off or has nothing to show, the next one takes its place. Players link and unlink elements by dragging them in the element editor.
+
+To link an element by default, name the other one in its settings:
+
+```java
+public CoreSettings coreSettings =
+        new CoreSettings("Speed HUD", true, 5, 5, EnumElementAnchor.TOP_LEFT)
+                .linkedTo("Clock HUD", EnumLinkSide.BELOW);
+```
+
+The position counts when the other element is missing. Register an element after the one it hangs on, so that it follows a change of size in the same frame.
+
+`HudRenderer.renderElement(...)` does all of this for lines of text. A custom element calls `HudRenderer.place(settings, width, height)` once in every frame with the size of its box, and draws in the box that it returns, which can be wider. It calls `HudRenderer.hide(settings)` when it has nothing to show. An element that sets its bounds with `HudRenderer.setElementBounds(...)` cannot be linked.
+
+A stack that is too high for its place gets lower first, then loses elements. `leastHeight(...)` and `heightWithin(...)` say how low an element can get, and `leaveOutOrder()` which one goes first.
 
 ## The game's own HUD
 
-An element that is closer than the screen margin to the game's status effect icons, a boss bar, the scoreboard, the subtitles, the hotbar with its off-hand slot and attack indicator, or the demo's remaining time moves to the nearest free place on its side of the screen. Elements with the same anchor that lie directly below each other move as one block. Elements that start level with each other do too if their `movesAsRow()` returns `true`. Those that find no place are not drawn for that time. A block at the bottom of the screen stays where it is if leaving out some of its elements is enough, except under the subtitles, where it moves first. An element whose `placesItself()` returns `true` is never moved, and finds what the game draws with `VanillaHud.collectDrawn(...)`. `leaveOutOrder()` says which elements of a block are left out first. Avoid Vanilla HUD in HudRendererLib's config editor turns this off. A custom element takes part when it gets its place from `HudRenderer.getPosX(...)` and `HudRenderer.getPosY(...)` and reports its bounds.
+A stack or an element that is closer than the screen margin to the game's status effect icons, a boss bar, the scoreboard, the subtitles, the hotbar with its off-hand slot and attack indicator, or the demo's remaining time moves to the nearest free place on its side of the screen. Elements with the same anchor that lie directly below each other move as one block. Elements that start level with each other do too if their `movesAsRow()` returns `true`. Those that find no place are not drawn for that time. A block at the bottom of the screen stays where it is if leaving out some of its elements is enough, except under the subtitles, where it moves first. An element whose `placesItself()` returns `true` is never moved, and finds what the game draws with `VanillaHud.collectDrawn(...)`. `leaveOutOrder()` says which elements of a block are left out first. Avoid Vanilla HUD in HudRendererLib's config editor turns this off. A custom element takes part when it gets its place from `HudRenderer.getPosX(...)` and `HudRenderer.getPosY(...)` and reports its bounds.
 
 Show Vanilla Status Effects hides the icons for every mod.
 

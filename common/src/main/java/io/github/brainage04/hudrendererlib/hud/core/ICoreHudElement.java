@@ -31,11 +31,27 @@ public interface ICoreHudElement<T extends ICoreSettingsContainer> {
     }
 
     /**
-     * When the game's own HUD leaves too little room for a block of elements, the one with the
-     * highest number is left out first. Among equals it is the one at the end that grows.
+     * When a stack of elements has too little room, the one with the highest number gets shorter
+     * and is left out first. Among equals it is the one at the end that grows.
      */
     default int leaveOutOrder() {
         return 0;
+    }
+
+    /**
+     * The least height of the element's box in which it still shows something, when {@code
+     * fullHeight} shows everything. An element that can get shorter returns less.
+     */
+    default int leastHeight(final int fullHeight) {
+        return fullHeight;
+    }
+
+    /**
+     * The height that the box has when it may be {@code maxHeight} high, which is at least {@link
+     * #leastHeight}. {@link HudRenderer#place} then returns a box of this height.
+     */
+    default int heightWithin(final int fullHeight, final int maxHeight) {
+        return Math.min(fullHeight, maxHeight);
     }
 
     default LayerInfo getLayerInfo() {

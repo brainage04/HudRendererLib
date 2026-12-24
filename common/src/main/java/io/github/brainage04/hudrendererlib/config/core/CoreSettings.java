@@ -19,6 +19,18 @@ public class CoreSettings {
     /** Whether the game's own HUD leaves no place for the element in this frame. */
     @ConfigEntry.Gui.Excluded public transient boolean hasNoRoom;
 
+    /** How far the element puts itself to the right of its position. */
+    @ConfigEntry.Gui.Excluded public transient int offsetX;
+
+    /** The width of the text that a linked element shares with its stack, or 0. */
+    @ConfigEntry.Gui.Excluded public transient int stackWidth;
+
+    /** The width that the lines of a linked element need without {@link #stackWidth}, or 0. */
+    @ConfigEntry.Gui.Excluded public transient int ownWidth;
+
+    /** The anchor of the stack that the element is linked into, or its own. */
+    @ConfigEntry.Gui.Excluded public transient EnumElementAnchor stackAnchor;
+
     @ConfigEntry.Gui.Excluded public transient boolean listsNamesAndValues;
 
     @ConfigEntry.Gui.Excluded public transient boolean placesItself;
@@ -33,6 +45,9 @@ public class CoreSettings {
     public int x;
     public int y;
     public EnumElementAnchor elementAnchor;
+
+    /** Changed in the element editor. A linked element does not use its own position. */
+    @ConfigEntry.Gui.Excluded public ElementLink link = new ElementLink();
 
     @ConfigEntry.Gui.CollapsibleObject
     public ElementOverrides elementOverrides = new ElementOverrides();
@@ -74,8 +89,22 @@ public class CoreSettings {
         this.elementName = null;
     }
 
+    /** Links the element to {@code element} by default, which is another one's name. */
+    public CoreSettings linkedTo(final String element, final EnumLinkSide side) {
+        this.link.set(element, side);
+        return this;
+    }
+
+    /** The anchor that the element is drawn by. */
+    public EnumElementAnchor drawnAnchor() {
+        return this.stackAnchor == null ? this.elementAnchor : this.stackAnchor;
+    }
+
     public boolean isComplete() {
         return this.elementName != null
+                && this.link != null
+                && this.link.element != null
+                && this.link.side != null
                 && this.elementAnchor != null
                 && this.elementOverrides != null
                 && this.elementOverrides.isComplete();

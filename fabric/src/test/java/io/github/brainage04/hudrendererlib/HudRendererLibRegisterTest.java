@@ -16,8 +16,6 @@ import com.google.gson.JsonSerializer;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettingsIdAssigner;
 import io.github.brainage04.hudrendererlib.config.core.EnumElementAnchor;
-import io.github.brainage04.hudrendererlib.config.core.EnumTextStyle;
-import io.github.brainage04.hudrendererlib.config.core.HudRendererLibConfig;
 import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
 import io.github.brainage04.hudrendererlib.config.overrides.core.EnumNumberSpacingOverride;
 import io.github.brainage04.hudrendererlib.config.overrides.core.EnumTextAlignmentOverride;
@@ -444,7 +442,7 @@ class HudRendererLibRegisterTest {
     }
 
     @Test
-    void aFileFromBeforeNumberSpacingLoadsTheElementsOwnDefault() {
+    void aFileWithoutAnOverrideLoadsTheElementsOwnDefault() {
         final HudConfig config =
                 load(
                         """
@@ -461,29 +459,6 @@ class HudRendererLibRegisterTest {
         assertEquals(EnumTextStyleOverride.GLOBAL, settings.elementOverrides.textStyle);
         assertEquals(-12, settings.x);
         assertEquals(90, settings.elementOverrides.maxWidth.value);
-    }
-
-    @Test
-    void aGlobalFileFromBeforeTextStyleLoadsTheBackdrop() {
-        for (int opacity : new int[] {0, 180}) {
-            final HudRendererLibConfig old =
-                    globalConfig(
-                            "{ \"textShadows\": false, \"backdropOpacity\": %d }"
-                                    .formatted(opacity));
-            assertEquals(EnumTextStyle.BACKDROP, old.textStyle);
-            assertEquals(HudRendererLib.DEFAULT_BACKDROP_OPACITY, old.textBackdropOpacity);
-        }
-    }
-
-    @Test
-    void aBackdropOpacityOfZeroIsKept() {
-        final HudRendererLibConfig config = new HudRendererLibConfig();
-        config.textBackdropOpacity = 0;
-        assertEquals(0, globalConfig(new Gson().toJson(config)).textBackdropOpacity);
-    }
-
-    private static HudRendererLibConfig globalConfig(final String json) {
-        return new Gson().fromJson(json, HudRendererLibConfig.class);
     }
 
     @Test

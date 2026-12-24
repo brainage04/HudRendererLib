@@ -17,6 +17,20 @@ public enum EnumElementAnchor {
         this.name = name;
     }
 
+    /** Where a box starts when {@code free} is the width of the screen that it leaves. */
+    public int offsetX(final int free) {
+        return this.isRight() ? free : this.isLeft() ? 0 : Math.floorDiv(free, 2);
+    }
+
+    /** Where a box starts when {@code free} is the height of the screen that it leaves. */
+    public int offsetY(final int free) {
+        return this.isBottom() ? free : this.isTop() ? 0 : Math.floorDiv(free, 2);
+    }
+
+    public boolean isTop() {
+        return this == TOP_LEFT || this == TOP || this == TOP_RIGHT;
+    }
+
     public boolean isBottom() {
         return this == BOTTOM_LEFT || this == BOTTOM || this == BOTTOM_RIGHT;
     }

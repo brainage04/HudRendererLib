@@ -249,7 +249,7 @@ public class HudRendererLib {
         final EnumTextAlignment global = ConfigUtils.getConfig().textAlignment;
         final EnumTextAlignmentOverride alignment = coreSettings.elementOverrides.textAlignment;
         return (alignment == null ? global : alignment.or(global))
-                .in(coreSettings.elementAnchor, coreSettings.listsNamesAndValues);
+                .in(coreSettings.drawnAnchor(), coreSettings.listsNamesAndValues);
     }
 
     /** 0 without a backdrop. */
@@ -260,7 +260,7 @@ public class HudRendererLib {
         if (coreSettings.elementOverrides.backdropOpacity.enabled) {
             return coreSettings.elementOverrides.backdropOpacity.value;
         } else {
-            return ConfigUtils.getConfig().textBackdropOpacity;
+            return ConfigUtils.getConfig().backdropOpacity;
         }
     }
 }

@@ -1,0 +1,188 @@
+package io.github.brainage04.hudrendererlib.hud.core;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
+import io.github.brainage04.hudrendererlib.config.core.EnumElementAnchor;
+import io.github.brainage04.hudrendererlib.config.core.EnumLinkSide;
+import org.junit.jupiter.api.Test;
+
+class LinkedLayoutTest {
+    private static final int SCREEN_WIDTH = 400;
+    private static final int SCREEN_HEIGHT = 200;
+    private static final int MARGIN = 5;
+
+    private final LinkedLayout layout = new LinkedLayout();
+
+    private LinkedLayout.Node node(
+            final String name, final EnumElementAnchor anchor, final int width, final int height) {
+        final int x = anchor.isRight() ? -MARGIN : MARGIN;
+        final int y = anchor.isBottom() ? -MARGIN : MARGIN;
+        final LinkedLayout.Node node =
+                new LinkedLayout.Node(new CoreSettings(name, true, x, y, anchor));
+        node.show(width, height);
+        this.layout.add(node);
+        return node;
+    }
+
+    private LinkedLayout.Node node(
+            final String name,
+            final int width,
+            final int height,
+            final String to,
+            final EnumLinkSide side) {
+        final LinkedLayout.Node node = this.node(name, EnumElementAnchor.TOP_LEFT, width, height);
+        node.settings().linkedTo(to, side);
+        return node;
+    }
+
+    private void arrange() {
+        this.layout.arrange(SCREEN_WIDTH, SCREEN_HEIGHT, MARGIN);
+    }
+
+    private static void assertBox(
+            final LinkedLayout.Node node,
+            final int left,
+            final int top,
+            final int right,
+            final int bottom) {
+        assertEquals(
+                "%d,%d %d,%d".formatted(left, top, right, bottom),
+                "%d,%d %d,%d".formatted(node.left(), node.top(), node.right(), node.bottom()),
+                node.settings().elementName);
+    }
+
+    @Test
+    void aStackIsAsWideAsItsWidestElement() {
+        final var top = this.node("a", EnumElementAnchor.TOP_RIGHT, 50, 20);
+        final var middle = this.node("b", 90, 30, "a", EnumLinkSide.BELOW);
+        final var last = this.node("c", 40, 10, "b", EnumLinkSide.BELOW);
+        this.arrange();
+        assertBox(top, 305, 5, 395, 25);
+        assertBox(middle, 305, 25, 395, 55);
+        assertBox(last, 305, 55, 395, 65);
+    }
+
+    @Test
+    void elementsBesideAStackTouchItAndStartLevel() {
+        final var root = this.node("a", EnumElementAnchor.TOP_LEFT, 50, 20);
+        this.node("wide", 80, 20, "a", EnumLinkSide.BELOW);
+        final var beside = this.node("b", 60, 90, "a", EnumLinkSide.RIGHT);
+        final var below = this.node("c", 70, 10, "b", EnumLinkSide.BELOW);
+        this.arrange();
+        assertBox(root, 5, 5, 85, 25);
+        assertBox(beside, 85, 5, 155, 95);
+        assertBox(below, 85, 95, 155, 105);
+    }
+
+    @Test
+    void anElementBesideAStackIsLeftOutWithoutRoom() {
+        this.node("a", EnumElementAnchor.TOP_LEFT, 200, 20);
+        final var beside = this.node("b", 60, 20, "a", EnumLinkSide.RIGHT);
+        this.node("other", EnumElementAnchor.TOP_RIGHT, 130, 20);
+        this.arrange();
+        assertBox(beside, 205, 5, 265, 25);
+        beside.show(61, 20);
+        this.arrange();
+        assertTrue(beside.isLeftOut());
+    }
+
+    @Test
+    void theNextElementTakesThePlaceOfOneThatIsNotShown() {
+        final var root = this.node("a", EnumElementAnchor.TOP_RIGHT, 50, 20);
+        final var below = this.node("b", 60, 30, "a", EnumLinkSide.BELOW);
+        final var beside = this.node("c", 40, 10, "a", EnumLinkSide.LEFT);
+        final var belowBeside = this.node("d", 40, 10, "c", EnumLinkSide.BELOW);
+        root.hide();
+        this.arrange();
+        assertBox(below, 335, 5, 395, 35);
+        assertBox(beside, 295, 5, 335, 15);
+        below.settings().enabled = false;
+        this.arrange();
+        assertBox(beside, 355, 5, 395, 15);
+        assertBox(belowBeside, 355, 15, 395, 25);
+        beside.hide();
+        this.arrange();
+        assertBox(belowBeside, 355, 5, 395, 15);
+    }
+
+    @Test
+    void aLoopIsNotClosed() {
+        final var first = this.node("a", 50, 20, "c", EnumLinkSide.BELOW);
+        final var second = this.node("b", 50, 20, "a", EnumLinkSide.BELOW);
+        final var third = this.node("c", 50, 20, "b", EnumLinkSide.BELOW);
+        this.node("self", 10, 10, "self", EnumLinkSide.RIGHT);
+        this.node("orphan", 10, 10, "missing", EnumLinkSide.RIGHT);
+        this.arrange();
+        final int height =
+                Math.max(first.bottom(), Math.max(second.bottom(), third.bottom()))
+                        - Math.min(first.top(), Math.min(second.top(), third.top()));
+        assertEquals(60, height);
+    }
+
+    @Test
+    void twoElementsAtOneSideAreBehindEachOther() {
+        this.node("a", EnumElementAnchor.TOP_LEFT, 50, 20);
+        final var first = this.node("b", 50, 20, "a", EnumLinkSide.BELOW);
+        final var second = this.node("c", 50, 20, "a", EnumLinkSide.BELOW);
+        final var between = this.node("d", 50, 20, "b", EnumLinkSide.ABOVE);
+        this.arrange();
+        assertBox(between, 5, 25, 55, 45);
+        assertBox(first, 5, 45, 55, 65);
+        assertBox(second, 5, 65, 55, 85);
+    }
+
+    @Test
+    void aStackAtTheBottomGrowsUp() {
+        final var root = this.node("a", EnumElementAnchor.BOTTOM_LEFT, 50, 20);
+        final var above = this.node("b", 60, 30, "a", EnumLinkSide.ABOVE);
+        final var below = this.node("c", 60, 10, "a", EnumLinkSide.BELOW);
+        this.arrange();
+        assertBox(above, 5, 135, 65, 165);
+        assertBox(root, 5, 165, 65, 185);
+        assertBox(below, 5, 185, 65, 195);
+    }
+
+    @Test
+    void aStackThatIsTooHighGetsShorterAndThenLosesElements() {
+        final var root = this.node("a", EnumElementAnchor.TOP_LEFT, 50, 100);
+        final var list = new List("list", 5);
+        list.settings().linkedTo("a", EnumLinkSide.BELOW);
+        list.show(50, 80);
+        this.layout.add(list);
+        final var other = this.node("fixed", EnumElementAnchor.BOTTOM_LEFT, 60, 45);
+        this.arrange();
+        assertBox(list, 5, 105, 55, 145);
+        assertBox(other, 5, 150, 65, 195);
+        root.show(50, 130);
+        this.arrange();
+        assertTrue(list.isLeftOut());
+        assertBox(root, 5, 5, 55, 135);
+        root.hide();
+        this.arrange();
+        assertFalse(list.isLeftOut());
+        assertBox(list, 5, 5, 55, 85);
+    }
+
+    /** Has rows of ten pixels, and needs two. */
+    private static final class List extends LinkedLayout.Node {
+        private static final int ROW = 10;
+
+        private List(final String name, final int leaveOutOrder) {
+            super(new CoreSettings(name, true, 0, 0, EnumElementAnchor.TOP_LEFT));
+            this.settings().leaveOutOrder = leaveOutOrder;
+        }
+
+        @Override
+        protected int leastHeight(final int fullHeight) {
+            return Math.min(fullHeight, 2 * ROW);
+        }
+
+        @Override
+        protected int heightWithin(final int fullHeight, final int maxHeight) {
+            return Math.min(fullHeight, maxHeight / ROW * ROW);
+        }
+    }
+}
