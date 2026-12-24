@@ -2,6 +2,7 @@ package io.github.brainage04.hudrendererlib.recording;
 
 import io.github.brainage04.hudrendererlib.HudRendererLib;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
+import io.github.brainage04.hudrendererlib.config.core.ElementCorners;
 import io.github.brainage04.hudrendererlib.config.core.EnumElementAnchor;
 import io.github.brainage04.hudrendererlib.config.core.EnumLinkSide;
 import io.github.brainage04.hudrendererlib.config.core.HudRendererLibConfig;
@@ -9,7 +10,6 @@ import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
 import io.github.brainage04.hudrendererlib.hud.core.HudElementEditor;
 import io.github.brainage04.hudrendererlib.hud.core.IBasicCoreHudElement;
 import io.github.brainage04.hudrendererlib.util.ConfigUtils;
-import io.github.brainage04.hudrendererlib.config.core.ElementCorners;
 import io.github.brainage04.hudrendererlib.util.TextList;
 import me.shedaniel.autoconfig.AutoConfig;
 import me.shedaniel.autoconfig.ConfigData;
@@ -72,7 +72,8 @@ final class DemoElements {
 
     /** Client thread. Every setting is the library's default afterwards. */
     static void register() {
-        AutoConfig.getConfigHolder(HudRendererLibConfig.class).setConfig(new HudRendererLibConfig());
+        AutoConfig.getConfigHolder(HudRendererLibConfig.class)
+                .setConfig(new HudRendererLibConfig());
         HudRendererLib.register(DemoConfig.class, GsonConfigSerializer::new);
         AutoConfig.getConfigHolder(DemoConfig.class).setConfig(new DemoConfig());
         HudRendererLib.registerHudElement(POSITION);
