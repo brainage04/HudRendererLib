@@ -27,7 +27,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.network.chat.Component;
 
 /** Measures the space between the letters and the edges of a box in the pixels of a screenshot. */
-@SuppressWarnings("UnstableApiUsage")
+@SuppressWarnings("UnstableApiUsage") // Fabric's GameTest API is marked unstable
 public final class TextBoxClientGameTest implements FabricClientGameTest {
     private static final int OPAQUE = 100;
 
