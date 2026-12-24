@@ -11,7 +11,6 @@ import io.github.brainage04.hudrendererlib.util.ConfigUtils;
 import io.github.brainage04.hudrendererlib.config.core.ElementCorners;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestCommands;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestMouse;
-import io.github.brainage04.minecraftmodconventions.ClientGameTestPlayerActions;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestRecorder;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestServers;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestStages;
@@ -38,7 +37,9 @@ import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 
-/** Films what the library adds to a mod's HUD, in front of snow, where light text is hard to read. */
+/**
+ * Films what the library adds to a mod's HUD, in front of snow, where light text is hard to read.
+ */
 @SuppressWarnings("UnstableApiUsage") // Fabric marks its client GameTest API experimental
 public final class HudRendererLibShowcase {
     private static final Identifier FRAME_COUNTER =
@@ -80,9 +81,7 @@ public final class HudRendererLibShowcase {
     private static final int IDLE_TICKS = 5;
     private static final int READ_TICKS = 16;
     private static final int HELP_TICKS = 40;
-    private static final int TURN_TICKS = 13;
-    private static final float GLANCE_DEGREES = 10.0F;
-    private static final double GLANCE_REACH = 10.0D;
+    private static final int STEP_TICKS = 13;
     private static final Vec2 STACK_MOVE = new Vec2(110.0F, -30.0F);
     private static final Vec2 UNLINK_MOVE = new Vec2(100.0F, 20.0F);
 
@@ -109,8 +108,7 @@ public final class HudRendererLibShowcase {
                     server.runOnServer(HudRendererLibShowcase::buildScenery);
                     context.runOnClient(
                             _ -> {
-                                HudElementRegistry.addLast(
-                                        FRAME_COUNTER, (_, _) -> drawnFrames++);
+                                HudElementRegistry.addLast(FRAME_COUNTER, (_, _) -> drawnFrames++);
                                 DemoElements.register();
                             });
                 },
@@ -203,7 +201,8 @@ public final class HudRendererLibShowcase {
                     "style." + style.name().toLowerCase(Locale.ROOT),
                     "Text Style: " + style,
                     switch (style) {
-                        case SHADOW -> "Numpad Enter opens the settings. This is the game's own shadow";
+                        case SHADOW ->
+                                "Numpad Enter opens the settings. This is the game's own shadow";
                         case OUTLINE -> "Every letter gets a dark outline";
                         case BACKDROP -> "A dark box behind every element, which is the default";
                     },
@@ -215,7 +214,7 @@ public final class HudRendererLibShowcase {
                                 this.context.computeOnClient(
                                         _ -> ConfigUtils.getConfig().textStyle == style),
                                 "The text style must be " + style);
-                        this.glance();
+                        this.stroll();
                     });
         }
     }
@@ -224,12 +223,12 @@ public final class HudRendererLibShowcase {
         this.stage(
                 "opacity.low",
                 "Backdrop Opacity",
-                "All the way down, the box is gone",
+                "At the lowest setting the backdrop is clear",
                 () -> this.chooseOpacity(0.0F));
         this.stage(
                 "opacity.high",
                 "Backdrop Opacity",
-                "All the way up, the box is solid",
+                "At the highest setting the backdrop is solid",
                 () -> this.chooseOpacity(1.0F));
     }
 
@@ -237,7 +236,7 @@ public final class HudRendererLibShowcase {
         this.openConfig();
         this.mouse.slide("Backdrop Opacity (%)", share);
         this.mouse.saveConfig();
-        this.glance();
+        this.stroll();
     }
 
     /** The recorder's keyboard makes room on the right, where the scoreboard comes up. */
@@ -257,7 +256,7 @@ public final class HudRendererLibShowcase {
                 () -> {
                     this.server.runOnServer(HudRendererLibShowcase::showScoreboard);
                     this.context.waitFor(_ -> hasMadeRoom(), TIMEOUT_TICKS);
-                    this.glance();
+                    this.stroll();
                 });
         this.stage(
                 "game_hud.gone",
@@ -268,7 +267,7 @@ public final class HudRendererLibShowcase {
                             minecraftServer ->
                                     run(minecraftServer, "scoreboard objectives remove kills"));
                     this.context.waitFor(_ -> !hasMadeRoom(), TIMEOUT_TICKS);
-                    this.glance();
+                    this.stroll();
                 });
     }
 
@@ -344,22 +343,10 @@ public final class HudRendererLibShowcase {
         ClientGameTestStages.hold(this.context, ticks);
     }
 
-    /** Reading time in which the numbers of the elements change. */
-    private void glance() {
-        this.turnTo(AHEAD_PITCH, GLANCE_DEGREES);
-        this.turnTo(AHEAD_PITCH, 0.0F);
-    }
-
-    private void turnTo(final float pitch, final float yaw) {
-        final Vec3 point =
-                this.context.computeOnClient(
-                        client ->
-                                client.player
-                                        .getEyePosition()
-                                        .add(
-                                                Vec3.directionFromRotation(pitch, yaw)
-                                                        .scale(GLANCE_REACH)));
-        ClientGameTestPlayerActions.turnTowards(this.context, point, TURN_TICKS);
+    /** Reading time in which the numbers of the elements change: a few steps there and back. */
+    private void stroll() {
+        this.context.getInput().holdKeyFor(options -> options.keyUp, STEP_TICKS);
+        this.context.getInput().holdKeyFor(options -> options.keyDown, STEP_TICKS);
     }
 
     private void openConfig() {
@@ -369,7 +356,8 @@ public final class HudRendererLibShowcase {
     private void openEditor() {
         this.context.getInput().pressKey(ModKeys.OPEN_ELEMENT_EDITOR);
         this.context.waitForScreen(HudElementEditor.class);
-        // The recorder logs the cursor from its first move on, and a glide would seem to start fast.
+        // The recorder logs the cursor from its first move on, and a glide would seem to start
+        // fast.
         ClientGameTestMouse.glideTo(
                 this.context,
                 this.context.computeOnClient(
