@@ -16,10 +16,8 @@ public class HudRendererLibConfig implements ConfigData {
     @ConfigEntry.Gui.Tooltip() public EnumTextStyle textStyle = EnumTextStyle.BACKDROP;
     @ConfigEntry.ColorPicker public int textColour = HudRendererLib.DEFAULT_TEXT_COLOUR;
 
-    // files from 2.0.x hold backdropOpacity, mostly its default of 0, which would hide the backdrop
-    @SerializedName("textBackdropOpacity")
     @ConfigEntry.BoundedDiscrete(min = 0, max = 255)
-    public int backdropOpacity = HudRendererLib.DEFAULT_BACKDROP_OPACITY;
+    public int textBackdropOpacity = HudRendererLib.DEFAULT_BACKDROP_OPACITY;
 
     @ConfigEntry.Gui.Tooltip() public EnumNumberSpacing numberSpacing = EnumNumberSpacing.OFF;
     @ConfigEntry.Gui.Tooltip() public EnumTextAlignment textAlignment = EnumTextAlignment.AUTOMATIC;

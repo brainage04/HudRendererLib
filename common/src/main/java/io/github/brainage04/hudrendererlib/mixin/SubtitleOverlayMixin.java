@@ -16,8 +16,7 @@ public class SubtitleOverlayMixin {
             at =
                     @At(
                             value = "INVOKE",
-                            target =
-                                    "Lnet/minecraft/client/gui/GuiGraphicsExtractor;fill(IIIII)V"))
+                            target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;fill(IIIII)V"))
     private void extractRenderState$background(
             final GuiGraphicsExtractor graphics,
             final int left,
@@ -28,8 +27,7 @@ public class SubtitleOverlayMixin {
             final Operation<Void> original) {
         final int x = Math.round(graphics.pose().m20());
         final int y = Math.round(graphics.pose().m21());
-        VanillaHud.add(
-                VanillaHud.EnumRegion.SUBTITLES, x + left, y + top, x + right, y + bottom);
+        VanillaHud.add(VanillaHud.EnumRegion.SUBTITLES, x + left, y + top, x + right, y + bottom);
         original.call(graphics, left, top, right, bottom, colour);
     }
 }

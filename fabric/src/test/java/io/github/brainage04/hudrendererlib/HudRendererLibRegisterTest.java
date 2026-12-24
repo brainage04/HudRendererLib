@@ -471,15 +471,15 @@ class HudRendererLibRegisterTest {
                             "{ \"textShadows\": false, \"backdropOpacity\": %d }"
                                     .formatted(opacity));
             assertEquals(EnumTextStyle.BACKDROP, old.textStyle);
-            assertEquals(HudRendererLib.DEFAULT_BACKDROP_OPACITY, old.backdropOpacity);
+            assertEquals(HudRendererLib.DEFAULT_BACKDROP_OPACITY, old.textBackdropOpacity);
         }
     }
 
     @Test
     void aBackdropOpacityOfZeroIsKept() {
         final HudRendererLibConfig config = new HudRendererLibConfig();
-        config.backdropOpacity = 0;
-        assertEquals(0, globalConfig(new Gson().toJson(config)).backdropOpacity);
+        config.textBackdropOpacity = 0;
+        assertEquals(0, globalConfig(new Gson().toJson(config)).textBackdropOpacity);
     }
 
     private static HudRendererLibConfig globalConfig(final String json) {

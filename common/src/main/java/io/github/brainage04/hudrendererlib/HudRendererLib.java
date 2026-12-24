@@ -40,8 +40,10 @@ public class HudRendererLib {
     public static final String MOD_NAME = "HudRendererLib";
     public static final int OPAQUE_ALPHA = 0xFF_00_00_00;
     public static final int DEFAULT_TEXT_COLOUR = 0xffffff;
+
     /** 40 percent. */
     public static final int DEFAULT_BACKDROP_OPACITY = 102;
+
     public static final int DEFAULT_SCREEN_MARGIN = 5;
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
     public static final KeyMapping.Category KEY_CATEGORY =
@@ -258,7 +260,7 @@ public class HudRendererLib {
         if (coreSettings.elementOverrides.backdropOpacity.enabled) {
             return coreSettings.elementOverrides.backdropOpacity.value;
         } else {
-            return ConfigUtils.getConfig().backdropOpacity;
+            return ConfigUtils.getConfig().textBackdropOpacity;
         }
     }
 }
