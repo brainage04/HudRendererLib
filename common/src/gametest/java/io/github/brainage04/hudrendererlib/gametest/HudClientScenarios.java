@@ -9,10 +9,12 @@ import io.github.brainage04.hudrendererlib.config.core.ElementCorners;
 import io.github.brainage04.hudrendererlib.config.core.EnumElementAnchor;
 import io.github.brainage04.hudrendererlib.config.core.EnumNumberSpacing;
 import io.github.brainage04.hudrendererlib.config.core.EnumTextAlignment;
+import io.github.brainage04.hudrendererlib.config.core.EnumTextStyle;
 import io.github.brainage04.hudrendererlib.config.core.HudRendererLibConfig;
 import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
 import io.github.brainage04.hudrendererlib.config.overrides.core.EnumNumberSpacingOverride;
 import io.github.brainage04.hudrendererlib.config.overrides.core.EnumTextAlignmentOverride;
+import io.github.brainage04.hudrendererlib.config.overrides.core.EnumTextStyleOverride;
 import io.github.brainage04.hudrendererlib.config.overrides.core.IntegerOverride;
 import io.github.brainage04.hudrendererlib.hud.core.HudElementEditor;
 import io.github.brainage04.hudrendererlib.hud.core.HudRenderer;
@@ -58,12 +60,14 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.LerpingBossEvent;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
@@ -221,6 +225,7 @@ public final class HudClientScenarios {
             numberSpacing(driver);
             textAlignment(driver);
             driver.onClient(HudClientScenarios::leastGap);
+            driver.onClient(HudClientScenarios::textStyles);
             anchorCycles(driver);
             editorLifecycle(driver);
             editorReplacement(driver);
@@ -610,7 +615,6 @@ public final class HudClientScenarios {
         driver.onClient(client -> ((HudElementEditor) client.gui.screen()).closeWithoutSaving());
     }
 
-    /** The help, and the details of an element that the mouse is over. */
     private static void editorTexts(final IDriver driver) {
         driver.onClient(client -> client.setScreenAndShow(new HudElementEditor()));
         driver.waitTicks(5);
@@ -1016,6 +1020,66 @@ public final class HudClientScenarios {
                             && Character.isDigit(
                                     line.getString().charAt(line.getString().length() - 1)),
                     "Both values must end at the edge of the wide line, " + width);
+        }
+    }
+
+    /** Each style draws what it names, for all elements and for one. */
+    private static void textStyles(final Minecraft client) {
+        final HudRendererLibConfig config = ConfigUtils.getConfig();
+        final CoreSettings settings =
+                new CoreSettings("Text style", true, 20, 20, EnumElementAnchor.TOP_LEFT);
+        final EnumTextStyle original = config.textStyle;
+        try {
+            for (EnumTextStyle style : EnumTextStyle.values()) {
+                config.textStyle = style;
+                settings.elementOverrides.textStyle = EnumTextStyleOverride.GLOBAL;
+                checkTextStyle(client, settings, style);
+                config.textStyle = EnumTextStyle.SHADOW;
+                settings.elementOverrides.textStyle = EnumTextStyleOverride.valueOf(style.name());
+                checkTextStyle(client, settings, style);
+            }
+        } finally {
+            config.textStyle = original;
+        }
+    }
+
+    private static void checkTextStyle(
+            final Minecraft client, final CoreSettings settings, final EnumTextStyle style) {
+        final GuiRenderState drawn = new GuiRenderState();
+        final TextList lines = new TextList();
+        lines.add("Style");
+        HudRenderer.renderElement(
+                client.font, new GuiGraphicsExtractor(client, drawn, 0, 0), lines, settings);
+        final List<ScreenRectangle> texts = new ArrayList<>();
+        drawn.forEachText(text -> texts.add(text.bounds()));
+        final List<GuiElementRenderState> boxes = new ArrayList<>();
+        drawn.forEachElement(boxes::add, GuiRenderState.TraverseRange.ALL);
+        check(
+                boxes.size() == (style == EnumTextStyle.BACKDROP ? 1 : 0),
+                style + " must not draw " + boxes.size() + " boxes");
+        final ScreenRectangle text = texts.getLast();
+        final Font.PreparedText plain =
+                client.font.prepareText(
+                        Component.literal("Style").getVisualOrderText(),
+                        text.left(),
+                        text.top(),
+                        0,
+                        false,
+                        false,
+                        0);
+        if (style == EnumTextStyle.OUTLINE) {
+            check(
+                    texts.size() == 2
+                            && text.width() == plain.bounds().width()
+                            && texts.getFirst().left() == text.left() - 1
+                            && texts.getFirst().top() == text.top() - 1
+                            && texts.getFirst().right() == text.right() + 1
+                            && texts.getFirst().bottom() == text.bottom() + 1,
+                    "The outline must reach one pixel around the text: " + texts);
+        } else {
+            check(
+                    texts.size() == 1 && text.width() == plain.bounds().width() + 1,
+                    style + " must draw the text once, with its shadow: " + texts);
         }
     }
 
@@ -1564,8 +1628,8 @@ public final class HudClientScenarios {
                     before[1] = corners(padded);
                     for (SoundEvent sound :
                             List.of(
-                                    SoundEvents.COW_AMBIENT,
-                                    SoundEvents.CHICKEN_AMBIENT,
+                                    SoundEvents.BAT_AMBIENT,
+                                    SoundEvents.ENDERMAN_AMBIENT,
                                     SoundEvents.GENERIC_EXPLODE.value())) {
                         client.level.playLocalSound(
                                 client.player, sound, SoundSource.NEUTRAL, 1.0F, 1.0F);

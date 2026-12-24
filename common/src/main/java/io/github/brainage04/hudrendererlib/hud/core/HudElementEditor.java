@@ -40,7 +40,7 @@ public class HudElementEditor extends Screen {
      */
     private static final int TOOLTIP_MARGIN = 6;
 
-    /** Added to the 3 pixels that the game leaves beside the text of a tooltip. */
+    /** Added to the game's own 3 pixels (26.3 TooltipRenderUtil.java:13-14). */
     private static final int TOOLTIP_SIDE_PADDING = 3;
 
     private static final int PLACE_STEP = 8;
@@ -400,7 +400,6 @@ public class HudElementEditor extends Screen {
                 false);
     }
 
-    /** Every line in the middle of a box with the same space on both sides. */
     private List<FormattedCharSequence> centred(final TextList lines) {
         final List<FormattedCharSequence> rows = new ArrayList<>();
         int widest = 0;

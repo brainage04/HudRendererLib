@@ -2,7 +2,7 @@
 
 ## Setup
 
-HudRendererLib 2.0.x targets Minecraft 26.3 on both loaders. The 1.0.x line is for Minecraft 26.2 and the 1.1.x line for Minecraft 26.3. See [Versions and key codes](#versions-and-key-codes) for the version table.
+HudRendererLib 2.1.x targets Minecraft 26.3 on both loaders. The 1.0.x line is for Minecraft 26.2 and the 1.1.x line for Minecraft 26.3. See [Versions and key codes](#versions-and-key-codes) for the version table.
 
 ### Fabric Loom
 
@@ -257,6 +257,20 @@ Your mod provides the translation `...coreSettings.elementOverrides.lines.<name>
 
 Your mod provides the translations `...coreSettings.elementOverrides.numberSpacing` and `...textAlignment`, both with a `.@Tooltip`, as for the other overrides.
 
+## Text style
+
+Text Style keeps text readable on a bright background, for all elements or for one:
+
+- Shadow: the game's shadow
+- Outline: the outline of a glowing sign
+- Backdrop: a box behind the element, as dark as Backdrop Opacity, and the shadow. This is the default
+
+`HudRenderer.renderElement(...)` applies it. A custom layout calls `HudRenderer.renderBackdrop(...)`, which draws nothing in the other two styles, and `HudRenderer.drawText(...)` for its text.
+
+Version 2.1.0 replaced the Text Shadows switch with it. In a config file from 2.0.x, Text Shadows is ignored, and a Backdrop Opacity above 0 stays. A global one of 0, the old default, becomes the new default of 40 percent.
+
+Your mod provides the translation `...coreSettings.elementOverrides.textStyle` with a `.@Tooltip`, in place of `...textShadows`, `...textShadows.enabled` and `...textShadows.value`.
+
 ## The game's own HUD
 
 An element that is closer than the screen margin to the game's status effect icons, a boss bar, the scoreboard, the subtitles, the hotbar with its off-hand slot and attack indicator, or the demo's remaining time moves to the nearest free place on its side of the screen. Elements with the same anchor that lie directly below each other move as one block. Elements that start level with each other do too if their `movesAsRow()` returns `true`. Those that find no place are not drawn for that time. A block at the bottom of the screen stays where it is if leaving out some of its elements is enough. An element whose `placesItself()` returns `true` is never moved, and finds what the game draws with `VanillaHud.collectDrawn(...)`. `leaveOutOrder()` says which elements of a block are left out first. Avoid Vanilla HUD in HudRendererLib's config editor turns this off. A custom element takes part when it gets its place from `HudRenderer.getPosX(...)` and `HudRenderer.getPosY(...)` and reports its bounds.
@@ -278,6 +292,7 @@ The icons are hidden while any registered supplier returns true, and top-right e
 | 1.0.x | 26.2 |
 | 1.1.x | 26.3 |
 | 2.0.x | 26.3 |
+| 2.1.x | 26.3 |
 
 - `registerConfigKey(Class, int, String, String)` takes an SDL3 scancode (`org.lwjgl.sdl.SDLScancode`) as its `int`, because Minecraft 26.3 reads keys through SDL3 and GLFW is not on the classpath
 - `EnumVanillaHudLayer` has `INFO_BAR_FOREGROUND`, the contextual info bar drawn over `INFO_BAR`'s background

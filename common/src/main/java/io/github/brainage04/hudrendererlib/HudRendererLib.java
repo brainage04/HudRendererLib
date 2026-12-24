@@ -5,10 +5,12 @@ import io.github.brainage04.hudrendererlib.command.ModCommands;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
 import io.github.brainage04.hudrendererlib.config.core.EnumNumberSpacing;
 import io.github.brainage04.hudrendererlib.config.core.EnumTextAlignment;
+import io.github.brainage04.hudrendererlib.config.core.EnumTextStyle;
 import io.github.brainage04.hudrendererlib.config.core.HudRendererLibConfig;
 import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
 import io.github.brainage04.hudrendererlib.config.overrides.core.EnumNumberSpacingOverride;
 import io.github.brainage04.hudrendererlib.config.overrides.core.EnumTextAlignmentOverride;
+import io.github.brainage04.hudrendererlib.config.overrides.core.EnumTextStyleOverride;
 import io.github.brainage04.hudrendererlib.config.overrides.custom.LineSettingsGui;
 import io.github.brainage04.hudrendererlib.hud.core.HudRenderer;
 import io.github.brainage04.hudrendererlib.hud.core.ICoreHudElement;
@@ -38,7 +40,8 @@ public class HudRendererLib {
     public static final String MOD_NAME = "HudRendererLib";
     public static final int OPAQUE_ALPHA = 0xFF_00_00_00;
     public static final int DEFAULT_TEXT_COLOUR = 0xffffff;
-    public static final int DEFAULT_BACKDROP_OPACITY = 100;
+    /** 40 percent. */
+    public static final int DEFAULT_BACKDROP_OPACITY = 102;
     public static final int DEFAULT_SCREEN_MARGIN = 5;
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
     public static final KeyMapping.Category KEY_CATEGORY =
@@ -214,12 +217,15 @@ public class HudRendererLib {
         }
     }
 
+    public static EnumTextStyle getTextStyle(final CoreSettings coreSettings) {
+        final EnumTextStyle global = ConfigUtils.getConfig().textStyle;
+        final EnumTextStyleOverride style = coreSettings.elementOverrides.textStyle;
+        return style == null ? global : style.or(global);
+    }
+
+    /** Whether the element's text style has the game's shadow. */
     public static boolean getTextShadows(final CoreSettings coreSettings) {
-        if (coreSettings.elementOverrides.textShadows.enabled) {
-            return coreSettings.elementOverrides.textShadows.value;
-        } else {
-            return ConfigUtils.getConfig().textShadows;
-        }
+        return getTextStyle(coreSettings) != EnumTextStyle.OUTLINE;
     }
 
     public static int getTextColour(final CoreSettings coreSettings) {
@@ -244,7 +250,11 @@ public class HudRendererLib {
                 .in(coreSettings.elementAnchor, coreSettings.listsNamesAndValues);
     }
 
+    /** 0 without a backdrop. */
     public static int getOpacity(final CoreSettings coreSettings) {
+        if (getTextStyle(coreSettings) != EnumTextStyle.BACKDROP) {
+            return 0;
+        }
         if (coreSettings.elementOverrides.backdropOpacity.enabled) {
             return coreSettings.elementOverrides.backdropOpacity.value;
         } else {

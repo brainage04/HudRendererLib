@@ -13,11 +13,11 @@ public class HudRendererLibConfig implements ConfigData {
 
     public int elementPadding = 2;
     public int maxElementWidth = 0;
-    public boolean textShadows = true;
+    @ConfigEntry.Gui.Tooltip() public EnumTextStyle textStyle = EnumTextStyle.BACKDROP;
     @ConfigEntry.ColorPicker public int textColour = HudRendererLib.DEFAULT_TEXT_COLOUR;
 
-    @ConfigEntry.BoundedDiscrete(min = 0, max = 255)
-    public int backdropOpacity = 0;
+    @ConfigEntry.BoundedDiscrete(min = 1, max = 255)
+    public int backdropOpacity = HudRendererLib.DEFAULT_BACKDROP_OPACITY;
 
     @ConfigEntry.Gui.Tooltip() public EnumNumberSpacing numberSpacing = EnumNumberSpacing.OFF;
     @ConfigEntry.Gui.Tooltip() public EnumTextAlignment textAlignment = EnumTextAlignment.AUTOMATIC;
@@ -30,4 +30,12 @@ public class HudRendererLibConfig implements ConfigData {
             alternate = "adjustTopRightElementsWithStatusEffects")
     @ConfigEntry.Gui.Tooltip()
     public boolean avoidVanillaHud = true;
+
+    /** Text Style turns the backdrop off, so an opacity of 0 is no choice. It was the default. */
+    @Override
+    public void validatePostLoad() {
+        if (this.backdropOpacity <= 0) {
+            this.backdropOpacity = HudRendererLib.DEFAULT_BACKDROP_OPACITY;
+        }
+    }
 }

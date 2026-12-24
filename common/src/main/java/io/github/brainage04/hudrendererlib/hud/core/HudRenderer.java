@@ -101,14 +101,31 @@ public class HudRenderer {
             final WrappedLine line = wrappedLines.get(i);
             final int linePosX = alignContentX(coreSettings, posX, elementWidth, line.width());
 
-            drawContext.text(
+            drawText(
+                    drawContext,
                     renderer,
                     line.text(),
                     linePosX,
                     posY + (lineHeight * i),
                     HudRendererLib.getTextColour(coreSettings),
-                    HudRendererLib.getTextShadows(coreSettings));
+                    coreSettings);
         }
+    }
+
+    /** Draws text in the element's text style. {@link #renderBackdrop} belongs to it. */
+    public static void drawText(
+            final GuiGraphicsExtractor drawContext,
+            final Font renderer,
+            final FormattedCharSequence text,
+            final int x,
+            final int y,
+            final int colour,
+            final CoreSettings coreSettings) {
+        final boolean hasShadow = HudRendererLib.getTextShadows(coreSettings);
+        if (!hasShadow) {
+            TextOutline.draw(drawContext, renderer, text, x, y, colour);
+        }
+        drawContext.text(renderer, text, x, y, colour, hasShadow);
     }
 
     private static List<WrappedLine> wrapLines(

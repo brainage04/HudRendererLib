@@ -16,9 +16,12 @@ import com.google.gson.JsonSerializer;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettingsIdAssigner;
 import io.github.brainage04.hudrendererlib.config.core.EnumElementAnchor;
+import io.github.brainage04.hudrendererlib.config.core.EnumTextStyle;
+import io.github.brainage04.hudrendererlib.config.core.HudRendererLibConfig;
 import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
 import io.github.brainage04.hudrendererlib.config.overrides.core.EnumNumberSpacingOverride;
 import io.github.brainage04.hudrendererlib.config.overrides.core.EnumTextAlignmentOverride;
+import io.github.brainage04.hudrendererlib.config.overrides.core.EnumTextStyleOverride;
 import io.github.brainage04.hudrendererlib.hud.core.HudElementEditor;
 import io.github.brainage04.hudrendererlib.hud.core.HudRenderer;
 import io.github.brainage04.hudrendererlib.hud.core.ICoreHudElement;
@@ -362,7 +365,6 @@ class HudRendererLibRegisterTest {
                             withOverrides("null"),
                             withOverrides("{ \"padding\": null }"),
                             withOverrides("{ \"maxWidth\": null }"),
-                            withOverrides("{ \"textShadows\": null }"),
                             withOverrides("{ \"textColour\": null }"),
                             withOverrides("{ \"backdropOpacity\": null }"))) {
                 final String json = "{ \"hidden\": \"zombie\", \"keys\": " + keys + " }";
@@ -456,8 +458,28 @@ class HudRendererLibRegisterTest {
         final CoreSettings settings = config.keys.coreSettings;
         assertEquals(EnumNumberSpacingOverride.SPACES, settings.elementOverrides.numberSpacing);
         assertEquals(EnumTextAlignmentOverride.GLOBAL, settings.elementOverrides.textAlignment);
+        assertEquals(EnumTextStyleOverride.GLOBAL, settings.elementOverrides.textStyle);
         assertEquals(-12, settings.x);
         assertEquals(90, settings.elementOverrides.maxWidth.value);
+    }
+
+    @Test
+    void aGlobalFileFromBeforeTextStyleLoadsTheBackdrop() {
+        final HudRendererLibConfig unchanged = globalConfig(0);
+        assertEquals(EnumTextStyle.BACKDROP, unchanged.textStyle);
+        assertEquals(HudRendererLib.DEFAULT_BACKDROP_OPACITY, unchanged.backdropOpacity);
+        assertEquals(180, globalConfig(180).backdropOpacity);
+    }
+
+    private static HudRendererLibConfig globalConfig(final int backdropOpacity) {
+        final HudRendererLibConfig config =
+                new Gson()
+                        .fromJson(
+                                "{ \"textShadows\": false, \"backdropOpacity\": %d }"
+                                        .formatted(backdropOpacity),
+                                HudRendererLibConfig.class);
+        config.validatePostLoad();
+        return config;
     }
 
     @Test

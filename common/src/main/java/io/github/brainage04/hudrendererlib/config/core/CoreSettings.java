@@ -3,6 +3,7 @@ package io.github.brainage04.hudrendererlib.config.core;
 import io.github.brainage04.hudrendererlib.config.overrides.core.ElementOverrides;
 import io.github.brainage04.hudrendererlib.config.overrides.core.EnumNumberSpacingOverride;
 import io.github.brainage04.hudrendererlib.config.overrides.core.EnumTextAlignmentOverride;
+import io.github.brainage04.hudrendererlib.config.overrides.core.EnumTextStyleOverride;
 import io.github.brainage04.hudrendererlib.config.overrides.custom.LineSettings;
 import me.shedaniel.autoconfig.annotation.ConfigEntry;
 
@@ -60,6 +61,7 @@ public class CoreSettings {
         this.elementAnchor = elementAnchor;
         this.elementOverrides.numberSpacing = numberSpacing;
         this.elementOverrides.textAlignment = EnumTextAlignmentOverride.GLOBAL;
+        this.elementOverrides.textStyle = EnumTextStyleOverride.GLOBAL;
         this.elementOverrides.lines = new LineSettings();
     }
 
