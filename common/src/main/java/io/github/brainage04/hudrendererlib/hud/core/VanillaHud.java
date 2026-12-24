@@ -7,7 +7,9 @@ import io.github.brainage04.hudrendererlib.config.core.HudRendererLibConfig;
 import io.github.brainage04.hudrendererlib.util.ConfigUtils;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
 
 /**
  * Moves elements out of the way of what the game draws on its own HUD. {@code HudMixin} and {@code
@@ -169,16 +171,25 @@ public final class VanillaHud {
     /** The attack indicator below the crosshair, with the space that is kept below it. */
     private static final Box INDICATOR = new Box();
 
+    /**
+     * How long its space is kept once the crosshair has left the target, so that nothing jumps at
+     * the edge of a mob or while a hit throws it back. A sword needs 12.5 ticks to charge.
+     */
+    private static final int INDICATOR_TICKS = SharedConstants.TICKS_PER_SECOND;
+
     private static final List<Element> ELEMENTS = new ArrayList<>();
     private static final List<Obstacle> OBSTACLES = new ArrayList<>();
     private static final LinkedLayout LAYOUT = new LinkedLayout();
     private static int elementCount;
     private static int obstacleCount;
 
-    /** The size of the screen that the last subtitles were drawn on. */
-    private static int subtitlesWidth;
+    /** When the crosshair was last on a target that the weapon can hit. */
+    private static int indicatorTick;
 
-    private static int subtitlesHeight;
+    /** The size of the screen in the last frame. */
+    private static int lastWidth;
+
+    private static int lastHeight;
 
     private static int bestX;
     private static int bestY;
@@ -196,10 +207,24 @@ public final class VanillaHud {
         region.drawing.add(left, top, right, bottom);
     }
 
-    /** Only elements that start below the crosshair make room for it, and only while it shows. */
+    /** Only elements that start below the crosshair make room for it. */
     public static void addCrosshairIndicator(
             final int left, final int top, final int right, final int bottom) {
         INDICATOR.set(left, top, right, bottom);
+        indicatorTick = Minecraft.getInstance().player.tickCount;
+    }
+
+    private static boolean keepsIndicator(final int width, final int height) {
+        final LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null
+                || width != lastWidth
+                || height != lastHeight
+                || !ConfigUtils.getConfig().avoidVanillaHud
+                || Minecraft.getInstance().gui.screen() instanceof HudElementEditor) {
+            return false;
+        }
+        final int age = player.tickCount - indicatorTick;
+        return age >= 0 && age < INDICATOR_TICKS;
     }
 
     /** The game puts helpful effects in one row and harmful ones in another. */
@@ -238,6 +263,9 @@ public final class VanillaHud {
         final int height = HudRenderer.getScaledHeight();
         BARS.set((width - BARS_WIDTH) / 2, height - BARS_HEIGHT, (width + BARS_WIDTH) / 2, height);
         AIM.set((width - AIM_WIDTH) / 2, height / 2 - AIM_TOP, (width + AIM_WIDTH) / 2, height);
+        if (!keepsIndicator(width, height)) {
+            INDICATOR.clear();
+        }
         keepSubtitles(width, height);
         for (EnumRegion region : EnumRegion.ALL) {
             region.drawn.set(
@@ -261,12 +289,7 @@ public final class VanillaHud {
         }
         LAYOUT.resetLimits();
         LAYOUT.setEdited(Minecraft.getInstance().gui.screen() instanceof HudElementEditor);
-        if (!config.avoidVanillaHud
-                || Minecraft.getInstance().gui.screen() instanceof HudElementEditor) {
-            INDICATOR.clear();
-        }
         LAYOUT.setIndicator(INDICATOR.left, INDICATOR.top, INDICATOR.right, INDICATOR.bottom);
-        INDICATOR.clear();
         arrange();
         final boolean isAvoided =
                 obstacleCount > 0
@@ -332,9 +355,9 @@ public final class VanillaHud {
     private static void keepSubtitles(final int width, final int height) {
         final Box drawing = EnumRegion.SUBTITLES.drawing;
         final Box drawn = EnumRegion.SUBTITLES.drawn;
-        final boolean isSameScreen = width == subtitlesWidth && height == subtitlesHeight;
-        subtitlesWidth = width;
-        subtitlesHeight = height;
+        final boolean isSameScreen = width == lastWidth && height == lastHeight;
+        lastWidth = width;
+        lastHeight = height;
         if (!isSameScreen) {
             drawing.clear();
         } else if (!drawing.isEmpty() && !drawn.isEmpty()) {

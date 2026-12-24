@@ -289,7 +289,7 @@ An element whose width depends on the free room beside it places itself at its l
 
 A stack that is too high for its place gets lower first, then loses elements. `leastHeight(...)` and `heightWithin(...)` say how low an element can get, and `leaveOutOrder()` which one goes first. A stack that grows up from a bottom corner stands on a box that is already there, such as one beside the hotbar.
 
-An element with the Center anchor whose `startsBelowCrosshair()` returns `true` starts one screen margin below the crosshair, whatever its height, and its Y coordinate moves it from there. While the game shows the ready icon of its attack indicator there, the element starts below that. The indicator's bar is drawn over the padding of the element, if the element is on a layer below the crosshair.
+An element with the Center anchor whose `startsBelowCrosshair()` returns `true` starts one screen margin below the crosshair, whatever its height, and its Y coordinate moves it from there. While the crosshair is on a target that a weapon with a cooldown can hit, and for a second after that, it starts below the ready icon of the game's attack indicator. The indicator's bar alone moves nothing. It is drawn over the padding of the element, if the element is on a layer below the crosshair.
 
 ## The game's own HUD
 
