@@ -263,11 +263,18 @@ public final class LinkedLayout {
     private int screenHeight;
     private int margin;
 
+    /** Whether the player moves elements now. Then none that is alone disappears under another. */
+    private boolean isEdited;
+
     // the game's attack indicator below the crosshair with the space around it, or empty
     private int indicatorLeft;
     private int indicatorTop;
     private int indicatorRight;
     private int indicatorBottom;
+
+    void setEdited(final boolean isInEditor) {
+        this.isEdited = isInEditor;
+    }
 
     void setIndicator(final int left, final int top, final int right, final int bottom) {
         this.indicatorLeft = left;
@@ -493,11 +500,8 @@ public final class LinkedLayout {
         return column;
     }
 
-    /**
-     * An element that is alone in a corner is never left out for another one, so what is at its
-     * place below the crosshair goes when they meet. Returns whether something did.
-     */
-    private boolean leaveOutBelowCrosshair(final Column column) {
+    /** Whether the column covers an element that is at its place below the crosshair. */
+    private boolean reachesCrosshair(final Column column) {
         for (Node other : this.placed) {
             final CoreSettings position = other.root().origin.settings;
             if (position.startsBelowCrosshair
@@ -508,7 +512,6 @@ public final class LinkedLayout {
                     && column.left < other.right()
                     && other.top < column.top + column.height
                     && column.top < other.bottom()) {
-                other.isLeftOut = true;
                 return true;
             }
         }
@@ -534,11 +537,15 @@ public final class LinkedLayout {
         if (anchor.isBottom()) {
             column.raise = this.raise(column, this.screenHeight + position.y);
             final int bottom = this.screenHeight + position.y - column.raise;
-            if (!this.setHeights(column, bottom - this.ceiling(column, bottom))) {
+            final int ceiling = this.ceiling(column, bottom);
+            if (!this.setHeights(column, bottom - ceiling)) {
                 return false;
             }
             column.top = bottom - column.height;
-            if (this.leaveOutBelowCrosshair(column)) {
+            if (column.top < ceiling
+                    && !this.isEdited
+                    && (column.raise > 0 || this.reachesCrosshair(column))) {
+                nextToLeaveOut(column).isLeftOut = true;
                 return false;
             }
         } else {

@@ -260,6 +260,7 @@ public final class VanillaHud {
             LAYOUT.add(HudElementEditor.ELEMENTS.get(i).node);
         }
         LAYOUT.resetLimits();
+        LAYOUT.setEdited(Minecraft.getInstance().gui.screen() instanceof HudElementEditor);
         if (!config.avoidVanillaHud
                 || Minecraft.getInstance().gui.screen() instanceof HudElementEditor) {
             INDICATOR.clear();
