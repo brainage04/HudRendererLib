@@ -18,6 +18,7 @@ import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -345,7 +346,9 @@ public final class NumberLines {
                 : text;
     }
 
-    private static Component spacing(final int width) {
+    /** Text that is {@code width} pixels wide and draws nothing. */
+    @ApiStatus.Internal
+    public static Component spacing(final int width) {
         final int rest = Math.max(0, width);
         final StringBuilder spaces = new StringBuilder(SPACES);
         spaces.repeat(NARROWEST_SPACE + SPACES - 1, rest / WIDEST_SPACING);

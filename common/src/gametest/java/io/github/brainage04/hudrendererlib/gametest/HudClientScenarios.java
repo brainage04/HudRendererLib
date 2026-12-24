@@ -32,8 +32,10 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
@@ -51,11 +53,13 @@ import net.minecraft.client.AttackIndicatorStatus;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.LerpingBossEvent;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -65,6 +69,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.protocol.game.ClientboundBossEventPacket;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -77,6 +82,7 @@ import net.minecraft.world.scores.DisplaySlot;
 import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.ScoreHolder;
 import net.minecraft.world.scores.criteria.ObjectiveCriteria;
+import org.jetbrains.annotations.Nullable;
 
 public final class HudClientScenarios {
     public interface IDriver {
@@ -130,6 +136,8 @@ public final class HudClientScenarios {
 
     /** The game's own 170 (26.3 Tooltip.java:17) and the shadow. */
     private static final int WIDEST_TOOLTIP = 171;
+
+    private static final int EDITOR_SIDE_PADDING = 3;
 
     private HudClientScenarios() {}
 
@@ -201,6 +209,7 @@ public final class HudClientScenarios {
             configSaveAndUndo(driver);
             nestedSettings(driver);
             longTooltip(driver);
+            editorTexts(driver);
             textWrapping(driver);
             numberSpacing(driver);
             textAlignment(driver);
@@ -579,6 +588,98 @@ public final class HudClientScenarios {
                 "At GUI scale %d a long tooltip must wrap, got %d lines, the widest %d"
                         .formatted(guiScale, widths.size() - before, Collections.max(widths)));
         client.setScreenAndShow(null);
+    }
+
+    /** The help, and the details of an element that the mouse is over. */
+    private static void editorTexts(final IDriver driver) {
+        driver.onClient(client -> client.setScreenAndShow(new HudElementEditor()));
+        driver.waitTicks(5);
+        driver.onClient(
+                client -> {
+                    final HudElementEditor editor = (HudElementEditor) client.gui.screen();
+                    final Button help = editor.helpButton;
+                    checkCentred(
+                            client,
+                            editor,
+                            "help",
+                            List.of(
+                                    "HUD Element Editor",
+                                    "Click to select",
+                                    "Hold click and drag to move",
+                                    "Arrow keys for precise movement",
+                                    "Ctrl = x5, Shift = x10",
+                                    "Space to cycle anchor",
+                                    "Escape to close without saving"),
+                            help.getX() + 1,
+                            help.getY() + 1);
+                    final CoreSettings settings = PADDED.getElementConfig().getCoreSettings();
+                    final ElementCorners bounds =
+                            HudElementEditor.CORE_SETTINGS_ELEMENTS.get(settings.elementId).corners;
+                    checkCentred(
+                            client,
+                            editor,
+                            "details",
+                            null,
+                            (bounds.left + bounds.right) / 2,
+                            (bounds.top + bounds.bottom) / 2);
+                    editor.closeWithoutSaving();
+                });
+    }
+
+    /** Checks the lines and the box around them that the editor hands to the game's tooltip. */
+    private static void checkCentred(
+            final Minecraft client,
+            final HudElementEditor editor,
+            final String name,
+            final @Nullable List<String> expected,
+            final int mouseX,
+            final int mouseY) {
+        final List<FormattedCharSequence> rows = new ArrayList<>();
+        final GuiGraphicsExtractor graphics =
+                new GuiGraphicsExtractor(client, new GuiRenderState(), mouseX, mouseY) {
+                    @Override
+                    public void setTooltipForNextFrame(
+                            final Font font,
+                            final List<FormattedCharSequence> tooltip,
+                            final ClientTooltipPositioner positioner,
+                            final int x,
+                            final int y,
+                            final boolean replaceExisting) {
+                        rows.addAll(tooltip);
+                    }
+                };
+        editor.extractRenderState(graphics, mouseX, mouseY, 0);
+        final List<String> texts = new ArrayList<>();
+        final Set<Integer> widths = new HashSet<>();
+        for (FormattedCharSequence row : rows) {
+            final StringBuilder text = new StringBuilder();
+            final int[] sides = new int[2];
+            row.accept(
+                    (_, style, character) -> {
+                        if (character >= '\u2000' && character <= '\u2008') {
+                            sides[text.isEmpty() ? 0 : 1] +=
+                                    client.font.width(
+                                            FormattedCharSequence.codepoint(character, style));
+                        } else {
+                            text.appendCodePoint(character);
+                        }
+                        return true;
+                    });
+            texts.add(text.toString());
+            widths.add(client.font.width(row));
+            check(
+                    sides[0] >= EDITOR_SIDE_PADDING && Math.abs(sides[0] - sides[1]) <= 1,
+                    "The editor's %s must be centred, \"%s\" has %d and %d pixels beside it"
+                            .formatted(name, text, sides[0], sides[1]));
+        }
+        check(
+                widths.size() == 1,
+                "The lines of the editor's %s must fill its box, they are %s wide"
+                        .formatted(name, widths));
+        check(
+                expected == null || texts.equals(expected),
+                "The editor's %s must break its lines like %s, got %s"
+                        .formatted(name, expected, texts));
     }
 
     private static AbstractWidget textAlignmentReset(final Screen screen) {

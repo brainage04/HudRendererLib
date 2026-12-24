@@ -10,6 +10,7 @@ import io.github.brainage04.hudrendererlib.config.core.ElementCorners;
 import io.github.brainage04.hudrendererlib.config.core.EnumElementAnchor;
 import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
 import io.github.brainage04.hudrendererlib.util.ConfigUtils;
+import io.github.brainage04.hudrendererlib.util.NumberLines;
 import io.github.brainage04.hudrendererlib.util.TextList;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -24,6 +25,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import org.joml.Vector2i;
 
@@ -37,6 +39,9 @@ public class HudElementEditor extends Screen {
      * it 12 wide, and the outer 8 of its sprite are transparent. This keeps 2 more free.
      */
     private static final int TOOLTIP_MARGIN = 6;
+
+    /** Added to the 3 pixels that the game leaves beside the text of a tooltip. */
+    private static final int TOOLTIP_SIDE_PADDING = 3;
 
     private static final int PLACE_STEP = 8;
     private static final int SHIFT_STEP_MULTIPLIER = 10;
@@ -382,9 +387,7 @@ public class HudElementEditor extends Screen {
         final TextList lines = this.helpButton.isHovered() ? this.help() : this.details();
         context.setTooltipForNextFrame(
                 this.font,
-                lines.stream()
-                        .flatMap(line -> this.font.split(line, TOOLTIP_TEXT_WIDTH).stream())
-                        .toList(),
+                this.centred(lines),
                 (screenWidth, _, _, _, width, height) ->
                         vacantPlace(
                                 width,
@@ -397,11 +400,36 @@ public class HudElementEditor extends Screen {
                 false);
     }
 
+    /** Every line in the middle of a box with the same space on both sides. */
+    private List<FormattedCharSequence> centred(final TextList lines) {
+        final List<FormattedCharSequence> rows = new ArrayList<>();
+        int widest = 0;
+        for (Component line : lines) {
+            for (FormattedCharSequence row : this.font.split(line, TOOLTIP_TEXT_WIDTH)) {
+                rows.add(row);
+                widest = Math.max(widest, this.font.width(row));
+            }
+        }
+        final int boxWidth = widest + TOOLTIP_SIDE_PADDING * 2;
+        rows.replaceAll(
+                row -> {
+                    final int spare = boxWidth - this.font.width(row);
+                    final int before = spare / 2;
+                    return FormattedCharSequence.composite(
+                            NumberLines.spacing(before).getVisualOrderText(),
+                            row,
+                            NumberLines.spacing(spare - before).getVisualOrderText());
+                });
+        return rows;
+    }
+
     private TextList help() {
         final TextList lines = new TextList();
         lines.addHeader(this.title);
-        lines.add("Click to select, hold click and drag to move");
-        lines.add("Arrow keys for precise movement, Ctrl = x5, Shift = x10");
+        lines.add("Click to select");
+        lines.add("Hold click and drag to move");
+        lines.add("Arrow keys for precise movement");
+        lines.add("Ctrl = x5, Shift = x10");
         lines.add("Space to cycle anchor");
         lines.add("Escape to close without saving");
         return lines;
