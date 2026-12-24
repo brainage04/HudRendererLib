@@ -490,6 +490,28 @@ public final class LinkedLayout {
         return column;
     }
 
+    /**
+     * An element that is alone in a corner is never left out for another one, so what is at its
+     * place below the crosshair goes when they meet. Returns whether something did.
+     */
+    private boolean leaveOutBelowCrosshair(final Column column) {
+        for (Node other : this.placed) {
+            final CoreSettings position = other.root().origin.settings;
+            if (position.startsBelowCrosshair
+                    && position.elementAnchor == EnumElementAnchor.CENTER
+                    && position.x == 0
+                    && position.y == 0
+                    && other.left < column.left + column.width
+                    && column.left < other.right()
+                    && other.top < column.top + column.height
+                    && column.top < other.bottom()) {
+                other.isLeftOut = true;
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** The column of the first element of a stack, with its place from left to right. */
     private Column columnAt(final Node root) {
         final CoreSettings position = root.origin.settings;
@@ -513,6 +535,9 @@ public final class LinkedLayout {
                 return false;
             }
             column.top = bottom - column.height;
+            if (this.leaveOutBelowCrosshair(column)) {
+                return false;
+            }
         } else {
             column.top =
                     position.y + startY(position, root.ownHeight, this.screenHeight, this.margin);
