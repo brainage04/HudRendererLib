@@ -285,6 +285,8 @@ The position counts when the other element is missing. Register an element after
 
 `HudRenderer.renderElement(...)` does all of this for lines of text. A custom element calls `HudRenderer.place(settings, width, height)` once in every frame with the size of its box, and draws in the box that it returns, which can be wider. It calls `HudRenderer.hide(settings)` when it has nothing to show. An element that sets its bounds with `HudRenderer.setElementBounds(...)` cannot be linked.
 
+An element whose width depends on the free room beside it places itself at its least size, then draws larger and reports that with `HudRenderer.setGrownBounds(settings, box)`. It has to stay clear of the others itself.
+
 A stack that is too high for its place gets lower first, then loses elements. `leastHeight(...)` and `heightWithin(...)` say how low an element can get, and `leaveOutOrder()` which one goes first.
 
 ## The game's own HUD

@@ -208,7 +208,8 @@ public final class VanillaHud {
 
     /** Adds what the game drew in the last frame with the margin around it, if it is avoided. */
     public static void collectDrawn(final List<ElementCorners> corners) {
-        if (!ConfigUtils.getConfig().avoidVanillaHud) {
+        if (!ConfigUtils.getConfig().avoidVanillaHud
+                || Minecraft.getInstance().gui.screen() instanceof HudElementEditor) {
             return;
         }
         for (EnumRegion region : EnumRegion.ALL) {
@@ -389,23 +390,27 @@ public final class VanillaHud {
                 fixBlock(element, i);
             }
         }
+        // a stack goes before those that hang on its sides
+        placeBlocks(false, true, vanillaCount, margin);
+        placeBlocks(false, false, vanillaCount, margin);
+        placeBlocks(true, true, vanillaCount, margin);
+        placeBlocks(true, false, vanillaCount, margin);
+    }
+
+    private static void placeBlocks(
+            final boolean isFollower,
+            final boolean canStay,
+            final int vanillaCount,
+            final int margin) {
         for (int i = 0; i < elementCount; i++) {
             final Element first = ELEMENTS.get(i);
             if (first.block == first
                     && !first.isPlaced
-                    && isLinked(first, i)
-                    && fits(first, i, 0, 0, vanillaCount)) {
+                    && first.node.isFollower() == isFollower
+                    && (!canStay || isLinked(first, i) && fits(first, i, 0, 0, vanillaCount))) {
                 placeBlock(first, i, margin);
-            }
-        }
-        // a stack goes before those that hang on its sides
-        for (boolean isFollower : new boolean[] {false, true}) {
-            for (int i = 0; i < elementCount; i++) {
-                final Element first = ELEMENTS.get(i);
-                if (first.block == first
-                        && !first.isPlaced
-                        && first.node.isFollower() == isFollower) {
-                    placeBlock(first, i, margin);
+                if (isFollower) {
+                    LAYOUT.keepLeftOut();
                 }
             }
         }
@@ -557,7 +562,8 @@ public final class VanillaHud {
         while (least < most) {
             final int middle = (least + most + 1) / 2;
             limit(first, start, middle);
-            if (!first.blockBox.isEmpty() && findPlace(first, start, margin)) {
+            // so low that nothing is left also counts, as the search has to go up from there
+            if (findPlace(first, start, margin)) {
                 least = middle;
             } else {
                 most = middle - 1;
@@ -644,9 +650,23 @@ public final class VanillaHud {
             final Element element = ELEMENTS.get(i);
             if (!element.isPlaced) {
                 element.takeBox();
+            } else if (!element.settings.hasNoRoom) {
+                // it stays where it is, also when the stack that it hangs on gets another size
+                element.settings.shiftX += element.left - element.node.left();
+                element.settings.shiftY += element.top - element.node.top();
+                element.set(
+                        element.node.left(),
+                        element.node.top(),
+                        element.node.right(),
+                        element.node.bottom());
             }
         }
-        measureBlock(first, start);
+        for (int i = 0; i < elementCount; i++) {
+            final Element element = ELEMENTS.get(i);
+            if (element.block == element) {
+                measureBlock(element, i);
+            }
+        }
     }
 
     private static void setPlace(final Element element, final int x, final int y) {

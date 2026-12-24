@@ -161,6 +161,14 @@ public class HudRenderer {
         return element.corners;
     }
 
+    /**
+     * For an element that grows from its place into the free room around it: says where it is
+     * drawn. The others keep their places, so it has to stay clear of them itself.
+     */
+    public static void setGrownBounds(final CoreSettings coreSettings, final ElementCorners box) {
+        keepBounds(coreSettings, box);
+    }
+
     /** Whether both elements are drawn above each other in one stack. */
     public static boolean areStacked(final CoreSettings first, final CoreSettings second) {
         final CoreSettingsElement element =

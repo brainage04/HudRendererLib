@@ -39,6 +39,9 @@ public final class LinkedLayout {
         /** The most that the game's own HUD leaves to the column of this element. */
         private int limit = Integer.MAX_VALUE;
 
+        /** Whether it stays left out until the next frame, also when there is room again. */
+        private boolean staysOut;
+
         private int left;
         private int top;
         private int width;
@@ -244,6 +247,14 @@ public final class LinkedLayout {
     void resetLimits() {
         for (Node node : this.nodes) {
             node.limit = Integer.MAX_VALUE;
+            node.staysOut = false;
+        }
+    }
+
+    /** So that no element comes back and moves others that already have their place. */
+    void keepLeftOut() {
+        for (Node node : this.nodes) {
+            node.staysOut |= node.isLeftOut;
         }
     }
 
@@ -252,7 +263,7 @@ public final class LinkedLayout {
         this.screenHeight = newScreenHeight;
         this.margin = newMargin;
         for (Node node : this.nodes) {
-            node.isLeftOut = false;
+            node.isLeftOut = node.staysOut;
         }
         this.connect();
         for (Node node : this.nodes) {
