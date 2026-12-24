@@ -16,6 +16,7 @@ import io.github.brainage04.minecraftmodconventions.ClientGameTestServers;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestStages;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestWaits;
 import io.github.brainage04.minecraftmodconventions.InputOverlay;
+import io.github.brainage04.minecraftmodconventions.PerformanceOverlayPlacement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -75,6 +76,7 @@ public final class HudRendererLibShowcase {
                     "place feature minecraft:spruce -14 -60 38",
                     "place feature minecraft:spruce 6 -60 40");
 
+    private static final int GUI_SCALE = 2;
     private static final int SCORES = 8;
     private static final int LOAD_TIMEOUT_TICKS = 2400;
     private static final int TIMEOUT_TICKS = 200;
@@ -105,9 +107,13 @@ public final class HudRendererLibShowcase {
                 ClientGameTestServers.flatServerProperties(),
                 "HudRendererLib showcase",
                 server -> {
+                    ClientGameTestStages.allowSettingForTake(
+                            context, "guiScale", "The config editor needs the room of scale 2");
                     server.runOnServer(HudRendererLibShowcase::buildScenery);
                     context.runOnClient(
-                            _ -> {
+                            client -> {
+                                client.options.guiScale().set(GUI_SCALE);
+                                client.resizeGui();
                                 HudElementRegistry.addLast(FRAME_COUNTER, (_, _) -> drawnFrames++);
                                 DemoElements.register();
                             });
@@ -134,6 +140,9 @@ public final class HudRendererLibShowcase {
     }
 
     private void film() {
+        // At the top it would cover the names of the first settings.
+        ClientGameTestRecorder.placePerformanceOverlay(
+                this.context, PerformanceOverlayPlacement.BOTTOM_LEFT);
         this.arrive();
         this.editor();
         this.styles();
@@ -241,6 +250,8 @@ public final class HudRendererLibShowcase {
 
     /** The recorder's keyboard makes room on the right, where the scoreboard comes up. */
     private void gameHud() {
+        ClientGameTestRecorder.placePerformanceOverlay(
+                this.context, PerformanceOverlayPlacement.TOP_LEFT);
         this.context.runOnClient(
                 _ -> {
                     InputOverlay.setOnLeft(true);
