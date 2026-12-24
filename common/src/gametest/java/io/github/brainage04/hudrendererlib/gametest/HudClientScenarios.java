@@ -656,6 +656,11 @@ public final class HudClientScenarios {
                     final CoreSettings settings =
                             new CoreSettings("Numbers", true, 0, 0, EnumElementAnchor.TOP_RIGHT);
                     final HudRendererLibConfig global = ConfigUtils.getConfig();
+                    settings.elementOverrides.textColour.enabled = true;
+                    settings.elementOverrides.textColour.value = 0x12_34_56;
+                    check(
+                            HudRendererLib.getTextColour(settings) == 0xFF_12_34_56,
+                            "An element's own text colour must win over the shared one");
                     final int reserved = client.font.width("000.0");
 
                     check(
