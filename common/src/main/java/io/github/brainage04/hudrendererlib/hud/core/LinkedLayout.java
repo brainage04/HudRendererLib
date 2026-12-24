@@ -30,6 +30,9 @@ public final class LinkedLayout {
 
     private static final int CROSSHAIR_END = 12;
 
+    /** Stacks at the top are placed after the others. */
+    private static final int LAST_RANK = 3;
+
     /** An element, its size, and the place that it gets. */
     public static class Node {
         private final CoreSettings settings;
@@ -459,7 +462,7 @@ public final class LinkedLayout {
         if (anchor == EnumElementAnchor.BOTTOM) {
             return 0;
         }
-        return anchor.isTop() ? 3 : anchor.isBottom() ? 2 : 1;
+        return anchor.isTop() ? LAST_RANK : anchor.isBottom() ? 2 : 1;
     }
 
     /** Where a box of this height starts when its Y coordinate is 0. */
