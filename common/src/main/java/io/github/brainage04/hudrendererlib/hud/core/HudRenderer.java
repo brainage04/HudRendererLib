@@ -21,6 +21,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nullable;
 
 public class HudRenderer {
@@ -39,9 +40,12 @@ public class HudRenderer {
      */
     private static GuiGraphicsExtractor visible(
             final GuiGraphicsExtractor drawContext, final CoreSettings settings) {
-        if (!settings.hasNoRoom) {
-            return drawContext;
-        }
+        return settings.hasNoRoom ? unseen() : drawContext;
+    }
+
+    /** An empty canvas that is never shown. */
+    @ApiStatus.Internal
+    public static GuiGraphicsExtractor unseen() {
         if (unseen == null) {
             unseen = new GuiGraphicsExtractor(Minecraft.getInstance(), UNSEEN_STATE, 0, 0);
         }
