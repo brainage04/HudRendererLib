@@ -395,6 +395,59 @@ public final class VanillaHud {
         placeBlocks(false, false, vanillaCount, margin);
         placeBlocks(true, true, vanillaCount, margin);
         placeBlocks(true, false, vanillaCount, margin);
+        for (int i = 0; i < elementCount; i++) {
+            for (int j = 0; j < elementCount; j++) {
+                if (ELEMENTS.get(i).isInRowOf(ELEMENTS.get(j), margin)) {
+                    keepLevel(ELEMENTS.get(i), ELEMENTS.get(j), margin);
+                }
+            }
+        }
+    }
+
+    /** Moves the stack of an element down to another one that was in its row, if it has room. */
+    private static void keepLevel(final Element element, final Element lower, final int margin) {
+        final int y = lower.settings.shiftY - element.settings.shiftY;
+        final LinkedLayout.Column column = element.node.column();
+        if (y <= 0
+                || element.settings.hasNoRoom
+                || lower.settings.hasNoRoom
+                || column == lower.node.column()) {
+            return;
+        }
+        for (int i = 0; i < obstacleCount; i++) {
+            final Obstacle obstacle = OBSTACLES.get(i);
+            if (isIn(obstacle.element, column)) {
+                obstacle.clear();
+            }
+        }
+        boolean hasRoom = true;
+        for (int i = 0; i < elementCount; i++) {
+            final Element moved = ELEMENTS.get(i);
+            final int x = moved.settings.shiftX;
+            final int newY = moved.settings.shiftY + y;
+            hasRoom &=
+                    !isIn(moved, column)
+                            || moved.bottom + newY <= HudRenderer.getScaledHeight() - margin
+                                    && !moved.overlapsMoved(BARS, x, newY)
+                                    && !moved.overlapsMoved(AIM, x, newY)
+                                    && isFree(moved, x, newY, obstacleCount);
+        }
+        for (int i = 0; i < elementCount; i++) {
+            final Element moved = ELEMENTS.get(i);
+            if (isIn(moved, column)) {
+                setPlace(
+                        moved,
+                        moved.settings.shiftX,
+                        moved.settings.shiftY + (hasRoom ? y : 0));
+            }
+        }
+    }
+
+    private static boolean isIn(final Element element, final LinkedLayout.Column column) {
+        return element != null
+                && !element.settings.hasNoRoom
+                && element.node.isDrawn()
+                && element.node.column() == column;
     }
 
     private static void placeBlocks(
