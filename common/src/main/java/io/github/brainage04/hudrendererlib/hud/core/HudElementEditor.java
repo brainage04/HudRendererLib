@@ -733,8 +733,8 @@ public class HudElementEditor extends Screen {
         lines.addHeader(this.title);
         lines.add("Click to select");
         lines.add("Hold click and drag to move");
-        lines.add("Release beside another element to link them");
-        lines.add("Drag a linked element away to unlink it");
+        lines.add("Drop beside another to link");
+        lines.add("Drag away to unlink");
         lines.add("Arrow keys for precise movement");
         lines.add("Ctrl = x5, Shift = x10");
         lines.add("Space to cycle anchor");

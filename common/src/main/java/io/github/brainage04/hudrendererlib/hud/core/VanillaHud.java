@@ -292,9 +292,7 @@ public final class VanillaHud {
             settings.stackAnchor = isDrawn ? node.origin().settings().elementAnchor : null;
             settings.stackWidth =
                     isDrawn && node.column().nodes().size() > 1
-                            ? node.right()
-                                    - node.left()
-                                    - HudRenderer.boxPadding(settings) * 2
+                            ? node.right() - node.left() - HudRenderer.boxPadding(settings) * 2
                             : 0;
             if (node.isLeftOut()) {
                 settings.hasNoRoom = true;

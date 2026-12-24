@@ -642,6 +642,8 @@ public final class HudClientScenarios {
                                     "HUD Element Editor",
                                     "Click to select",
                                     "Hold click and drag to move",
+                                    "Drop beside another to link",
+                                    "Drag away to unlink",
                                     "Arrow keys for precise movement",
                                     "Ctrl = x5, Shift = x10",
                                     "Space to cycle anchor",
