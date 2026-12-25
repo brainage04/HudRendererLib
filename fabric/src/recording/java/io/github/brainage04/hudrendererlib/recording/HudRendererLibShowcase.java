@@ -94,7 +94,9 @@ public final class HudRendererLibShowcase {
     private static final int HELP_TICKS = 40;
     private static final int TYPED_TICKS = 10;
     private static final Vec2 STACK_MOVE = new Vec2(70.0F, 8.0F);
-    private static final Vec2 UNLINK_MOVE = new Vec2(125.0F, 5.0F);
+
+    /** Down by more than HudElementEditor.SNAP_DISTANCE, or it would link again. */
+    private static final Vec2 UNLINK_MOVE = new Vec2(125.0F, 12.0F);
 
     private static int drawnFrames;
 
@@ -425,7 +427,15 @@ public final class HudRendererLibShowcase {
                         _ -> DemoElements.settings(DemoElements.HELD_ITEM).link.side);
         check(
                 side == (isLinked ? EnumLinkSide.BELOW : EnumLinkSide.NONE),
-                "The Held Item element has the link " + side);
+                "The Held Item element has the link %s, with its middle at %s and that of Position at %s"
+                        .formatted(
+                                side,
+                                text(this.centre(DemoElements.HELD_ITEM)),
+                                text(this.centre(DemoElements.POSITION))));
+    }
+
+    private static String text(final Vec2 place) {
+        return place.x + ", " + place.y;
     }
 
     private static void run(final MinecraftServer server, final String command) {
