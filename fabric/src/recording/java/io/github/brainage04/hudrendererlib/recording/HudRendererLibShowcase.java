@@ -249,7 +249,7 @@ public final class HudRendererLibShowcase {
         this.stage(
                 "keys",
                 "Keys in the editor",
-                "Arrows move by 1, with Ctrl by 5, with Shift by 10. Space changes the anchor. Undo puts it back",
+                "Arrow keys, with Ctrl or Shift for bigger steps. Space changes the anchor, Undo puts it back",
                 () -> {
                     this.openEditor();
                     this.mouse.click(this.centre(DemoElements.POSITION));
