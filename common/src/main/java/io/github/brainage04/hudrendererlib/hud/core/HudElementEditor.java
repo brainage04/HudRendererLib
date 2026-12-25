@@ -623,6 +623,10 @@ public class HudElementEditor extends Screen {
             if (space <= CHAIN_BOX_SIDE) {
                 continue;
             }
+            if (style > 0) {
+                this.drawSign(context, element, node.column() == other.column());
+                continue;
+            }
             if (node.column() == other.column()) {
                 drawChainAcross(
                         context,
@@ -641,6 +645,72 @@ public class HudElementEditor extends Screen {
         if (this.snap != null && selected != null && column(selected) != null) {
             drawSnap(context, this.snap, column(selected));
         }
+    }
+
+    /** Prototype: 0 is the old sign. */
+    public static int style = 0;
+
+    private static final String[] BOLD = {
+        ".###...###.", "#...###...#", ".###...###.",
+    };
+    private static final String[] FINE = {
+        ".#####...#####.",
+        "#.....#.#.....#",
+        "#...#######...#",
+        "#.....#.#.....#",
+        ".#####...#####.",
+    };
+
+    private void drawSign(
+            final GuiGraphicsExtractor context,
+            final CoreSettingsElement element,
+            final boolean isAcross) {
+        CoreSettingsElement linked = null;
+        for (CoreSettingsElement candidate : ELEMENTS) {
+            if (candidate.node == element.node.parent()) {
+                linked = candidate;
+            }
+        }
+        if (linked == null) {
+            return;
+        }
+        final ElementCorners a = element.corners;
+        final ElementCorners b = linked.corners;
+        final CoreSettingsElement hovered = CORE_SETTINGS_ELEMENTS.get(this.highlightedElementIndex);
+        final CoreSettingsElement held = CORE_SETTINGS_ELEMENTS.get(this.selectedElementIndex);
+        final boolean isActive =
+                hovered == element || hovered == linked || held == element || held == linked;
+        final int scale = Minecraft.getInstance().getWindow().getGuiScale();
+        final String[] rows = style == 1 ? BOLD : FINE;
+        final int unit = style == 1 ? scale : (scale + 1) / 2;
+        final int colour = isActive ? 0xff7fd4ff : style == 3 ? 0x59ffffff : 0x997fd4ff;
+        final int length = rows[0].length() * unit;
+        final int thickness = rows.length * unit;
+        final int along;
+        final int across;
+        if (isAcross) {
+            final ElementCorners smaller = a.right - a.left <= b.right - b.left ? a : b;
+            along = ((smaller.left + smaller.right) * scale - length) / 2;
+            across = ((Math.max(a.top, b.top) + Math.min(a.bottom, b.bottom)) * scale - thickness) / 2;
+        } else {
+            final ElementCorners smaller = a.bottom - a.top <= b.bottom - b.top ? a : b;
+            along = ((smaller.top + smaller.bottom) * scale - length) / 2;
+            across = ((Math.max(a.left, b.left) + Math.min(a.right, b.right)) * scale - thickness) / 2;
+        }
+        context.pose().pushMatrix();
+        context.pose().scale(1.0F / scale);
+        for (int row = 0; row < rows.length; row++) {
+            for (int column = 0; column < rows[row].length(); column++) {
+                if (rows[row].charAt(column) == '#') {
+                    final int first = along + column * unit;
+                    final int second = across + row * unit;
+                    final int x = isAcross ? first : second;
+                    final int y = isAcross ? second : first;
+                    context.fill(x, y, x + unit, y + unit, colour);
+                }
+            }
+        }
+        context.pose().popMatrix();
     }
 
     /** The edge that the stack links to, and the box that it gets there. */
