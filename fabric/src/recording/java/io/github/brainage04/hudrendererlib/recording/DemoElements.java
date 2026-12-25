@@ -60,10 +60,17 @@ final class DemoElements {
                 public TextList getLines() {
                     final TextList lines = new TextList();
                     final LocalPlayer player = Minecraft.getInstance().player;
-                    if (player == null || player.getMainHandItem().isEmpty()) {
+                    if (player == null) {
                         return lines;
                     }
-                    final ItemStack stack = player.getMainHandItem();
+                    // In the off-hand scene the tool changes hands.
+                    final ItemStack stack =
+                            player.getMainHandItem().isEmpty()
+                                    ? player.getOffhandItem()
+                                    : player.getMainHandItem();
+                    if (stack.isEmpty()) {
+                        return lines;
+                    }
                     lines.add(stack.getHoverName().getString());
                     lines.add(
                             "Durability: "
