@@ -15,7 +15,6 @@ import io.github.brainage04.minecraftmodconventions.ClientGameTestRecorder;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestServers;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestStages;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestWaits;
-import io.github.brainage04.minecraftmodconventions.InputOverlay;
 import io.github.brainage04.minecraftmodconventions.PerformanceOverlayPlacement;
 import java.util.ArrayList;
 import java.util.List;
@@ -39,7 +38,8 @@ import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Films what the library adds to a mod's HUD, in front of snow, where light text is hard to read.
+ * Films what the library adds to a mod's HUD. The text styles stand in front of snow, where light
+ * text is hard to read, and the other scenes in front of grass.
  */
 @SuppressWarnings("UnstableApiUsage") // Fabric marks its client GameTest API experimental
 public final class HudRendererLibShowcase {
@@ -50,7 +50,10 @@ public final class HudRendererLibShowcase {
     private static final int GROUND = -61;
 
     private static final Vec3 STAND = new Vec3(0.5D, GROUND + 1, 0.5D);
-    private static final float AHEAD_PITCH = 14.0F;
+    private static final float DOWN = 22.0F;
+    private static final float TO_THE_SNOW = 0.0F;
+    private static final float TO_THE_GRASS = 180.0F;
+    private static final int TOOL_NAME_TICKS = 40;
     private static final int SNOW_CHUNKS = 5;
 
     private static final List<String> SCENERY =
@@ -63,29 +66,30 @@ public final class HudRendererLibShowcase {
                     "gamerule show_advancement_messages false",
                     // film-setting: set once, before the player joins
                     "time set noon",
-                    "place template minecraft:igloo/top -3 -60 13",
-                    "place feature minecraft:spruce -9 -60 15",
-                    "place feature minecraft:spruce -13 -60 22",
-                    "place feature minecraft:spruce -6 -60 27",
-                    "place feature minecraft:spruce 2 -60 30",
-                    "place feature minecraft:spruce 9 -60 25",
-                    "place feature minecraft:spruce 10 -60 16",
-                    "place feature minecraft:spruce 17 -60 21",
-                    "place feature minecraft:spruce -20 -60 30",
-                    "place feature minecraft:spruce 20 -60 34",
-                    "place feature minecraft:spruce -14 -60 38",
-                    "place feature minecraft:spruce 6 -60 40");
+                    "place template minecraft:igloo/top -3 -60 30",
+                    "place feature minecraft:spruce -14 -60 15",
+                    "place feature minecraft:spruce -20 -60 22",
+                    "place feature minecraft:spruce -12 -60 31",
+                    "place feature minecraft:spruce 16 -60 16",
+                    "place feature minecraft:spruce 22 -60 25",
+                    "place feature minecraft:spruce 13 -60 33",
+                    "place feature minecraft:oak -13 -60 -15",
+                    "place feature minecraft:fancy_oak -20 -60 -24",
+                    "place feature minecraft:birch -10 -60 -30",
+                    "place feature minecraft:oak 2 -60 -34",
+                    "place feature minecraft:oak 14 -60 -16",
+                    "place feature minecraft:birch 21 -60 -25",
+                    "place feature minecraft:fancy_oak 12 -60 -33");
 
-    private static final int GUI_SCALE = 2;
-    private static final int SCORES = 8;
+    private static final int SCORES = 4;
     private static final int LOAD_TIMEOUT_TICKS = 2400;
     private static final int TIMEOUT_TICKS = 200;
     private static final int IDLE_TICKS = 5;
     private static final int READ_TICKS = 16;
     private static final int HELP_TICKS = 40;
     private static final int STEP_TICKS = 13;
-    private static final Vec2 STACK_MOVE = new Vec2(110.0F, -30.0F);
-    private static final Vec2 UNLINK_MOVE = new Vec2(100.0F, 20.0F);
+    private static final Vec2 STACK_MOVE = new Vec2(70.0F, -15.0F);
+    private static final Vec2 UNLINK_MOVE = new Vec2(125.0F, 5.0F);
 
     private static int drawnFrames;
 
@@ -107,13 +111,9 @@ public final class HudRendererLibShowcase {
                 ClientGameTestServers.flatServerProperties(),
                 "HudRendererLib showcase",
                 server -> {
-                    ClientGameTestStages.allowSettingForTake(
-                            context, "guiScale", "The config editor needs the room of scale 2");
                     server.runOnServer(HudRendererLibShowcase::buildScenery);
                     context.runOnClient(
                             client -> {
-                                client.options.guiScale().set(GUI_SCALE);
-                                client.resizeGui();
                                 HudElementRegistry.addLast(FRAME_COUNTER, (_, _) -> drawnFrames++);
                                 DemoElements.register();
                             });
@@ -132,19 +132,29 @@ public final class HudRendererLibShowcase {
                                     BlockPos.betweenClosed(
                                             chunk.getBlockAt(0, GROUND, 0),
                                             chunk.getBlockAt(15, GROUND, 15))) {
-                                level.setBlockAndUpdate(
-                                        ground, Blocks.SNOW_BLOCK.defaultBlockState());
+                                if (ground.getZ() >= 0) {
+                                    level.setBlockAndUpdate(
+                                            ground, Blocks.SNOW_BLOCK.defaultBlockState());
+                                }
                             }
                         });
         SCENERY.forEach(command -> run(server, command));
     }
 
     private void film() {
-        // At the top it would cover the names of the first settings.
+        // At the top it would cover the names of the settings.
         ClientGameTestRecorder.placePerformanceOverlay(
                 this.context, PerformanceOverlayPlacement.BOTTOM_LEFT);
-        this.arrive();
+        this.server.runOnServer(
+                minecraftServer ->
+                        run(
+                                minecraftServer,
+                                "item replace entity @a weapon.mainhand with diamond_pickaxe"
+                                        + "[enchantments={efficiency:5,unbreaking:3},damage=313]"));
+        this.context.waitTicks(TOOL_NAME_TICKS);
+        this.arrive(TO_THE_GRASS);
         this.editor();
+        this.arrive(TO_THE_SNOW);
         this.styles();
         this.opacity();
         this.gameHud();
@@ -158,7 +168,7 @@ public final class HudRendererLibShowcase {
                 "Numpad Plus: drop an element beside another one, and they stay together",
                 () -> {
                     this.openEditor();
-                    this.mouse.drag(this.centre(DemoElements.DIRECTION), this.placeBelowPosition());
+                    this.mouse.drag(this.centre(DemoElements.HELD_ITEM), this.placeBelowPosition());
                     this.requireLink(true);
                     this.rest(READ_TICKS);
                     this.closeEditor();
@@ -170,11 +180,11 @@ public final class HudRendererLibShowcase {
                 () -> {
                     this.openEditor();
                     final Vec2 from = this.centre(DemoElements.POSITION);
-                    final Vec2 linkedFrom = this.centre(DemoElements.DIRECTION);
+                    final Vec2 linkedFrom = this.centre(DemoElements.HELD_ITEM);
                     this.mouse.drag(from, from.add(STACK_MOVE));
                     this.requireLink(true);
                     check(
-                            this.centre(DemoElements.DIRECTION).distanceToSqr(linkedFrom) > 1.0F,
+                            this.centre(DemoElements.HELD_ITEM).distanceToSqr(linkedFrom) > 1.0F,
                             "The linked element must move along");
                     this.rest(READ_TICKS);
                     this.closeEditor();
@@ -185,7 +195,7 @@ public final class HudRendererLibShowcase {
                 "Drag an element out of its stack to unlink it",
                 () -> {
                     this.openEditor();
-                    final Vec2 from = this.centre(DemoElements.DIRECTION);
+                    final Vec2 from = this.centre(DemoElements.HELD_ITEM);
                     this.mouse.drag(from, from.add(UNLINK_MOVE));
                     this.requireLink(false);
                     this.rest(READ_TICKS);
@@ -217,6 +227,7 @@ public final class HudRendererLibShowcase {
                     },
                     () -> {
                         this.openConfig();
+                        this.mouse.search("Text Style");
                         this.mouse.choose("Text Style", style.toString());
                         this.mouse.saveConfig();
                         check(
@@ -243,23 +254,20 @@ public final class HudRendererLibShowcase {
 
     private void chooseOpacity(final float share) {
         this.openConfig();
+        this.mouse.search("Backdrop Opacity");
         this.mouse.slide("Backdrop Opacity (%)", share);
         this.mouse.saveConfig();
         this.stroll();
     }
 
-    /** The recorder's keyboard makes room on the right, where the scoreboard comes up. */
     private void gameHud() {
-        ClientGameTestRecorder.placePerformanceOverlay(
-                this.context, PerformanceOverlayPlacement.TOP_LEFT);
         this.context.runOnClient(
                 _ -> {
-                    InputOverlay.setOnLeft(true);
                     ConfigUtils.getConfig().backdropOpacity =
                             HudRendererLib.DEFAULT_BACKDROP_OPACITY_PERCENT;
                     DemoElements.stackAtRight();
                 });
-        this.arrive();
+        this.arrive(TO_THE_GRASS);
         this.stage(
                 "game_hud.on",
                 "Avoid Vanilla HUD",
@@ -299,27 +307,20 @@ public final class HudRendererLibShowcase {
     }
 
     /** Puts the player in place, and has the client build all the terrain around before a scene. */
-    private void arrive() {
+    private void arrive(final float yaw) {
         this.server.runOnServer(
                 minecraftServer -> {
                     final ServerPlayer player =
                             minecraftServer.getPlayerList().getPlayers().getFirst();
                     player.teleportTo(
-                            player.level(),
-                            STAND.x,
-                            STAND.y,
-                            STAND.z,
-                            Set.of(),
-                            0.0F,
-                            AHEAD_PITCH,
-                            true);
+                            player.level(), STAND.x, STAND.y, STAND.z, Set.of(), yaw, DOWN, true);
                 });
         this.context.waitFor(
                 client -> client.player.position().distanceTo(STAND) < 0.01D, LOAD_TIMEOUT_TICKS);
         for (final Direction side : Direction.Plane.HORIZONTAL) {
             this.look(side.toYRot());
         }
-        this.look(0.0F);
+        this.look(yaw);
         ClientGameTestCommands.clearChat(this.context);
     }
 
@@ -394,12 +395,12 @@ public final class HudRendererLibShowcase {
                 });
     }
 
-    /** The middle of the Direction element when it hangs below the Position element. */
+    /** The middle of the Held Item element when it hangs below the Position element. */
     private Vec2 placeBelowPosition() {
         return this.context.computeOnClient(
                 _ -> {
                     final ElementCorners position = DemoElements.corners(DemoElements.POSITION);
-                    final ElementCorners own = DemoElements.corners(DemoElements.DIRECTION);
+                    final ElementCorners own = DemoElements.corners(DemoElements.HELD_ITEM);
                     return new Vec2(
                             position.left + (own.right - own.left) / 2.0F,
                             position.bottom + (own.bottom - own.top) / 2.0F);
@@ -409,10 +410,10 @@ public final class HudRendererLibShowcase {
     private void requireLink(final boolean isLinked) {
         final EnumLinkSide side =
                 this.context.computeOnClient(
-                        _ -> DemoElements.settings(DemoElements.DIRECTION).link.side);
+                        _ -> DemoElements.settings(DemoElements.HELD_ITEM).link.side);
         check(
                 side == (isLinked ? EnumLinkSide.BELOW : EnumLinkSide.NONE),
-                "The Direction element has the link " + side);
+                "The Held Item element has the link " + side);
     }
 
     private static void run(final MinecraftServer server, final String command) {

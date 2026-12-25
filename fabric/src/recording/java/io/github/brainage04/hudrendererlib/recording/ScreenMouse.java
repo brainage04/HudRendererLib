@@ -11,6 +11,7 @@ import me.shedaniel.clothconfig2.gui.ClothConfigScreen;
 import me.shedaniel.clothconfig2.gui.entries.DropdownBoxEntry;
 import me.shedaniel.clothconfig2.gui.entries.IntegerSliderEntry;
 import me.shedaniel.clothconfig2.gui.entries.SubCategoryListEntry;
+import me.shedaniel.clothconfig2.gui.widget.SearchFieldEntry;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -72,8 +73,14 @@ final class ScreenMouse {
         this.context.waitTicks(OPEN_TICKS);
     }
 
+    /** The recorder's keyboard covers the right end of this button. */
     void saveConfig() {
-        this.clickButton("Save & Quit");
+        this.click(
+                this.context.computeOnClient(
+                        client -> {
+                            final Button save = button(client, "Save & Quit");
+                            return new Vec2(save.getX() + save.getWidth() / 4.0F, centre(save).y);
+                        }));
         this.context.waitFor(client -> client.gui.screen() == null, SCREEN_TIMEOUT_TICKS);
     }
 
@@ -91,6 +98,35 @@ final class ScreenMouse {
         }
         final SubCategoryListEntry parent = category;
         return this.context.computeOnClient(client -> find(rows(client, parent), type, setting));
+    }
+
+    /** Types the name of a setting into the search field, so that only its row is left. */
+    void search(final String setting) {
+        final SearchFieldEntry field =
+                this.context.computeOnClient(
+                        client ->
+                                config(client).listWidget.children().stream()
+                                        .map(Object.class::cast)
+                                        .filter(SearchFieldEntry.class::isInstance)
+                                        .map(SearchFieldEntry.class::cast)
+                                        .findFirst()
+                                        .orElseThrow());
+        this.clickRow(
+                field,
+                ignored -> {
+                    final ClothConfigScreen screen = config(Minecraft.getInstance());
+                    return new Vec2(
+                            screen.listWidget.left + screen.listWidget.width / 2.0F,
+                            rowTop(screen, field) + HEADER_CENTRE);
+                });
+        ClientGameTestStages.hold(
+                () -> {
+                    for (final char letter : setting.toCharArray()) {
+                        this.context.getInput().typeChar(letter);
+                        this.context.waitTick();
+                    }
+                    this.waitForFrame();
+                });
     }
 
     /** Writes the name of an option into a setting that lists its options. */
@@ -223,6 +259,13 @@ final class ScreenMouse {
                 : (List<? extends AbstractConfigEntry<?>>) (List) parent.filteredEntries();
     }
 
+    /** The search hides rows, and the list counts only the others. */
+    @SuppressWarnings({"unchecked", "rawtypes"}) // Cloth Config returns the rows as raw entries
+    private static List<? extends AbstractConfigEntry<?>> shownRows(
+            final ClothConfigScreen screen) {
+        return (List<? extends AbstractConfigEntry<?>>) (List) screen.listWidget.visibleChildren();
+    }
+
     private static <T extends AbstractConfigEntry<?>> T find(
             final List<? extends AbstractConfigEntry<?>> rows,
             final Class<T> type,
@@ -236,7 +279,7 @@ final class ScreenMouse {
     }
 
     private static int rowTop(final ClothConfigScreen screen, final AbstractConfigEntry<?> wanted) {
-        final List<? extends AbstractConfigEntry<?>> rows = rows(Minecraft.getInstance(), null);
+        final List<? extends AbstractConfigEntry<?>> rows = shownRows(screen);
         for (int index = 0; index < rows.size(); index++) {
             final int top = rowTop(rows.get(index), screen.listWidget.getRowTop(index), wanted);
             if (top != Integer.MIN_VALUE) {

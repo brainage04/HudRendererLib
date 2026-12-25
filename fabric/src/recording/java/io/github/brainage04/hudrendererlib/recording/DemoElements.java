@@ -11,13 +11,18 @@ import io.github.brainage04.hudrendererlib.hud.core.HudElementEditor;
 import io.github.brainage04.hudrendererlib.hud.core.IBasicCoreHudElement;
 import io.github.brainage04.hudrendererlib.util.ConfigUtils;
 import io.github.brainage04.hudrendererlib.util.TextList;
+import java.util.Locale;
 import me.shedaniel.autoconfig.AutoConfig;
 import me.shedaniel.autoconfig.ConfigData;
 import me.shedaniel.autoconfig.annotation.Config;
 import me.shedaniel.autoconfig.serializer.GsonConfigSerializer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.util.Mth;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 
 /** Two elements of an imagined mod, because the library draws none of its own. */
 final class DemoElements {
@@ -36,37 +41,56 @@ final class DemoElements {
                         lines.add("X: " + player.getBlockX());
                         lines.add("Y: " + player.getBlockY());
                         lines.add("Z: " + player.getBlockZ());
+                        lines.add("Facing: " + facing(player.getDirection()));
+                        lines.add("Biome: " + biome(player));
                     }
                     return lines;
                 }
             };
 
-    static final IBasicCoreHudElement<Settings> DIRECTION =
+    static final IBasicCoreHudElement<Settings> HELD_ITEM =
             new IBasicCoreHudElement<>() {
                 @Override
                 public Settings getElementConfig() {
-                    return config().direction;
+                    return config().heldItem;
                 }
 
                 @Override
                 public TextList getLines() {
                     final TextList lines = new TextList();
                     final LocalPlayer player = Minecraft.getInstance().player;
-                    if (player != null) {
-                        lines.add("Yaw: " + Math.round(Mth.wrapDegrees(player.getYRot())));
-                        lines.add("Pitch: " + Math.round(player.getXRot()));
+                    if (player == null || player.getMainHandItem().isEmpty()) {
+                        return lines;
                     }
+                    final ItemStack stack = player.getMainHandItem();
+                    lines.add(stack.getHoverName().getString());
+                    lines.add(
+                            "Durability: "
+                                    + (stack.getMaxDamage() - stack.getDamageValue())
+                                    + "/"
+                                    + stack.getMaxDamage());
+                    EnchantmentHelper.getEnchantmentsForCrafting(stack)
+                            .entrySet()
+                            .forEach(
+                                    enchantment ->
+                                            lines.add(
+                                                    Enchantment.getFullname(
+                                                                    enchantment.getKey(),
+                                                                    enchantment.getIntValue())
+                                                            .getString()));
                     return lines;
                 }
             };
 
     private static final String CONFIG_NAME = "hudrendererlib-demo";
 
-    /** Below the recorder's panel at the top left. */
-    private static final int POSITION_Y = 10;
+    private static final int POSITION_X = 190;
+    private static final int POSITION_Y = -60;
+    private static final int APART_X = 350;
+    private static final int APART_Y = 20;
 
-    private static final int APART_X = 130;
-    private static final int APART_Y = 50;
+    /** The scoreboard hangs in the middle of the right edge. */
+    private static final int STACK_AT_RIGHT_Y = -30;
 
     private DemoElements() {}
 
@@ -77,7 +101,7 @@ final class DemoElements {
         HudRendererLib.register(DemoConfig.class, GsonConfigSerializer::new);
         AutoConfig.getConfigHolder(DemoConfig.class).setConfig(new DemoConfig());
         HudRendererLib.registerHudElement(POSITION);
-        HudRendererLib.registerHudElement(DIRECTION);
+        HudRendererLib.registerHudElement(HELD_ITEM);
         save();
     }
 
@@ -86,8 +110,8 @@ final class DemoElements {
         final CoreSettings position = settings(POSITION);
         position.elementAnchor = EnumElementAnchor.RIGHT;
         position.x = 0;
-        position.y = 0;
-        settings(DIRECTION).link.set(position.elementName, EnumLinkSide.BELOW);
+        position.y = STACK_AT_RIGHT_Y;
+        settings(HELD_ITEM).link.set(position.elementName, EnumLinkSide.BELOW);
         save();
     }
 
@@ -105,14 +129,30 @@ final class DemoElements {
         HudElementEditor.populateCoreSettingsElements();
     }
 
+    private static String facing(final Direction direction) {
+        return direction.getName().substring(0, 1).toUpperCase(Locale.ROOT)
+                + direction.getName().substring(1);
+    }
+
+    private static String biome(final LocalPlayer player) {
+        return player.level()
+                .getBiome(player.blockPosition())
+                .unwrapKey()
+                .map(
+                        key ->
+                                Component.translatable(key.identifier().toLanguageKey("biome"))
+                                        .getString())
+                .orElse("");
+    }
+
     private static DemoConfig config() {
         return AutoConfig.getConfigHolder(DemoConfig.class).getConfig();
     }
 
     @Config(name = CONFIG_NAME)
     static final class DemoConfig implements ConfigData {
-        private Settings position = new Settings("Position", 0, POSITION_Y);
-        private Settings direction = new Settings("Direction", APART_X, APART_Y);
+        private Settings position = new Settings("Position", POSITION_X, POSITION_Y);
+        private Settings heldItem = new Settings("Held Item", APART_X, APART_Y);
     }
 
     static final class Settings implements ICoreSettingsContainer {
