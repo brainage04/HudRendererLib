@@ -269,6 +269,7 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
     private static void setScale(final ClientGameTestContext context, final int scale) {
         context.runOnClient(
                 client -> {
+                    // film-setting: the signs are measured at every GUI scale, outside recordings
                     client.options.guiScale().set(scale);
                     client.resizeGui();
                 });
