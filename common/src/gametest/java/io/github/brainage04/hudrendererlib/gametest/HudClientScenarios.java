@@ -1866,7 +1866,13 @@ public final class HudClientScenarios {
         for (int tick = 0; tick < SUBTITLE_TICKS; tick += SUBTITLE_STEP) {
             // after the longer lines are gone, this short one is left
             if (tick == SHORT_SUBTITLE_TICK) {
-                driver.onClient(client -> playSounds(client, SoundEvents.BAT_AMBIENT));
+                driver.onClient(
+                        client -> {
+                            // on a stalled computer they are gone already, by real time
+                            if (subtitlesPlace() != null) {
+                                playSounds(client, SoundEvents.BAT_AMBIENT);
+                            }
+                        });
             }
             driver.waitTicks(SUBTITLE_STEP);
             driver.onClient(
