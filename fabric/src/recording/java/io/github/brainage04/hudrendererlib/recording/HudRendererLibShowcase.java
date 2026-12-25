@@ -322,14 +322,19 @@ public final class HudRendererLibShowcase {
         ClientGameTestRecorder.keepCaptionBelow(this.context, CAPTION_BELOW_ELEMENTS);
         this.comeAndGo(
                 "game_hud.effects",
-                "And for status effects",
+                "The elements make room for status effects",
                 HudRendererLib.DEFAULT_SCREEN_MARGIN,
                 "effect give @s haste infinite",
                 "effect clear @s");
-        this.server.runOnServer(server -> run(server, "bossbar add dragon \"Ender Dragon\""));
+        this.server.runOnServer(
+                server -> {
+                    run(server, "bossbar add dragon \"Ender Dragon\"");
+                    run(server, "bossbar set dragon color pink");
+                    run(server, "bossbar set dragon value 80");
+                });
         this.comeAndGo(
                 "game_hud.boss_bar",
-                "And for a boss bar",
+                "The elements make room for a boss bar",
                 BESIDE_THE_STOPWATCH,
                 HIDE_BOSS_BAR + " @a",
                 HIDE_BOSS_BAR);
