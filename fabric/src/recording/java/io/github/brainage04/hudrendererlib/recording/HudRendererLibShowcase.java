@@ -39,8 +39,8 @@ import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Films what the library adds to a mod's HUD. The text styles stand in front of snow, where light
- * text is hard to read, and the other scenes in front of grass.
+ * Films what the library adds to a mod's HUD. The element editor stands in front of grass, and the
+ * other scenes in front of snow, where light text is hard to read.
  */
 @SuppressWarnings("UnstableApiUsage") // Fabric marks its client GameTest API experimental
 public final class HudRendererLibShowcase {
@@ -86,12 +86,13 @@ public final class HudRendererLibShowcase {
                     "place feature minecraft:fancy_oak 12 -60 -26");
 
     private static final int SCORES = 4;
+    private static final String SHOW_SCOREBOARD = "scoreboard objectives setdisplay sidebar";
     private static final int LOAD_TIMEOUT_TICKS = 2400;
     private static final int TIMEOUT_TICKS = 200;
     private static final int IDLE_TICKS = 5;
     private static final int READ_TICKS = 16;
     private static final int HELP_TICKS = 40;
-    private static final int STEP_TICKS = 13;
+    private static final int TYPED_TICKS = 10;
     private static final Vec2 STACK_MOVE = new Vec2(70.0F, 8.0F);
     private static final Vec2 UNLINK_MOVE = new Vec2(125.0F, 5.0F);
 
@@ -150,11 +151,20 @@ public final class HudRendererLibShowcase {
         ClientGameTestRecorder.placePerformanceOverlay(
                 this.context, PerformanceOverlayPlacement.BOTTOM_LEFT);
         this.server.runOnServer(
-                minecraftServer ->
-                        run(
-                                minecraftServer,
-                                "item replace entity @a weapon.mainhand with diamond_pickaxe"
-                                        + "[enchantments={efficiency:5,unbreaking:3},damage=313]"));
+                minecraftServer -> {
+                    minecraftServer
+                            .getPlayerList()
+                            .op(
+                                    minecraftServer
+                                            .getPlayerList()
+                                            .getPlayers()
+                                            .getFirst()
+                                            .nameAndId());
+                    run(
+                            minecraftServer,
+                            "item replace entity @a weapon.mainhand with diamond_pickaxe"
+                                    + "[enchantments={efficiency:5,unbreaking:3},damage=313]");
+                });
         this.context.waitTicks(TOOL_NAME_TICKS);
         this.arrive(TO_THE_GRASS);
         this.editor();
@@ -231,6 +241,10 @@ public final class HudRendererLibShowcase {
                         case BACKDROP -> "A dark box behind every element, which is the default";
                     },
                     () -> {
+                        if (style == EnumTextStyle.SHADOW) {
+                            ClientGameTestStages.allowNewStart(
+                                    this.context, "Light text is hard to read in front of snow");
+                        }
                         this.openConfig();
                         this.mouse.search("Text Style");
                         this.mouse.choose("Text Style", style.toString());
@@ -239,7 +253,6 @@ public final class HudRendererLibShowcase {
                                 this.context.computeOnClient(
                                         _ -> ConfigUtils.getConfig().textStyle == style),
                                 "The text style must be " + style);
-                        this.stroll();
                     });
         }
     }
@@ -262,7 +275,6 @@ public final class HudRendererLibShowcase {
         this.mouse.search("Backdrop Opacity");
         this.mouse.slide("Backdrop Opacity (%)", share);
         this.mouse.saveConfig();
-        this.stroll();
     }
 
     private void gameHud() {
@@ -272,30 +284,27 @@ public final class HudRendererLibShowcase {
                             HudRendererLib.DEFAULT_BACKDROP_OPACITY_PERCENT;
                     DemoElements.stackAtRight();
                 });
-        this.arrive(TO_THE_GRASS);
+        this.server.runOnServer(HudRendererLibShowcase::prepareScoreboard);
         this.stage(
                 "game_hud.on",
                 "Avoid Vanilla HUD",
-                "The server shows a scoreboard, and the elements make room for it",
+                "The elements make room for a scoreboard",
                 () -> {
-                    this.server.runOnServer(HudRendererLibShowcase::showScoreboard);
+                    this.type(SHOW_SCOREBOARD + " kills");
                     this.context.waitFor(_ -> hasMadeRoom(), TIMEOUT_TICKS);
-                    this.stroll();
                 });
         this.stage(
                 "game_hud.gone",
                 "Avoid Vanilla HUD",
                 "Without the scoreboard they go back to their place",
                 () -> {
-                    this.server.runOnServer(
-                            minecraftServer ->
-                                    run(minecraftServer, "scoreboard objectives remove kills"));
+                    this.type(SHOW_SCOREBOARD);
                     this.context.waitFor(_ -> !hasMadeRoom(), TIMEOUT_TICKS);
-                    this.stroll();
                 });
     }
 
-    private static void showScoreboard(final MinecraftServer server) {
+    /** It exists, but nobody sees it yet. */
+    private static void prepareScoreboard(final MinecraftServer server) {
         run(server, "scoreboard objectives add kills dummy \"Kills\"");
         for (int player = 0; player < SCORES; player++) {
             run(
@@ -303,7 +312,6 @@ public final class HudRendererLibShowcase {
                     "scoreboard players set Player_%c kills %d"
                             .formatted((char) ('A' + player), SCORES - player));
         }
-        run(server, "scoreboard objectives setdisplay sidebar kills");
     }
 
     private static boolean hasMadeRoom() {
@@ -360,10 +368,9 @@ public final class HudRendererLibShowcase {
         ClientGameTestStages.hold(this.context, ticks);
     }
 
-    /** Reading time in which the numbers of the elements change: a few steps there and back. */
-    private void stroll() {
-        this.context.getInput().holdKeyFor(options -> options.keyUp, STEP_TICKS);
-        this.context.getInput().holdKeyFor(options -> options.keyDown, STEP_TICKS);
+    private void type(final String command) {
+        ClientGameTestStages.hold(
+                () -> ClientGameTestCommands.typeCommand(this.context, command, TYPED_TICKS));
     }
 
     private void openConfig() {
