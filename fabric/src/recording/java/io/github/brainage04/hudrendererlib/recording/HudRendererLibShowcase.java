@@ -12,19 +12,24 @@ import io.github.brainage04.hudrendererlib.keys.ModKeys;
 import io.github.brainage04.hudrendererlib.util.ConfigUtils;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestCommands;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestMouse;
+import io.github.brainage04.minecraftmodconventions.ClientGameTestPlayerActions;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestRecorder;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestServers;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestStages;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestWaits;
+import io.github.brainage04.minecraftmodconventions.InputOverlay;
 import io.github.brainage04.minecraftmodconventions.PerformanceOverlayPlacement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.Function;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerContext;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Options;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
@@ -93,6 +98,7 @@ public final class HudRendererLibShowcase {
     private static final int READ_TICKS = 16;
     private static final int HELP_TICKS = 40;
     private static final int TYPED_TICKS = 10;
+    private static final String AVOID = "Avoid Vanilla HUD";
 
     /** For the short caption and where the elements went. */
     private static final int READING_TICKS = 20;
@@ -240,6 +246,44 @@ public final class HudRendererLibShowcase {
                     this.context.getInput().pressKey(InputConstants.KEY_ESCAPE);
                     this.context.waitFor(client -> client.gui.screen() == null, TIMEOUT_TICKS);
                 });
+        this.stage(
+                "keys",
+                "Keys in the editor",
+                "Arrows move by 1, with Ctrl by 5, with Shift by 10. Space changes the anchor. Undo puts it back",
+                () -> {
+                    this.openEditor();
+                    this.mouse.click(this.centre(DemoElements.POSITION));
+                    this.press(InputConstants.KEY_RIGHT, 0, 4);
+                    this.context.getInput().holdControl();
+                    this.press(InputConstants.KEY_RIGHT, InputConstants.MOD_CONTROL, 4);
+                    this.context.getInput().releaseControl();
+                    this.context.getInput().holdShift();
+                    this.press(InputConstants.KEY_RIGHT, InputConstants.MOD_SHIFT, 4);
+                    this.context.getInput().releaseShift();
+                    this.press(InputConstants.KEY_SPACE, 0, 2);
+                    this.rest(READ_TICKS);
+                    this.mouse.clickButton("Undo & Close");
+                    this.context.waitFor(client -> client.gui.screen() == null, TIMEOUT_TICKS);
+                });
+    }
+
+    /** The way of a real key, because TestInputImpl.pressOrReleaseKey passes no modifiers on. */
+    private void press(final int key, final int modifiers, final int times) {
+        for (int press = 0; press < times; press++) {
+            this.sendKey(InputConstants.PRESS, key, modifiers);
+            this.context.waitTicks(ClientGameTestPlayerActions.VISIBLE_PRESS_TICKS);
+            this.sendKey(InputConstants.RELEASE, key, modifiers);
+            this.context.waitTicks(ClientGameTestPlayerActions.RELEASED_GAP_TICKS);
+        }
+    }
+
+    private void sendKey(final int action, final int key, final int modifiers) {
+        this.context.runOnClient(
+                client ->
+                        client.keyboardHandler.keyPress(
+                                client.getWindow().handle(),
+                                action,
+                                new KeyEvent(key, 0, modifiers)));
     }
 
     private void styles() {
@@ -304,7 +348,7 @@ public final class HudRendererLibShowcase {
                 this.context, PerformanceOverlayPlacement.TOP_LEFT);
         this.stage(
                 "game_hud.on",
-                "Avoid Vanilla HUD",
+                AVOID,
                 "The elements make room for a scoreboard",
                 () -> {
                     this.type(SHOW_SCOREBOARD + " kills");
@@ -312,7 +356,7 @@ public final class HudRendererLibShowcase {
                 });
         this.stage(
                 "game_hud.gone",
-                "Avoid Vanilla HUD",
+                AVOID,
                 "Without the scoreboard they go back to their place",
                 () -> {
                     this.type(SHOW_SCOREBOARD);
@@ -320,12 +364,30 @@ public final class HudRendererLibShowcase {
                 });
         // the captions stand where the elements of these scenes do
         ClientGameTestRecorder.keepCaptionBelow(this.context, CAPTION_BELOW_ELEMENTS);
-        this.comeAndGo(
+        this.context.runOnClient(
+                _ -> DemoElements.stackAtTop(HudRendererLib.DEFAULT_SCREEN_MARGIN));
+        ClientGameTestCommands.clearChat(this.context);
+        this.stage(
                 "game_hud.effects",
+                AVOID,
                 "The elements make room for status effects",
-                HudRendererLib.DEFAULT_SCREEN_MARGIN,
-                "effect give @s haste infinite",
-                "effect clear @s");
+                () -> {
+                    this.type("effect give @s haste infinite");
+                    this.context.waitFor(_ -> hasMadeRoom(), TIMEOUT_TICKS);
+                });
+        this.stage(
+                "effects.hidden",
+                "Show Vanilla Status Effects",
+                "Hides the game's icons, for a mod that lists the effects itself",
+                () -> {
+                    this.openConfig();
+                    this.mouse.search("Show Vanilla");
+                    this.mouse.toggle("Show Vanilla Status Effects");
+                    this.mouse.saveConfig();
+                    this.context.waitFor(_ -> !hasMadeRoom(), TIMEOUT_TICKS);
+                });
+        this.server.runOnServer(server -> run(server, "effect clear @a"));
+        this.context.runOnClient(_ -> ConfigUtils.getConfig().showVanillaStatusEffects = true);
         this.server.runOnServer(
                 server -> {
                     run(server, "bossbar add dragon \"Ender Dragon\"");
@@ -339,6 +401,38 @@ public final class HudRendererLibShowcase {
                 HIDE_BOSS_BAR + " @a",
                 HIDE_BOSS_BAR);
         ClientGameTestRecorder.keepCaptionBelow(this.context, 0);
+        this.context.runOnClient(_ -> DemoElements.standBesideHotbar());
+        ClientGameTestCommands.clearChat(this.context);
+        this.stage(
+                "game_hud.off_hand",
+                AVOID,
+                "The elements make room for the off-hand slot beside the hotbar",
+                () -> {
+                    this.click(options -> options.keySwapOffhand);
+                    this.context.waitFor(_ -> hasMadeRoom(), TIMEOUT_TICKS);
+                    this.rest(READING_TICKS);
+                    this.click(options -> options.keySwapOffhand);
+                    this.context.waitFor(_ -> !hasMadeRoom(), TIMEOUT_TICKS);
+                });
+        this.context.runOnClient(
+                _ -> {
+                    DemoElements.stackAtSubtitles();
+                    InputOverlay.setOnLeft(true);
+                });
+        this.stage(
+                "game_hud.subtitles",
+                AVOID,
+                "The elements make room for the game's subtitles",
+                () -> {
+                    this.click(options -> options.keyAttack);
+                    this.context.waitFor(_ -> hasMadeRoom(), TIMEOUT_TICKS);
+                    ClientGameTestStages.hold(
+                            () -> this.context.waitFor(_ -> !hasMadeRoom(), TIMEOUT_TICKS));
+                });
+    }
+
+    private void click(final Function<Options, KeyMapping> key) {
+        ClientGameTestPlayerActions.click(this.context, key);
     }
 
     private void comeAndGo(
@@ -351,7 +445,7 @@ public final class HudRendererLibShowcase {
         ClientGameTestCommands.clearChat(this.context);
         this.stage(
                 name,
-                "Avoid Vanilla HUD",
+                AVOID,
                 subtitle,
                 () -> {
                     this.type(show);

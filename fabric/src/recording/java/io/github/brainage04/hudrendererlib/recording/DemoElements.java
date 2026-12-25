@@ -92,6 +92,9 @@ final class DemoElements {
     /** The scoreboard hangs in the middle of the right edge. */
     private static final int STACK_AT_RIGHT_Y = -30;
 
+    /** From the right side to one margin left of the hotbar, which is 182 wide, on a GUI of 640. */
+    private static final int BESIDE_HOTBAR = 640 / 2 + 182 / 2 + 5;
+
     private DemoElements() {}
 
     /** Client thread. Every setting is the library's default afterwards. */
@@ -122,6 +125,32 @@ final class DemoElements {
         position.x = -distance;
         position.y = HudRendererLib.DEFAULT_SCREEN_MARGIN;
         settings(HELD_ITEM).link.set(position.elementName, EnumLinkSide.BELOW);
+        save();
+    }
+
+    /** Client thread. Stacks both elements where the subtitles come up. */
+    static void stackAtSubtitles() {
+        final CoreSettings position = settings(POSITION);
+        position.elementAnchor = EnumElementAnchor.BOTTOM_RIGHT;
+        position.x = -HudRendererLib.DEFAULT_SCREEN_MARGIN;
+        position.y = -HudRendererLib.DEFAULT_SCREEN_MARGIN;
+        settings(HELD_ITEM).link.set(position.elementName, EnumLinkSide.BELOW);
+        save();
+    }
+
+    /**
+     * Client thread. Takes the stack apart and puts one element where the off-hand slot comes up.
+     */
+    static void standBesideHotbar() {
+        final CoreSettings position = settings(POSITION);
+        position.elementAnchor = EnumElementAnchor.BOTTOM_RIGHT;
+        position.x = -BESIDE_HOTBAR;
+        position.y = -HudRendererLib.DEFAULT_SCREEN_MARGIN;
+        final CoreSettings heldItem = settings(HELD_ITEM);
+        heldItem.link.clear();
+        heldItem.elementAnchor = EnumElementAnchor.LEFT;
+        heldItem.x = APART_X;
+        heldItem.y = APART_Y;
         save();
     }
 

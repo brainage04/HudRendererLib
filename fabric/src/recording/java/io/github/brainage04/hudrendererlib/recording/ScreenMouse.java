@@ -8,6 +8,7 @@ import java.util.function.Function;
 import java.util.function.IntSupplier;
 import me.shedaniel.clothconfig2.api.AbstractConfigEntry;
 import me.shedaniel.clothconfig2.gui.ClothConfigScreen;
+import me.shedaniel.clothconfig2.gui.entries.BooleanListEntry;
 import me.shedaniel.clothconfig2.gui.entries.DropdownBoxEntry;
 import me.shedaniel.clothconfig2.gui.entries.IntegerSliderEntry;
 import me.shedaniel.clothconfig2.gui.entries.SubCategoryListEntry;
@@ -146,6 +147,15 @@ final class ScreenMouse {
                 });
         if (!entry.getValue().toString().equals(option)) {
             throw new AssertionError(setting + " is " + entry.getValue() + ", not " + option);
+        }
+    }
+
+    void toggle(final String setting) {
+        final BooleanListEntry entry = this.entry(BooleanListEntry.class, setting);
+        final Boolean before = entry.getValue();
+        this.clickRow(entry, ignored -> centre(widgetIn(entry, Button.class)));
+        if (before.equals(entry.getValue())) {
+            throw new AssertionError("The click did not switch " + setting);
         }
     }
 
