@@ -49,7 +49,6 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
     /** Every other sign. The editor darkens the letters of the elements, so they are not white. */
     private static final int CHAIN_COLOUR = 0xffffff;
 
-    /** All that the sign consists of. */
     private static final int CHAIN_DOTS = 37;
 
     private static final int SHADES = 256;
@@ -202,6 +201,7 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
             }
         }
         this.checkOnTop(context);
+        this.checkHidden(context);
         setScale(context, before);
         context.getInput().resizeWindow(width, height);
     }
@@ -242,6 +242,28 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
                     settings.x = x;
                     settings.y = y;
                 });
+    }
+
+    /** F1 leaves no element in the editor that a sign could be on. */
+    private void checkHidden(final ClientGameTestContext context) {
+        context.getInput().pressKey(options -> options.keyToggleGui);
+        openEditor(context, null);
+        final BufferedImage editor = picture(context, "link-hidden");
+        final int buttons =
+                context.computeOnClient(
+                        client ->
+                                ((HudElementEditor) client.gui.screen()).button1.getY()
+                                        * client.getWindow().getGuiScale());
+        context.setScreen(() -> null);
+        context.getInput().pressKey(options -> options.keyToggleGui);
+        for (int y = 0; y < buttons; y++) {
+            for (int x = 0; x < editor.getWidth(); x++) {
+                if ((editor.getRGB(x, y) & 0xFFFFFF) == CHAIN_COLOUR) {
+                    this.faults.add("With F1, there is a sign at %d,%d".formatted(x, y));
+                    return;
+                }
+            }
+        }
     }
 
     private static void setScale(final ClientGameTestContext context, final int scale) {

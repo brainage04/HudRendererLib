@@ -634,12 +634,11 @@ public class HudElementEditor extends Screen {
                     Math.min(
                             HudRenderer.boxPadding(node.settings()),
                             HudRenderer.boxPadding(other.settings()));
-            if (space >= CHAIN_SPACE) {
-                this.drawChain(
-                        context,
-                        element,
-                        CORE_SETTINGS_ELEMENTS.get(other.settings().elementId),
-                        node.column() == other.column());
+            final CoreSettingsElement linked =
+                    CORE_SETTINGS_ELEMENTS.get(other.settings().elementId);
+            // with F1, elements that have a place in the layout have no box
+            if (space >= CHAIN_SPACE && hasBox(element) && hasBox(linked)) {
+                this.drawChain(context, element, linked, node.column() == other.column());
             }
         }
     }
@@ -744,6 +743,11 @@ public class HudElementEditor extends Screen {
             }
         }
         context.pose().popMatrix();
+    }
+
+    private static boolean hasBox(final CoreSettingsElement element) {
+        final ElementCorners corners = element.corners;
+        return corners.right > corners.left && corners.bottom > corners.top;
     }
 
     private boolean isPointedAt(final CoreSettingsElement element) {
