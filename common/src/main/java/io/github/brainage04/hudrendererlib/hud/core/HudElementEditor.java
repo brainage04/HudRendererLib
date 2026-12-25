@@ -50,15 +50,20 @@ public class HudElementEditor extends Screen {
     private static final int CONTROL_STEP_MULTIPLIER = 5;
     private static final int HIGHLIGHT_COLOUR = 0x7fffffff;
     private static final int LINK_COLOUR = 0xff7fd4ff;
-    private static final int LINK_BOX_COLOUR = 0xe01b2a38;
+    private static final int QUIET_LINK_COLOUR = 0x59ffffff;
     private static final int SNAP_FILL_COLOUR = 0x307fd4ff;
 
-    /** The sign of a link: half its length along the edge, and half its width across it. */
-    private static final int CHAIN_BOX_REACH = 7;
+    /** The sign of a link: two links of a chain, along the edge between the elements. */
+    private static final String[] CHAIN = {
+        ".#####...#####.",
+        "#.....#.#.....#",
+        "#...#######...#",
+        "#.....#.#.....#",
+        ".#####...#####.",
+    };
 
-    private static final int CHAIN_BOX_SIDE = 3;
-    private static final int CHAIN_REACH = 5;
-    private static final int CHAIN_SIDE = 2;
+    /** What half the chain and the tail of a letter like g take of an element's padding. */
+    private static final int CHAIN_SPACE = 4;
 
     /** How close to an edge a dragged element has to be to snap to it. */
     private static final int SNAP_DISTANCE = 6;
@@ -619,22 +624,12 @@ public class HudElementEditor extends Screen {
                     Math.min(
                             HudRenderer.boxPadding(node.settings()),
                             HudRenderer.boxPadding(other.settings()));
-            // the tail of a letter like g takes one row of it
-            if (space <= CHAIN_BOX_SIDE) {
-                continue;
-            }
-            if (node.column() == other.column()) {
-                drawChainAcross(
+            if (space >= CHAIN_SPACE) {
+                this.drawChain(
                         context,
-                        (node.left() + node.right()) / 2,
-                        Math.max(node.top(), other.top()));
-            } else {
-                drawChainUpright(
-                        context,
-                        Math.max(node.left(), other.left()),
-                        (Math.max(node.top(), other.top())
-                                        + Math.min(node.bottom(), other.bottom()))
-                                / 2);
+                        element,
+                        CORE_SETTINGS_ELEMENTS.get(other.settings().elementId),
+                        node.column() == other.column());
             }
         }
         final CoreSettingsElement selected = CORE_SETTINGS_ELEMENTS.get(this.selectedElementIndex);
@@ -702,32 +697,54 @@ public class HudElementEditor extends Screen {
     }
 
     /**
-     * Two links of a chain in a small box along the edge between an upper and a lower element, in
-     * the space that both keep free of text. There is none where that space is too narrow for it.
+     * On the middle of the smaller element, between the boxes that both draw. In pixels of the
+     * screen, because that middle can be between two pixels of the GUI.
      */
-    private static void drawChainAcross(
-            final GuiGraphicsExtractor context, final int x, final int y) {
-        context.fill(
-                x - CHAIN_BOX_REACH,
-                y - CHAIN_BOX_SIDE,
-                x + CHAIN_BOX_REACH,
-                y + CHAIN_BOX_SIDE,
-                LINK_BOX_COLOUR);
-        outline(context, x - CHAIN_REACH, y - CHAIN_SIDE, x + 1, y + CHAIN_SIDE);
-        outline(context, x - 1, y - CHAIN_SIDE, x + CHAIN_REACH, y + CHAIN_SIDE);
+    private void drawChain(
+            final GuiGraphicsExtractor context,
+            final CoreSettingsElement first,
+            final CoreSettingsElement second,
+            final boolean isAcross) {
+        final ElementCorners a = first.corners;
+        final ElementCorners b = second.corners;
+        final int scale = Minecraft.getInstance().getWindow().getGuiScale();
+        final int dot = (scale + 1) / 2;
+        final int middleX;
+        final int middleY;
+        if (isAcross) {
+            final ElementCorners smaller = a.right - a.left <= b.right - b.left ? a : b;
+            middleX = smaller.left + smaller.right;
+            middleY = Math.max(a.top, b.top) + Math.min(a.bottom, b.bottom);
+        } else {
+            final ElementCorners smaller = a.bottom - a.top <= b.bottom - b.top ? a : b;
+            middleX = Math.max(a.left, b.left) + Math.min(a.right, b.right);
+            middleY = smaller.top + smaller.bottom;
+        }
+        final int length = CHAIN[0].length() * dot;
+        final int thickness = CHAIN.length * dot;
+        final int left = (middleX * scale - (isAcross ? length : thickness)) / 2;
+        final int top = (middleY * scale - (isAcross ? thickness : length)) / 2;
+        final int colour =
+                this.isPointedAt(first) || this.isPointedAt(second)
+                        ? LINK_COLOUR
+                        : QUIET_LINK_COLOUR;
+        context.pose().pushMatrix();
+        context.pose().scale(1.0F / scale);
+        for (int row = 0; row < CHAIN.length; row++) {
+            for (int column = 0; column < CHAIN[row].length(); column++) {
+                if (CHAIN[row].charAt(column) == '#') {
+                    final int x = left + (isAcross ? column : row) * dot;
+                    final int y = top + (isAcross ? row : column) * dot;
+                    context.fill(x, y, x + dot, y + dot, colour);
+                }
+            }
+        }
+        context.pose().popMatrix();
     }
 
-    /** The same between two elements beside each other. */
-    private static void drawChainUpright(
-            final GuiGraphicsExtractor context, final int x, final int y) {
-        context.fill(
-                x - CHAIN_BOX_SIDE,
-                y - CHAIN_BOX_REACH,
-                x + CHAIN_BOX_SIDE,
-                y + CHAIN_BOX_REACH,
-                LINK_BOX_COLOUR);
-        outline(context, x - CHAIN_SIDE, y - CHAIN_REACH, x + CHAIN_SIDE, y + 1);
-        outline(context, x - CHAIN_SIDE, y - 1, x + CHAIN_SIDE, y + CHAIN_REACH);
+    private boolean isPointedAt(final CoreSettingsElement element) {
+        final int id = element.coreSettings.elementId;
+        return id == this.highlightedElementIndex || id == this.selectedElementIndex;
     }
 
     private static void outline(

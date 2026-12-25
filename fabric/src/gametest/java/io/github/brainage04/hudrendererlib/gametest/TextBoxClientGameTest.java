@@ -27,6 +27,8 @@ import me.shedaniel.autoconfig.annotation.Config;
 import me.shedaniel.autoconfig.serializer.GsonConfigSerializer;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 
 /**
@@ -48,10 +50,21 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
     /** Reaches both sides of its box, and has tails below the letters. */
     private static final String FULL_LINE = "WgjpqyWgjpqyW";
 
+    private static final String SHORT_LINE = "FPS: 60";
     private static final int MOST_LINES = 3;
+
+    /** At the largest one, the GUI is 480x270 pixels. */
+    private static final int MOST_SCALE = 4;
+
+    private static final int WIDTH = 1920;
+    private static final int HEIGHT = 1080;
+
+    /** How far an element draws its box away from its place. */
+    private static final int MOVED = 5;
 
     private static final Probe<ProbeConfig> PROBE = new Probe<>(ProbeConfig.class);
     private static final Probe<LinkedConfig> LINKED = new Probe<>(LinkedConfig.class);
+    private static final Probe<LastConfig> LAST = new Probe<>(LastConfig.class);
 
     private final List<String> faults = new ArrayList<>();
 
@@ -75,6 +88,9 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
                                 HudRendererLib.register(
                                         LinkedConfig.class, GsonConfigSerializer::new);
                                 HudRendererLib.registerHudElement(LINKED);
+                                HudRendererLib.register(
+                                        LastConfig.class, GsonConfigSerializer::new);
+                                HudRendererLib.registerHudElement(LAST);
                                 HudElementEditor.populateCoreSettingsElements();
                                 config.backdropOpacity = OPAQUE;
                             });
@@ -101,12 +117,15 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
                             this.checkSign(context, side, 1, 1, space >= padding);
                         }
                     }
+                    context.runOnClient(_ -> config.elementPadding = padding);
+                    this.checkMiddles(context);
                     context.runOnClient(
                             _ -> {
                                 config.backdropOpacity = opacity;
                                 config.elementPadding = padding;
                                 PROBE.settings().enabled = false;
                                 LINKED.settings().enabled = false;
+                                LAST.settings().enabled = false;
                             });
                 });
         if (!this.faults.isEmpty()) {
@@ -156,6 +175,134 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
         }
     }
 
+    private void checkMiddles(final ClientGameTestContext context) {
+        final int width = context.computeOnClient(client -> client.getWindow().getScreenWidth());
+        final int height = context.computeOnClient(client -> client.getWindow().getScreenHeight());
+        final int before = context.computeOnClient(client -> client.options.guiScale().get());
+        context.getInput().resizeWindow(WIDTH, HEIGHT);
+        for (int scale = 1; scale <= MOST_SCALE; scale++) {
+            setScale(context, scale);
+            for (EnumLinkSide side : EnumLinkSide.values()) {
+                if (side == EnumLinkSide.NONE) {
+                    continue;
+                }
+                for (boolean isSmaller : new boolean[] {false, true}) {
+                    this.checkMiddle(context, side, LINKED, isSmaller, 0);
+                    this.checkMiddle(context, side, LINKED, isSmaller, MOVED);
+                    // the one between them has nothing to show
+                    this.checkMiddle(context, side, LAST, isSmaller, 0);
+                }
+            }
+        }
+        setScale(context, before);
+        context.getInput().resizeWindow(width, height);
+    }
+
+    private static void setScale(final ClientGameTestContext context, final int scale) {
+        context.runOnClient(
+                client -> {
+                    client.options.guiScale().set(scale);
+                    client.resizeGui();
+                });
+    }
+
+    /** Measures where the editor draws the sign between the first element and this one. */
+    private void checkMiddle(
+            final ClientGameTestContext context,
+            final EnumLinkSide side,
+            final Probe<?> linked,
+            final boolean isSmaller,
+            final int moved) {
+        final List<String> small = List.of(SHORT_LINE);
+        final List<String> large = Collections.nCopies(MOST_LINES, FULL_LINE);
+        context.runOnClient(
+                _ -> {
+                    LINKED.lines = List.of();
+                    LINKED.settings().enabled = true;
+                    LINKED.settings().link.set(PROBE.settings().elementName, side);
+                    LAST.lines = List.of();
+                    LAST.settings().enabled = true;
+                    LAST.settings().link.set(LINKED.settings().elementName, side);
+                    PROBE.lines = isSmaller ? large : small;
+                    linked.lines = isSmaller ? small : large;
+                    linked.moved = moved;
+                });
+        openEditor(context, linked);
+        final BufferedImage editor = picture(context, "link-middle");
+        final int scale = context.computeOnClient(client -> client.getWindow().getGuiScale());
+        final ElementCorners a = context.computeOnClient(_ -> copy(PROBE.box()));
+        final ElementCorners b = context.computeOnClient(_ -> copy(linked.box()));
+        context.setScreen(() -> null);
+        context.runOnClient(_ -> linked.moved = 0);
+
+        int left = Integer.MAX_VALUE;
+        int top = Integer.MAX_VALUE;
+        int right = 0;
+        int bottom = 0;
+        for (int y = Math.min(a.top, b.top) * scale;
+                y < Math.max(a.bottom, b.bottom) * scale;
+                y++) {
+            for (int x = Math.min(a.left, b.left) * scale;
+                    x < Math.max(a.right, b.right) * scale;
+                    x++) {
+                if ((editor.getRGB(x, y) & 0xFFFFFF) == LINK_COLOUR) {
+                    left = Math.min(left, x);
+                    top = Math.min(top, y);
+                    right = Math.max(right, x + 1);
+                    bottom = Math.max(bottom, y + 1);
+                }
+            }
+        }
+        final boolean isAcross = side == EnumLinkSide.ABOVE || side == EnumLinkSide.BELOW;
+        final ElementCorners smaller = isSmaller ? b : a;
+        final int expectedX =
+                isAcross
+                        ? smaller.left + smaller.right
+                        : Math.max(a.left, b.left) + Math.min(a.right, b.right);
+        final int expectedY =
+                isAcross
+                        ? Math.max(a.top, b.top) + Math.min(a.bottom, b.bottom)
+                        : smaller.top + smaller.bottom;
+        final String where =
+                "scale %d, %s %s, %s one is smaller, moved by %d"
+                        .formatted(
+                                scale,
+                                linked.settings().elementName,
+                                side,
+                                isSmaller ? "this" : "the other",
+                                moved);
+        System.out.printf(
+                "[STDOUT]: link middle, %s: %d,%d, expected %d,%d (in half pixels)%n",
+                where, left + right, top + bottom, expectedX * scale, expectedY * scale);
+        // half a pixel of the screen is all that can be left over
+        if (Math.abs(left + right - expectedX * scale) > 1
+                || Math.abs(top + bottom - expectedY * scale) > 1) {
+            this.faults.add(
+                    "%s: the middle of the sign is %d,%d, not %d,%d (in half pixels)"
+                            .formatted(
+                                    where,
+                                    left + right,
+                                    top + bottom,
+                                    expectedX * scale,
+                                    expectedY * scale));
+        }
+    }
+
+    private static ElementCorners copy(final ElementCorners box) {
+        return new ElementCorners(box.left, box.top, box.right, box.bottom);
+    }
+
+    /** With this element held, which gives the sign its full colour. */
+    private static void openEditor(final ClientGameTestContext context, final Probe<?> held) {
+        context.setScreen(HudElementEditor::new);
+        context.getInput().setCursorPos(1.0, 1.0);
+        context.runOnClient(
+                client ->
+                        ((HudElementEditor) client.gui.screen()).selectedElementIndex =
+                                held.settings().elementId);
+        context.waitTicks(3);
+    }
+
     /** Compares the letters of two linked elements in the editor with those in the game. */
     private void checkSign(
             final ClientGameTestContext context,
@@ -172,9 +319,7 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
                 });
         context.waitTicks(3);
         final BufferedImage game = picture(context, "link-game");
-        context.setScreen(HudElementEditor::new);
-        context.getInput().setCursorPos(1.0, 1.0);
-        context.waitTicks(3);
+        openEditor(context, LINKED);
         final BufferedImage editor = picture(context, "link-" + side.name().toLowerCase());
         final int scale = context.computeOnClient(client -> client.getWindow().getGuiScale());
         final List<ElementCorners> boxes =
@@ -230,6 +375,7 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
             implements IBasicCoreHudElement<T> {
         private final Class<T> config;
         private List<String> lines = List.of();
+        private int moved;
 
         private Probe(final Class<T> config) {
             this.config = config;
@@ -241,6 +387,23 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
 
         private ElementCorners box() {
             return HudElementEditor.CORE_SETTINGS_ELEMENTS.get(this.settings().elementId).corners;
+        }
+
+        @Override
+        public boolean keepsOwnWidth() {
+            return true;
+        }
+
+        @Override
+        public void render(final GuiGraphicsExtractor context, final DeltaTracker tickCounter) {
+            IBasicCoreHudElement.super.render(context, tickCounter);
+            if (this.moved != 0) {
+                final ElementCorners box = this.box();
+                box.left += this.moved;
+                box.right += this.moved;
+                box.top += this.moved;
+                box.bottom += this.moved;
+            }
         }
 
         @Override
@@ -276,6 +439,22 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
     public static final class LinkedConfig implements ConfigData, ICoreSettingsContainer {
         public CoreSettings coreSettings =
                 new CoreSettings("Linked text box", false, 0, 0, EnumElementAnchor.TOP_LEFT);
+
+        @Override
+        public CoreSettings getCoreSettings() {
+            return this.coreSettings;
+        }
+
+        @Override
+        public void setCoreSettings(final CoreSettings settings) {
+            this.coreSettings = settings;
+        }
+    }
+
+    @Config(name = "hudrendererlib-last-text-box")
+    public static final class LastConfig implements ConfigData, ICoreSettingsContainer {
+        public CoreSettings coreSettings =
+                new CoreSettings("Last text box", false, 0, 0, EnumElementAnchor.TOP_LEFT);
 
         @Override
         public CoreSettings getCoreSettings() {
