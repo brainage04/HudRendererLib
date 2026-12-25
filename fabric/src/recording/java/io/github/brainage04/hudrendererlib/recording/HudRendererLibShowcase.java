@@ -375,10 +375,14 @@ public final class HudRendererLibShowcase {
                     this.type("effect give @s haste infinite");
                     this.context.waitFor(_ -> hasMadeRoom(), TIMEOUT_TICKS);
                 });
+        // at the top it would cover the name of the setting
+        ClientGameTestCommands.clearChat(this.context);
+        ClientGameTestRecorder.placePerformanceOverlay(
+                this.context, PerformanceOverlayPlacement.BOTTOM_LEFT);
         this.stage(
                 "effects.hidden",
                 "Show Vanilla Status Effects",
-                "Hides the game's icons, for a mod that lists the effects itself",
+                "Hides the game's icons, for a mod with a list of its own",
                 () -> {
                     this.openConfig();
                     this.mouse.search("Show Vanilla");
@@ -386,6 +390,8 @@ public final class HudRendererLibShowcase {
                     this.mouse.saveConfig();
                     this.context.waitFor(_ -> !hasMadeRoom(), TIMEOUT_TICKS);
                 });
+        ClientGameTestRecorder.placePerformanceOverlay(
+                this.context, PerformanceOverlayPlacement.TOP_LEFT);
         this.server.runOnServer(server -> run(server, "effect clear @a"));
         this.context.runOnClient(_ -> ConfigUtils.getConfig().showVanillaStatusEffects = true);
         this.server.runOnServer(

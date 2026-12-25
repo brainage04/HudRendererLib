@@ -92,8 +92,11 @@ final class DemoElements {
     /** The scoreboard hangs in the middle of the right edge. */
     private static final int STACK_AT_RIGHT_Y = -30;
 
-    /** From the right side to one margin left of the hotbar, which is 182 wide, on a GUI of 640. */
-    private static final int BESIDE_HOTBAR = 640 / 2 + 182 / 2 + 5;
+    /**
+     * From the right side to one margin left of the hotbar, which is 182 wide, on a GUI of 640. The
+     * frame of the first slot stands out by one pixel.
+     */
+    private static final int BESIDE_HOTBAR = 640 / 2 + 182 / 2 + 1 + 5;
 
     private DemoElements() {}
 
