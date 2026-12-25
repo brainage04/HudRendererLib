@@ -47,7 +47,6 @@ public class HudElementEditor extends Screen {
     /** Added to the game's own 3 pixels (26.3 TooltipRenderUtil.java:13-14). */
     private static final int TOOLTIP_SIDE_PADDING = 3;
 
-    private static final int PLACE_STEP = 8;
     private static final int SHIFT_STEP_MULTIPLIER = 10;
     private static final int CONTROL_STEP_MULTIPLIER = 5;
     private static final int HIGHLIGHT_COLOUR = 0x7fffffff;
@@ -613,12 +612,9 @@ public class HudElementEditor extends Screen {
                 this.font,
                 this.centred(lines),
                 (screenWidth, _, _, _, width, height) ->
-                        vacantPlace(
-                                width,
-                                height,
+                        new Vector2i(
                                 (screenWidth - width) / 2,
-                                this.button1.getY() - TOOLTIP_MARGIN - height,
-                                screenWidth),
+                                this.button1.getY() - TOOLTIP_MARGIN - height),
                 mouseX,
                 mouseY,
                 false);
@@ -841,54 +837,6 @@ public class HudElementEditor extends Screen {
             lines.add("Highlighted");
         }
         return lines;
-    }
-
-    /**
-     * The place nearest to {@code homeX}, {@code homeY}, and no lower, where a tooltip clears every
-     * shown element, or the one that covers the least of them.
-     */
-    private static Vector2i vacantPlace(
-            final int width,
-            final int height,
-            final int homeX,
-            final int homeY,
-            final int screenWidth) {
-        int bestX = homeX;
-        int bestY = homeY;
-        int bestArea = coveredArea(homeX, homeY, width, height);
-        int bestDistance = 0;
-        for (int y = homeY; y >= TOOLTIP_MARGIN && bestArea + bestDistance > 0; y -= PLACE_STEP) {
-            for (int x = TOOLTIP_MARGIN;
-                    x + width + TOOLTIP_MARGIN <= screenWidth;
-                    x += PLACE_STEP) {
-                final int area = coveredArea(x, y, width, height);
-                final int distance = Math.abs(x - homeX) + homeY - y;
-                if (area < bestArea || area == bestArea && distance < bestDistance) {
-                    bestX = x;
-                    bestY = y;
-                    bestArea = area;
-                    bestDistance = distance;
-                }
-            }
-        }
-        return new Vector2i(bestX, bestY);
-    }
-
-    private static int coveredArea(final int x, final int y, final int width, final int height) {
-        int area = 0;
-        for (CoreSettingsElement element : CORE_SETTINGS_ELEMENTS.values()) {
-            final ElementCorners corners = element.corners;
-            if (element.coreSettings.enabled) {
-                final int coveredWidth =
-                        Math.min(x + width + TOOLTIP_MARGIN, corners.right)
-                                - Math.max(x - TOOLTIP_MARGIN, corners.left);
-                final int coveredHeight =
-                        Math.min(y + height + TOOLTIP_MARGIN, corners.bottom)
-                                - Math.max(y - TOOLTIP_MARGIN, corners.top);
-                area += Math.max(0, coveredWidth) * Math.max(0, coveredHeight);
-            }
-        }
-        return area;
     }
 
     @Override
