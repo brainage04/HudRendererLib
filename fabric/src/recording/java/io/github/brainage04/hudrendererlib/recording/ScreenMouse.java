@@ -19,11 +19,13 @@ import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.events.ContainerEventHandler;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.world.phys.Vec2;
 
 @SuppressWarnings("UnstableApiUsage") // Fabric's GameTest API is marked unstable
 final class ScreenMouse {
     private static final int OPEN_TICKS = 2;
+    private static final int SHORTCUT_TICKS = 3;
     private static final int SCREEN_TIMEOUT_TICKS = 60;
     private static final int MAX_WHEEL_TURNS = 40;
     private static final double WHEEL_NOTCHES = 3.0D;
@@ -129,23 +131,32 @@ final class ScreenMouse {
                 });
     }
 
-    /** Writes the name of an option into a setting that lists its options. */
+    /** Pastes the name of an option over the old one, because a half typed name shows an error. */
     void choose(final String setting, final String option, final String... categories) {
         final DropdownBoxEntry<?> entry = this.entry(DropdownBoxEntry.class, setting, categories);
-        final int before = entry.getValue().toString().length();
         this.clickRow(entry, ignored -> fieldCentre(entry));
         ClientGameTestStages.hold(
                 () -> {
-                    this.context.getInput().pressKey(InputConstants.KEY_END);
-                    for (int letter = 0; letter < before; letter++) {
-                        this.context.getInput().pressKey(InputConstants.KEY_BACKSPACE);
-                    }
-                    this.context.getInput().typeChars(option);
+                    this.context.runOnClient(client -> client.keyboardHandler.setClipboard(option));
+                    this.context.getInput().holdControl();
+                    this.pressWithControl(InputConstants.KEY_A, 'a');
+                    this.pressWithControl(InputConstants.KEY_V, 'v');
+                    this.context.getInput().releaseControl();
                     this.context.waitTicks(OPEN_TICKS);
                 });
         if (!entry.getValue().toString().equals(option)) {
             throw new AssertionError(setting + " is " + entry.getValue() + ", not " + option);
         }
+    }
+
+    /** TestInputImpl.pressOrReleaseKey passes no modifiers on, so the screen gets them here. */
+    private void pressWithControl(final int key, final char letter) {
+        this.context.getInput().holdKeyFor(key, SHORTCUT_TICKS);
+        this.context.runOnClient(
+                client ->
+                        client.gui
+                                .screen()
+                                .keyPressed(new KeyEvent(key, letter, InputConstants.MOD_CONTROL)));
     }
 
     /** Drags the slider of a setting to a share of its width. */
