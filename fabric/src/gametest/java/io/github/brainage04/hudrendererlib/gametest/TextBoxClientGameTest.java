@@ -214,16 +214,28 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
         final int x = settings.x;
         final int y = settings.y;
         openEditor(context, null);
+        final ElementCorners button =
+                context.computeOnClient(
+                        client -> {
+                            final var help = ((HudElementEditor) client.gui.screen()).helpButton;
+                            return new ElementCorners(
+                                    help.getX(), help.getY(), help.getRight(), help.getBottom());
+                        });
+        // closing the editor puts back what changed while it was open
+        context.setScreen(() -> null);
+        final int middle = (button.top + button.bottom) / 2;
         context.runOnClient(
                 client -> {
-                    final var help = ((HudElementEditor) client.gui.screen()).helpButton;
-                    final ElementCorners box = PROBE.box();
                     config.avoidVanillaHud = false;
-                    settings.x += (help.getX() + help.getRight() - box.left - box.right) / 2;
-                    settings.y += (help.getY() + help.getBottom()) / 2 - box.bottom;
+                    settings.x = button.left;
+                    settings.y =
+                            middle - HudRenderer.textBoxHeight(client.font, MOST_LINES, settings);
                 });
-        context.setScreen(() -> null);
-        this.checkMiddle(context, EnumLinkSide.BELOW, LINKED, false, 0);
+        this.checkMiddle(context, EnumLinkSide.BELOW, LINKED, true, 0);
+        final ElementCorners upper = context.computeOnClient(_ -> copy(PROBE.box()));
+        if (upper.bottom != middle || upper.left != button.left) {
+            this.faults.add("The sign was not on the button when its draw order was tested");
+        }
         context.runOnClient(
                 _ -> {
                     config.avoidVanillaHud = isAvoiding;
