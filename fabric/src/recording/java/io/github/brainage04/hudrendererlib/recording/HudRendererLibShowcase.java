@@ -93,6 +93,18 @@ public final class HudRendererLibShowcase {
     private static final int READ_TICKS = 16;
     private static final int HELP_TICKS = 40;
     private static final int TYPED_TICKS = 10;
+
+    /** For the short caption and where the elements went. */
+    private static final int READING_TICKS = 20;
+
+    private static final String HIDE_BOSS_BAR = "bossbar set dragon players";
+
+    /** The elements reach this far down after they made room, in pixels of the GUI. */
+    private static final int CAPTION_BELOW_ELEMENTS = 150;
+
+    /** From the right side, so that the stopwatch at the top centre covers no element. */
+    private static final int BESIDE_THE_STOPWATCH = 175;
+
     private static final Vec2 STACK_MOVE = new Vec2(70.0F, 8.0F);
 
     /** Down by more than HudElementEditor.SNAP_DISTANCE, or it would link again. */
@@ -304,6 +316,43 @@ public final class HudRendererLibShowcase {
                 "Without the scoreboard they go back to their place",
                 () -> {
                     this.type(SHOW_SCOREBOARD);
+                    this.context.waitFor(_ -> !hasMadeRoom(), TIMEOUT_TICKS);
+                });
+        // the captions stand where the elements of these scenes do
+        ClientGameTestRecorder.keepCaptionBelow(this.context, CAPTION_BELOW_ELEMENTS);
+        this.comeAndGo(
+                "game_hud.effects",
+                "And for status effects",
+                HudRendererLib.DEFAULT_SCREEN_MARGIN,
+                "effect give @s haste infinite",
+                "effect clear @s");
+        this.server.runOnServer(server -> run(server, "bossbar add dragon \"Ender Dragon\""));
+        this.comeAndGo(
+                "game_hud.boss_bar",
+                "And for a boss bar",
+                BESIDE_THE_STOPWATCH,
+                HIDE_BOSS_BAR + " @a",
+                HIDE_BOSS_BAR);
+        ClientGameTestRecorder.keepCaptionBelow(this.context, 0);
+    }
+
+    private void comeAndGo(
+            final String name,
+            final String subtitle,
+            final int distance,
+            final String show,
+            final String hide) {
+        this.context.runOnClient(_ -> DemoElements.stackAtTop(distance));
+        ClientGameTestCommands.clearChat(this.context);
+        this.stage(
+                name,
+                "Avoid Vanilla HUD",
+                subtitle,
+                () -> {
+                    this.type(show);
+                    this.context.waitFor(_ -> hasMadeRoom(), TIMEOUT_TICKS);
+                    this.rest(READING_TICKS);
+                    this.type(hide);
                     this.context.waitFor(_ -> !hasMadeRoom(), TIMEOUT_TICKS);
                 });
     }

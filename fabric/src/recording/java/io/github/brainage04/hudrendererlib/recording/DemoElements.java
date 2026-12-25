@@ -115,6 +115,16 @@ final class DemoElements {
         save();
     }
 
+    /** Client thread. Stacks both elements at the top, this far from the right side. */
+    static void stackAtTop(final int distance) {
+        final CoreSettings position = settings(POSITION);
+        position.elementAnchor = EnumElementAnchor.TOP_RIGHT;
+        position.x = -distance;
+        position.y = HudRendererLib.DEFAULT_SCREEN_MARGIN;
+        settings(HELD_ITEM).link.set(position.elementName, EnumLinkSide.BELOW);
+        save();
+    }
+
     static CoreSettings settings(final IBasicCoreHudElement<Settings> element) {
         return element.getElementConfig().getCoreSettings();
     }
