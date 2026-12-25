@@ -52,7 +52,10 @@ public final class HudRendererLibShowcase {
     private static final Identifier FRAME_COUNTER =
             Identifier.fromNamespaceAndPath("hudrendererlib", "film_frame_counter");
 
-    /** The flat test world's grass layer (its feet level is one above). */
+    /**
+     * The grass of the flat world (FlatLevelGeneratorSettings.java:215-217 in 26.3). The scenery has
+     * its places in numbers, so buildScenery checks this one.
+     */
     private static final int GROUND = -61;
 
     private static final Vec3 STAND = new Vec3(0.5D, GROUND + 1, 7.5D);
@@ -162,6 +165,9 @@ public final class HudRendererLibShowcase {
                                 }
                             }
                         });
+        if (!level.getBlockState(new BlockPos(0, GROUND, 0)).is(Blocks.GRASS_BLOCK)) {
+            throw new AssertionError("The flat world's grass is not at y " + GROUND);
+        }
         SCENERY.forEach(command -> run(server, command));
     }
 
