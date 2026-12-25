@@ -167,7 +167,11 @@ final class ScreenMouse {
                 client ->
                         client.gui
                                 .screen()
-                                .keyPressed(new KeyEvent(key, letter, InputQuirks.EDIT_SHORTCUT_KEY_MODIFIER)));
+                                .keyPressed(
+                                        new KeyEvent(
+                                                key,
+                                                letter,
+                                                InputQuirks.EDIT_SHORTCUT_KEY_MODIFIER)));
     }
 
     /** Drags the slider of a setting to a share of its width. */

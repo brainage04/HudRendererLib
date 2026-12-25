@@ -53,8 +53,8 @@ public final class HudRendererLibShowcase {
             Identifier.fromNamespaceAndPath("hudrendererlib", "film_frame_counter");
 
     /**
-     * The grass of the flat world (FlatLevelGeneratorSettings.java:215-217 in 26.3). The scenery has
-     * its places in numbers, so buildScenery checks this one.
+     * The grass of the flat world (FlatLevelGeneratorSettings.java:215-217 in 26.3). The scenery
+     * has its places in numbers, so buildScenery checks this one.
      */
     private static final int GROUND = -61;
 
@@ -485,7 +485,10 @@ public final class HudRendererLibShowcase {
         return position.shiftX != 0 || position.shiftY != 0;
     }
 
-    /** Between two scenes: puts the player in place and has the client build the terrain on every side, off camera. */
+    /**
+     * Between two scenes: puts the player in place and has the client build the terrain on every
+     * side, off camera.
+     */
     private void arrive(final float yaw) {
         this.server.runOnServer(
                 minecraftServer -> {
@@ -535,8 +538,7 @@ public final class HudRendererLibShowcase {
     }
 
     private void type(final String command) {
-        ClientGameTestStages.hold(
-                () -> ClientGameTestCommands.typeCommand(this.context, command));
+        ClientGameTestStages.hold(() -> ClientGameTestCommands.typeCommand(this.context, command));
     }
 
     private void openConfig() {
