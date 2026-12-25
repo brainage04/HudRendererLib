@@ -21,6 +21,7 @@ import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.events.ContainerEventHandler;
+import net.minecraft.client.input.InputQuirks;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.world.phys.Vec2;
 
@@ -166,7 +167,7 @@ final class ScreenMouse {
                 client ->
                         client.gui
                                 .screen()
-                                .keyPressed(new KeyEvent(key, letter, InputConstants.MOD_CONTROL)));
+                                .keyPressed(new KeyEvent(key, letter, InputQuirks.EDIT_SHORTCUT_KEY_MODIFIER)));
     }
 
     /** Drags the slider of a setting to a share of its width. */

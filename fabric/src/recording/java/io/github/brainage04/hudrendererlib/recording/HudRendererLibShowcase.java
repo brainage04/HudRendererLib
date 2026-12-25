@@ -99,7 +99,6 @@ public final class HudRendererLibShowcase {
     private static final int IDLE_TICKS = 5;
     private static final int READ_TICKS = 16;
     private static final int HELP_TICKS = 40;
-    private static final int TYPED_TICKS = 8;
     private static final String AVOID = "Avoid Vanilla HUD";
 
     /** For the short caption and where the elements went. */
@@ -325,19 +324,24 @@ public final class HudRendererLibShowcase {
                 "opacity.low",
                 "Backdrop Opacity",
                 "At the lowest setting the backdrop is clear",
-                () -> this.chooseOpacity(0.0F));
+                () -> this.chooseOpacity(0));
         this.stage(
                 "opacity.high",
                 "Backdrop Opacity",
                 "At the highest setting the backdrop is solid",
-                () -> this.chooseOpacity(1.0F));
+                () -> this.chooseOpacity(HudRendererLib.MAX_OPACITY_PERCENT));
     }
 
-    private void chooseOpacity(final float share) {
+    private void chooseOpacity(final int percent) {
         this.openConfig();
         this.mouse.search("Backdrop Opacity");
-        this.mouse.slide("Backdrop Opacity (%)", share);
+        this.mouse.slide(
+                "Backdrop Opacity (%)", (float) percent / HudRendererLib.MAX_OPACITY_PERCENT);
         this.mouse.saveConfig();
+        check(
+                this.context.computeOnClient(
+                        _ -> ConfigUtils.getConfig().backdropOpacity == percent),
+                "The backdrop opacity must be " + percent + " percent");
     }
 
     private void gameHud() {
@@ -481,7 +485,7 @@ public final class HudRendererLibShowcase {
         return position.shiftX != 0 || position.shiftY != 0;
     }
 
-    /** Puts the player in place, and has the client build all the terrain around before a scene. */
+    /** Between two scenes: puts the player in place and has the client build the terrain on every side, off camera. */
     private void arrive(final float yaw) {
         this.server.runOnServer(
                 minecraftServer -> {
@@ -532,7 +536,7 @@ public final class HudRendererLibShowcase {
 
     private void type(final String command) {
         ClientGameTestStages.hold(
-                () -> ClientGameTestCommands.typeCommand(this.context, command, TYPED_TICKS));
+                () -> ClientGameTestCommands.typeCommand(this.context, command));
     }
 
     private void openConfig() {
