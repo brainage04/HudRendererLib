@@ -443,14 +443,18 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
         }
 
         @Override
-        public void render(final GuiGraphicsExtractor context, final DeltaTracker tickCounter) {
-            IBasicCoreHudElement.super.render(context, tickCounter);
+        public void extractRenderState(
+                final GuiGraphicsExtractor graphics, final DeltaTracker deltaTracker) {
+            IBasicCoreHudElement.super.extractRenderState(graphics, deltaTracker);
             if (this.moved != 0) {
                 final ElementCorners box = this.box();
-                box.left += this.moved;
-                box.right += this.moved;
-                box.top += this.moved;
-                box.bottom += this.moved;
+                HudRenderer.setGrownBounds(
+                        this.settings(),
+                        new ElementCorners(
+                                box.left + this.moved,
+                                box.top + this.moved,
+                                box.right + this.moved,
+                                box.bottom + this.moved));
             }
         }
 
