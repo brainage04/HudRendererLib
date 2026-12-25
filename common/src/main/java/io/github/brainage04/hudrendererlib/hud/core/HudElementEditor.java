@@ -51,7 +51,7 @@ public class HudElementEditor extends Screen {
     private static final int SHIFT_STEP_MULTIPLIER = 10;
     private static final int CONTROL_STEP_MULTIPLIER = 5;
     private static final int HIGHLIGHT_COLOUR = 0x7fffffff;
-    private static final int LINK_COLOUR = ChainSign.LINKED_COLOUR;
+    private static final int LINK_COLOUR = 0xff7fd4ff;
     private static final int SNAP_FILL_COLOUR = 0x307fd4ff;
 
     /** What half the chain and the tail of a letter like g take of an element's padding. */
@@ -87,8 +87,8 @@ public class HudElementEditor extends Screen {
     private @Nullable Snap snap;
 
     private final ChainSign chain = new ChainSign();
-    private final ChainSign tornChain = new ChainSign();
-    private boolean isTorn;
+    private final ChainSign pulledChain = new ChainSign();
+    private boolean isPulled;
 
     /** The elements that got another neighbour at {@link #linkedMillis}. */
     private final List<LinkedLayout.Node> newlyLinked = new ArrayList<>();
@@ -424,7 +424,7 @@ public class HudElementEditor extends Screen {
     protected void init() {
         this.disableBlur();
         // it has its place in pixels of the screen
-        this.isTorn = false;
+        this.isPulled = false;
         // init() runs again on every resize and GUI scale change, so place the buttons here.
         final int textPadding = (Button.DEFAULT_HEIGHT - this.font.lineHeight + 1) / 2;
         final int textWidth =
@@ -659,19 +659,13 @@ public class HudElementEditor extends Screen {
             if (!placeChain(element, this.chain)) {
                 continue;
             }
-            final int id = element.coreSettings.elementId;
-            final int other = element.node.parent().settings().elementId;
-            final int colour =
-                    this.isPointedAt(id) || this.isPointedAt(other)
-                            ? LINK_COLOUR
-                            : ChainSign.COLOUR;
             if (this.newlyLinked.contains(element.node)) {
-                this.chain.drawLinking(context, colour, sinceLink);
+                this.chain.drawLinking(context, sinceLink);
             } else {
-                this.chain.draw(context, colour);
+                this.chain.draw(context);
             }
         }
-        this.isTorn = this.isTorn && this.tornChain.drawTorn(context, now);
+        this.isPulled = this.isPulled && this.pulledChain.drawPulled(context, now);
     }
 
     /** For the motion of the signs. */
@@ -760,10 +754,6 @@ public class HudElementEditor extends Screen {
     private static boolean hasBox(final CoreSettingsElement element) {
         final ElementCorners corners = element.corners;
         return corners.right > corners.left && corners.bottom > corners.top;
-    }
-
-    private boolean isPointedAt(final int id) {
-        return id == this.highlightedElementIndex || id == this.selectedElementIndex;
     }
 
     private static void outline(
@@ -939,15 +929,18 @@ public class HudElementEditor extends Screen {
                         && Math.abs(mouseY - this.selectedMouseY) < UNLINK_DISTANCE) {
                     return super.mouseDragged(event, deltaX, deltaY);
                 }
-                this.isTorn = placeChain(element, this.tornChain);
-                this.tornChain.tear(
-                        this.millis(), mouseX - this.selectedMouseX, mouseY - this.selectedMouseY);
+                this.isPulled = placeChain(element, this.pulledChain);
+                this.pulledChain.grab(this.millis());
                 final Map<LinkedLayout.Node, LinkedLayout.Node> before = neighbours();
                 unlink(element);
                 this.startLinking(before);
                 this.selectPosition();
             }
             this.isDragged = true;
+            if (this.isPulled) {
+                this.pulledChain.pull(
+                        this.millis(), mouseX - this.selectedMouseX, mouseY - this.selectedMouseY);
+            }
             this.updateElementPosition(
                     (int) (this.selectedMouseX - mouseX), (int) (this.selectedMouseY - mouseY));
             VanillaHud.arrange();
@@ -964,9 +957,11 @@ public class HudElementEditor extends Screen {
                     position(CORE_SETTINGS_ELEMENTS.get(this.selectedElementIndex));
             final Map<LinkedLayout.Node, LinkedLayout.Node> before = neighbours();
             link(stack, this.snap);
-            this.isTorn = false;
+            this.isPulled = false;
             this.startLinking(before);
             this.snap = null;
+        } else if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && this.isPulled) {
+            this.pulledChain.breakApart(this.millis());
         }
         return super.mouseReleased(event);
     }
