@@ -1,5 +1,6 @@
 package io.github.brainage04.hudrendererlib.recording;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import io.github.brainage04.hudrendererlib.HudRendererLib;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
 import io.github.brainage04.hudrendererlib.config.core.ElementCorners;
@@ -49,7 +50,10 @@ public final class HudRendererLibShowcase {
     /** The flat test world's grass layer (its feet level is one above). */
     private static final int GROUND = -61;
 
-    private static final Vec3 STAND = new Vec3(0.5D, GROUND + 1, 0.5D);
+    /** In the middle of a chunk, which the few steps of a scene may not leave. */
+    private static final Vec3 STAND = new Vec3(0.5D, GROUND + 1, 7.5D);
+
+    private static final int SNOW_FROM_Z = 7;
     private static final float DOWN = 22.0F;
     private static final float TO_THE_SNOW = 0.0F;
     private static final float TO_THE_GRASS = 180.0F;
@@ -66,20 +70,20 @@ public final class HudRendererLibShowcase {
                     "gamerule show_advancement_messages false",
                     // film-setting: set once, before the player joins
                     "time set noon",
-                    "place template minecraft:igloo/top -3 -60 30",
-                    "place feature minecraft:spruce -14 -60 15",
-                    "place feature minecraft:spruce -20 -60 22",
-                    "place feature minecraft:spruce -12 -60 31",
-                    "place feature minecraft:spruce 16 -60 16",
-                    "place feature minecraft:spruce 22 -60 25",
-                    "place feature minecraft:spruce 13 -60 33",
-                    "place feature minecraft:oak -13 -60 -15",
-                    "place feature minecraft:fancy_oak -20 -60 -24",
-                    "place feature minecraft:birch -10 -60 -30",
-                    "place feature minecraft:oak 2 -60 -34",
-                    "place feature minecraft:oak 14 -60 -16",
-                    "place feature minecraft:birch 21 -60 -25",
-                    "place feature minecraft:fancy_oak 12 -60 -33");
+                    "place template minecraft:igloo/top -3 -60 37",
+                    "place feature minecraft:spruce -14 -60 22",
+                    "place feature minecraft:spruce -20 -60 29",
+                    "place feature minecraft:spruce -12 -60 38",
+                    "place feature minecraft:spruce 16 -60 23",
+                    "place feature minecraft:spruce 22 -60 32",
+                    "place feature minecraft:spruce 13 -60 40",
+                    "place feature minecraft:oak -13 -60 -8",
+                    "place feature minecraft:fancy_oak -20 -60 -17",
+                    "place feature minecraft:birch -10 -60 -23",
+                    "place feature minecraft:oak 2 -60 -27",
+                    "place feature minecraft:oak 14 -60 -9",
+                    "place feature minecraft:birch 21 -60 -18",
+                    "place feature minecraft:fancy_oak 12 -60 -26");
 
     private static final int SCORES = 4;
     private static final int LOAD_TIMEOUT_TICKS = 2400;
@@ -88,7 +92,7 @@ public final class HudRendererLibShowcase {
     private static final int READ_TICKS = 16;
     private static final int HELP_TICKS = 40;
     private static final int STEP_TICKS = 13;
-    private static final Vec2 STACK_MOVE = new Vec2(70.0F, -15.0F);
+    private static final Vec2 STACK_MOVE = new Vec2(70.0F, 8.0F);
     private static final Vec2 UNLINK_MOVE = new Vec2(125.0F, 5.0F);
 
     private static int drawnFrames;
@@ -132,7 +136,7 @@ public final class HudRendererLibShowcase {
                                     BlockPos.betweenClosed(
                                             chunk.getBlockAt(0, GROUND, 0),
                                             chunk.getBlockAt(15, GROUND, 15))) {
-                                if (ground.getZ() >= 0) {
+                                if (ground.getZ() >= SNOW_FROM_Z) {
                                     level.setBlockAndUpdate(
                                             ground, Blocks.SNOW_BLOCK.defaultBlockState());
                                 }
@@ -209,7 +213,8 @@ public final class HudRendererLibShowcase {
                     this.openEditor();
                     this.mouse.pointAtButton("Help");
                     this.rest(HELP_TICKS);
-                    this.closeEditor();
+                    this.context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+                    this.context.waitFor(client -> client.gui.screen() == null, TIMEOUT_TICKS);
                 });
     }
 
