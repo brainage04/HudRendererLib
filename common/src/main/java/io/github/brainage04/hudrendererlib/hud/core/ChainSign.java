@@ -23,7 +23,7 @@ final class ChainSign {
     private static final float FADE_MILLIS = 300.0F;
     private static final float MILLIS_PER_SECOND = 1000.0F;
 
-    /** A link seen from the front, and from its side. */
+    /** A link seen from the front. From its side it is one dot high. */
     private static final int LINK_LENGTH = 7;
 
     private static final int LINK_HEIGHT = 5;
@@ -93,6 +93,10 @@ final class ChainSign {
     private static final float LEAST_REACH = 0.5F;
     private static final float SPARK_DECAY = 220.0F;
     private static final float SPARK_SIZE = 0.8F;
+    private static final float SPARK_SHRINKING = 2.0F;
+
+    /** A spark fades in the second half of its life. */
+    private static final float SPARK_FADE = 2.0F;
 
     /** Different numbers from {@link #noise} for the way, the life and the reach of a spark. */
     private static final int LIFE_NOISE = 20;
@@ -123,6 +127,7 @@ final class ChainSign {
     private float pullX;
 
     private float pullY;
+    private long grabMillis;
     private boolean isBroken;
     private long breakMillis;
 
@@ -156,7 +161,7 @@ final class ChainSign {
         context.pose().popMatrix();
     }
 
-    /** The chain comes from the upper or left element, and bites into the other one. */
+    /** The chain comes from the upper or right element, and bites into the other one. */
     void drawLinking(final GuiGraphicsExtractor context, final long millis) {
         final float sinceHit = millis - THROW_MILLIS;
         this.begin(context);
@@ -190,6 +195,11 @@ final class ChainSign {
                         * decay(millis, SWING_DECAY)
                         * Mth.cos(millis * Mth.TWO_PI / SWING_MILLIS);
         final float angle = this.axis() + turn;
+        final float hitX = this.isAcross ? 0.0F : -THROW_REACH;
+        final float hitY = this.isAcross ? THROW_REACH : 0.0F;
+        drawFlash(context, hitX, hitY, millis, HIT_FLASH);
+        final float back = HIT_SPARK_SPEED * millis / MILLIS_PER_SECOND / THROW_REACH;
+        drawSparks(context, hitX - hitX * back, hitY - hitY * back, millis, HIT_SPARK_REACH);
         final float way = millis / REEL_MILLIS;
         if (way >= 1.0F) {
             final float sinceHooked = millis - REEL_MILLIS;
@@ -202,11 +212,6 @@ final class ChainSign {
             drawSign(context, angle, size * (1.0F - jolt), size * (1.0F + jolt));
             return;
         }
-        final float hitX = this.isAcross ? 0.0F : -THROW_REACH;
-        final float hitY = this.isAcross ? THROW_REACH : 0.0F;
-        drawFlash(context, hitX, hitY, millis, HIT_FLASH);
-        final float back = HIT_SPARK_SPEED * millis / MILLIS_PER_SECOND / THROW_REACH;
-        drawSparks(context, hitX - hitX * back, hitY - hitY * back, millis, HIT_SPARK_REACH);
         final float reach = Mth.lerp(way * way, THROW_REACH, SPACING);
         final float endX = Mth.cos(angle) * reach;
         final float endY = Mth.sin(angle) * reach;
@@ -222,7 +227,8 @@ final class ChainSign {
     }
 
     /** A drag takes hold of the chain at the place of the last {@link #place}. */
-    void grab() {
+    void grab(final long now) {
+        this.grabMillis = now;
         this.isBroken = false;
         this.pullX = 0.0F;
         this.pullY = 0.0F;
@@ -274,7 +280,7 @@ final class ChainSign {
                     startY,
                     endX,
                     endY,
-                    HUM * tension * tension * Mth.sin(now * HUM_SPEED),
+                    HUM * tension * tension * Mth.sin((now - this.grabMillis) * HUM_SPEED),
                     Mth.lerp(Math.min(1.0F, tension * GROWTH), 1.0F, LONG_CHAIN_SIZE));
         }
         context.pose().popMatrix();
@@ -493,14 +499,14 @@ final class ChainSign {
             final float angle = Mth.TWO_PI * (spark + SPARK_SPREAD * noise(spark)) / SPARKS;
             final float distance =
                     reach * way * (LEAST_REACH + SPARK_SPREAD * noise(spark + REACH_NOISE));
-            final float size = SPARK_SIZE + 2.0F * rest;
+            final float size = SPARK_SIZE + SPARK_SHRINKING * rest;
             fillAround(
                     context,
                     x + Mth.cos(angle) * distance,
                     y + Mth.sin(angle) * distance + drop,
                     size,
                     size,
-                    Math.min(1.0F, 2.0F * rest));
+                    Math.min(1.0F, SPARK_FADE * rest));
         }
     }
 

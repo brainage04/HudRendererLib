@@ -930,7 +930,7 @@ public class HudElementEditor extends Screen {
                     return super.mouseDragged(event, deltaX, deltaY);
                 }
                 this.isPulled = placeChain(element, this.pulledChain);
-                this.pulledChain.grab();
+                this.pulledChain.grab(this.millis());
                 final Map<LinkedLayout.Node, LinkedLayout.Node> before = neighbours();
                 unlink(element);
                 this.startLinking(before);
@@ -960,7 +960,7 @@ public class HudElementEditor extends Screen {
             this.isPulled = false;
             this.startLinking(before);
             this.snap = null;
-        } else if (this.isPulled) {
+        } else if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && this.isPulled) {
             this.pulledChain.breakApart(this.millis());
         }
         return super.mouseReleased(event);

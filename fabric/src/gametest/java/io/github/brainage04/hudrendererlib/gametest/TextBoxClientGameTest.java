@@ -479,9 +479,13 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
                         .formatted(renewed.dots, thrown.dots));
         clock.addAndGet(OVER);
 
-        // let go before it breaks by itself
         grab(context, LAST);
         drag(context, LAST, LONG_PULL);
+        // only the button that drags the element lets go of it
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+        final Sign held = sign(context, clock, OVER, "held", column, lowerEdge, reach);
+        this.expect(held.dots > 0, "Another mouse button breaks the chain");
+        // let go before it breaks by itself
         drop(context);
         clock.addAndGet(OVER);
         context.waitTicks(2);
