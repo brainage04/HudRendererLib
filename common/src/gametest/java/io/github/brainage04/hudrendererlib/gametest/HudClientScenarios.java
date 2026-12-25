@@ -92,6 +92,7 @@ import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.ScoreHolder;
 import net.minecraft.world.scores.criteria.ObjectiveCriteria;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Vector2ic;
 
 public final class HudClientScenarios {
     public interface IDriver {
@@ -680,7 +681,10 @@ public final class HudClientScenarios {
                 });
     }
 
-    /** Checks the lines and the box around them that the editor hands to the game's tooltip. */
+    /**
+     * Checks the lines and the box around them that the editor hands to the game's tooltip. The box
+     * stands in the middle above the buttons, also over an element.
+     */
     private static void checkCentred(
             final Minecraft client,
             final HudElementEditor editor,
@@ -689,6 +693,13 @@ public final class HudClientScenarios {
             final int mouseX,
             final int mouseY) {
         final List<FormattedCharSequence> rows = new ArrayList<>();
+        final int width = 100;
+        final int height = 60;
+        final int left = (editor.width - width) / 2;
+        final int bottom = editor.button1.getY() - 6;
+        final CoreSettings covered = TEXT.getElementConfig().getCoreSettings();
+        HudElementEditor.CORE_SETTINGS_ELEMENTS.get(covered.elementId).corners =
+                new ElementCorners(left, bottom - height, left + width, bottom);
         final GuiGraphicsExtractor graphics =
                 new GuiGraphicsExtractor(client, new GuiRenderState(), mouseX, mouseY) {
                     @Override
@@ -700,6 +711,14 @@ public final class HudClientScenarios {
                             final int y,
                             final boolean replaceExisting) {
                         rows.addAll(tooltip);
+                        final Vector2ic place =
+                                positioner.positionTooltip(
+                                        editor.width, editor.height, x, y, width, height);
+                        check(
+                                place.x() == left && place.y() == bottom - height,
+                                "The editor's %s must stand in the middle above the buttons, at %d,%d, got %d,%d"
+                                        .formatted(
+                                                name, left, bottom - height, place.x(), place.y()));
                     }
                 };
         editor.extractRenderState(graphics, mouseX, mouseY, 0);
