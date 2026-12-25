@@ -50,6 +50,9 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
 
     private static final int CHAIN_DOTS = 37;
 
+    /** Around the middle of a sign at rest, in pixels of the GUI: more than half its length. */
+    private static final int SIGN_REACH = 12;
+
     /**
      * Moments of a new link, in milliseconds: the chain appears, still away from the other links,
      * is thrown, swings round, and is over.
@@ -329,27 +332,6 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
         context.setScreen(() -> null);
         context.runOnClient(_ -> linked.moved = 0);
 
-        int dots = 0;
-        int left = Integer.MAX_VALUE;
-        int top = Integer.MAX_VALUE;
-        int right = 0;
-        int bottom = 0;
-        for (int y = Math.min(a.top, b.top) * scale;
-                y < Math.max(a.bottom, b.bottom) * scale;
-                y++) {
-            for (int x = Math.min(a.left, b.left) * scale;
-                    x < Math.max(a.right, b.right) * scale;
-                    x++) {
-                if ((isInside(a, x, y, scale) || isInside(b, x, y, scale))
-                        && (editor.getRGB(x, y) & 0xFFFFFF) == CHAIN_COLOUR) {
-                    dots++;
-                    left = Math.min(left, x);
-                    top = Math.min(top, y);
-                    right = Math.max(right, x + 1);
-                    bottom = Math.max(bottom, y + 1);
-                }
-            }
-        }
         final boolean isAcross = side == EnumLinkSide.ABOVE || side == EnumLinkSide.BELOW;
         final ElementCorners smaller = isSmaller ? b : a;
         final int expectedX =
@@ -360,6 +342,26 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
                 isAcross
                         ? Math.max(a.top, b.top) + Math.min(a.bottom, b.bottom)
                         : smaller.top + smaller.bottom;
+        // the tooltip and the buttons have white text too
+        final int middleX = expectedX * scale / 2;
+        final int middleY = expectedY * scale / 2;
+        final int reach = SIGN_REACH * scale;
+        int dots = 0;
+        int left = Integer.MAX_VALUE;
+        int top = Integer.MAX_VALUE;
+        int right = 0;
+        int bottom = 0;
+        for (int y = middleY - reach; y < middleY + reach; y++) {
+            for (int x = middleX - reach; x < middleX + reach; x++) {
+                if ((editor.getRGB(x, y) & 0xFFFFFF) == CHAIN_COLOUR) {
+                    dots++;
+                    left = Math.min(left, x);
+                    top = Math.min(top, y);
+                    right = Math.max(right, x + 1);
+                    bottom = Math.max(bottom, y + 1);
+                }
+            }
+        }
         final String where =
                 "scale %d, %s %s, %s one is smaller, moved by %d"
                         .formatted(
@@ -618,14 +620,6 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
     }
 
     private record Sign(int dots, int left, int top, int right, int bottom) {}
-
-    private static boolean isInside(
-            final ElementCorners box, final int x, final int y, final int scale) {
-        return x >= box.left * scale
-                && x < box.right * scale
-                && y >= box.top * scale
-                && y < box.bottom * scale;
-    }
 
     private static ElementCorners copy(final ElementCorners box) {
         return new ElementCorners(box.left, box.top, box.right, box.bottom);
