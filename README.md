@@ -6,7 +6,7 @@ HudRendererLib is a client-side Fabric and NeoForge mod for Minecraft 26.3 that 
 
 - Text-only and custom HUD elements, with configurable positions and anchors
 - A HUD Element Editor for selecting and dragging elements registered by other mods
-- Shared padding, text colour, text style (shadow, outline or backdrop), width, number spacing and text alignment settings, with per-element overrides
+- Shared padding, text color, text style (shadow, outline or backdrop), width, number spacing and text alignment settings, with per-element overrides
 - Vanilla HUD layer anchors on both loaders
 - Elements move out of the way of the game's status effects, boss bars, scoreboard and subtitles while those are showing
 - Elements on a vanilla layer hide with F1 and draw only when the game draws that layer (e.g. `HEALTH_BAR` only in survival and adventure mode), except `SLEEP`, which always draws, and `SUBTITLES`, which draws under F1 while an in-game screen is open
@@ -28,7 +28,7 @@ HudRendererLib is a client-side Fabric and NeoForge mod for Minecraft 26.3 that 
 
 ## Config
 
-The config editor controls the screen margin, element padding, maximum text width, text style, text colour and backdrop opacity.
+The config editor controls the screen margin, element padding, maximum text width, text style, text color and backdrop opacity.
 
 Number Spacing keeps an element as wide as its longest numbers need, with empty space or with leading zeros. Text Alignment puts the name and the value of each line at both edges of the element, or together on one side. Automatic is both edges for lists of names and values, and otherwise the side of the screen that the element is anchored to. Both can also be set for one element.
 

@@ -364,7 +364,7 @@ public final class HudClientScenarios {
         check(
                 Math.abs(help.getX() + help.getWidth() / 2 - editor.width / 2) <= 1
                         && help.getBottom() == editor.height - 20,
-                "The editor buttons must be centred above the hotbar");
+                "The editor buttons must be centered above the hotbar");
     }
 
     private static MouseButtonEvent mouse(final double x, final double y) {
@@ -742,7 +742,7 @@ public final class HudClientScenarios {
             widths.add(client.font.width(row));
             check(
                     sides[0] >= EDITOR_SIDE_PADDING && Math.abs(sides[0] - sides[1]) <= 1,
-                    "The editor's %s must be centred, \"%s\" has %d and %d pixels beside it"
+                    "The editor's %s must be centered, \"%s\" has %d and %d pixels beside it"
                             .formatted(name, text, sides[0], sides[1]));
         }
         check(
@@ -902,7 +902,7 @@ public final class HudClientScenarios {
                                             && before
                                                     == (width - client.font.width("X: " + value))
                                                             / 2,
-                                    "Center must keep the width of %s and centre %s in it"
+                                    "Center must keep the width of %s and center %s in it"
                                             .formatted(widest, value));
                         }
                     }

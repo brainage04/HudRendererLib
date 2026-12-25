@@ -15,7 +15,7 @@
   "text.autoconfig.hudrendererlib.option.showVanillaStatusEffects.@Tooltip": "Show the game's status effect icons in the top right of the screen.",
   "text.autoconfig.hudrendererlib.option.textAlignment": "Text Alignment",
   "text.autoconfig.hudrendererlib.option.textAlignment.@Tooltip": "Where the name and the value of a line go: to both edges, or together to one side. Automatic is both edges for lists, and otherwise the side of the screen that the element is on.",
-  "text.autoconfig.hudrendererlib.option.textColour": "Text Colour",
+  "text.autoconfig.hudrendererlib.option.textColour": "Text Color",
   "text.autoconfig.hudrendererlib.option.textStyle": "Text Style",
   "text.autoconfig.hudrendererlib.option.textStyle.@Tooltip": "What keeps text readable on a bright background. Backdrop is a box behind the element, as dark as Backdrop Opacity.",
   "text.autoconfig.hudrendererlib.title": "HudRendererLib Config Editor",
