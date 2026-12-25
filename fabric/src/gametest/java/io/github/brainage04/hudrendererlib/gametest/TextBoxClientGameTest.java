@@ -446,16 +446,18 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
         final int grabbed = context.computeOnClient(_ -> LAST.box().top);
         drag(context, LAST, DRAG);
         final Sign straining =
-                sign(context, clock, STRAINING, "strain", upper, lowerEdge, LINK_COLOUR);
+                sign(context, clock, STRAINING, "strain", upper, lowerEdge, CHAIN_COLOUR);
         final Sign kept = sign(context, clock, 0, "kept", upper, upper.bottom, CHAIN_COLOUR);
         final int dragged = context.computeOnClient(_ -> LAST.box().top);
-        sign(context, clock, FLYING - STRAINING, "fly", upper, lowerEdge, LINK_COLOUR);
+        final Sign flying =
+                sign(context, clock, FLYING - STRAINING, "fly", upper, lowerEdge, CHAIN_COLOUR);
         System.out.printf("[STDOUT]: unlinking: %s, and the other link %s%n", straining, kept);
         this.expect(
                 straining.dots == LOOSE_DOTS
                         && straining.left < rest.left
                         && straining.right > rest.right,
                 "The links are not pulled apart");
+        this.expect(flying.dots == 0, "The torn links do not fade");
         this.expect(kept.dots == CHAIN_DOTS, "Unlinking moves another link");
         this.expect(dragged == grabbed + DRAG, "The motion holds the element back");
 

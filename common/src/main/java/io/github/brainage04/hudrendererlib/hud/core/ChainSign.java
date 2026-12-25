@@ -16,13 +16,13 @@ final class ChainSign {
     static final int COLOUR = 0xffffffff;
 
     static final int LINK_MILLIS = 280;
-    static final int UNLINK_MILLIS = 260;
+    private static final int UNLINK_MILLIS = 260;
 
     /** The part of {@link #LINK_MILLIS} after which {@link Ease#outBack} first reaches its end. */
-    static final float HOOKED = 0.37F;
+    private static final float HOOKED = 0.37F;
 
     /** The part of {@link #UNLINK_MILLIS} in which the links hold against the drag. */
-    static final float SNAPPED = 0.3F;
+    private static final float SNAPPED = 0.3F;
 
     private static final String[] LINKS = {
         ".#####...#####.",
@@ -133,20 +133,21 @@ final class ChainSign {
     }
 
     /** How far each link is from its place, below 0 while they are pushed into each other. */
-    static float linkingDistance(final float time) {
+    private static float linkingDistance(final float time) {
         return APART * (1.0F - Ease.outBack(time));
     }
 
     /** White until the links hook in, then a flash of blue that fades to the colour at rest. */
-    static int linkingColour(final float time, final int colour) {
+    private static int linkingColour(final float time, final int colour) {
         if (time < HOOKED) {
             return ARGB.multiplyAlpha(COLOUR, Math.min(1.0F, time * FADE_IN));
         }
         return ARGB.srgbLerp((time - HOOKED) / (1.0F - HOOKED), LINKED_COLOUR, colour);
     }
 
-    static int tornColour(final float time) {
-        return time < SNAPPED ? LINKED_COLOUR : ARGB.multiplyAlpha(COLOUR, 1.0F - flight(time));
+    /** Not blue, because the line that offers to link the element again can be behind it. */
+    private static int tornColour(final float time) {
+        return ARGB.multiplyAlpha(COLOUR, 1.0F - flight(time));
     }
 
     private static float flight(final float time) {
