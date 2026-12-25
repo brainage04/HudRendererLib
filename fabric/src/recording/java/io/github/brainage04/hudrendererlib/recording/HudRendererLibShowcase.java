@@ -55,7 +55,6 @@ public final class HudRendererLibShowcase {
     /** The flat test world's grass layer (its feet level is one above). */
     private static final int GROUND = -61;
 
-    /** In the middle of a chunk, which the few steps of a scene may not leave. */
     private static final Vec3 STAND = new Vec3(0.5D, GROUND + 1, 7.5D);
 
     private static final int SNOW_FROM_Z = 7;

@@ -8,6 +8,7 @@ import io.github.brainage04.hudrendererlib.config.core.EnumLinkSide;
 import io.github.brainage04.hudrendererlib.config.core.HudRendererLibConfig;
 import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
 import io.github.brainage04.hudrendererlib.hud.core.HudElementEditor;
+import io.github.brainage04.hudrendererlib.hud.core.HudRenderer;
 import io.github.brainage04.hudrendererlib.hud.core.IBasicCoreHudElement;
 import io.github.brainage04.hudrendererlib.util.ConfigUtils;
 import io.github.brainage04.hudrendererlib.util.TextList;
@@ -93,10 +94,10 @@ final class DemoElements {
     private static final int STACK_AT_RIGHT_Y = -30;
 
     /**
-     * From the right side to one margin left of the hotbar, which is 182 wide, on a GUI of 640. The
-     * frame of the first slot stands out by one pixel.
+     * Half the hotbar and the pixel by which the frame of the first slot stands out, both literals
+     * in Hud.java:575-579 of 26.3.
      */
-    private static final int BESIDE_HOTBAR = 640 / 2 + 182 / 2 + 1 + 5;
+    private static final int HOTBAR_LEFT_OF_MIDDLE = 91 + 1;
 
     private DemoElements() {}
 
@@ -147,7 +148,10 @@ final class DemoElements {
     static void standBesideHotbar() {
         final CoreSettings position = settings(POSITION);
         position.elementAnchor = EnumElementAnchor.BOTTOM_RIGHT;
-        position.x = -BESIDE_HOTBAR;
+        position.x =
+                -(HudRenderer.getScaledWidth() / 2
+                        + HOTBAR_LEFT_OF_MIDDLE
+                        + HudRendererLib.DEFAULT_SCREEN_MARGIN);
         position.y = -HudRendererLib.DEFAULT_SCREEN_MARGIN;
         final CoreSettings heldItem = settings(HELD_ITEM);
         heldItem.link.clear();
