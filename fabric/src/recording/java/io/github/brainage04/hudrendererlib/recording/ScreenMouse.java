@@ -3,6 +3,7 @@ package io.github.brainage04.hudrendererlib.recording;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestMouse;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestStages;
+import io.github.brainage04.minecraftmodconventions.ClientGameTestTyping;
 import java.util.List;
 import java.util.function.Function;
 import java.util.function.IntSupplier;
@@ -124,10 +125,7 @@ final class ScreenMouse {
                 });
         ClientGameTestStages.hold(
                 () -> {
-                    for (final char letter : setting.toCharArray()) {
-                        this.context.getInput().typeChar(letter);
-                        this.context.waitTick();
-                    }
+                    ClientGameTestTyping.type(this.context, setting);
                     this.waitForFrame();
                 });
     }
@@ -136,6 +134,8 @@ final class ScreenMouse {
     void choose(final String setting, final String option, final String... categories) {
         final DropdownBoxEntry<?> entry = this.entry(DropdownBoxEntry.class, setting, categories);
         this.clickRow(entry, ignored -> fieldCentre(entry));
+        ClientGameTestStages.allowInstantText(
+                this.context, option, "Ctrl and V paste it, because half a name shows an error");
         ClientGameTestStages.hold(
                 () -> {
                     this.context.runOnClient(client -> client.keyboardHandler.setClipboard(option));
