@@ -18,7 +18,7 @@ final class ChainSign {
     static final int LINK_MILLIS = 280;
     private static final int UNLINK_MILLIS = 260;
 
-    /** The part of {@link #LINK_MILLIS} after which {@link Ease#outBack} first reaches its end. */
+    /** {@link Ease#outBack} first reaches 1 here: 1 - 1.70158 / 2.70158 (26.3 Ease.java:112). */
     private static final float HOOKED = 0.37F;
 
     /** The part of {@link #UNLINK_MILLIS} in which the links hold against the drag. */

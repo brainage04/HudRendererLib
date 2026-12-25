@@ -469,6 +469,20 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
                 again.dots == CHAIN_DOTS && again.left == rest.left && again.right == rest.right,
                 "A link that is made again while it is torn does not come to rest");
 
+        // back at once, while the torn links would still be there
+        grab(context, LAST);
+        drag(context, LAST, DRAG);
+        drag(context, LAST, 0);
+        drop(context);
+        final Sign renewed =
+                sign(context, clock, COMING, "renewed", upper, lowerEdge, CHAIN_COLOUR);
+        this.expect(
+                renewed.dots == LOOSE_DOTS
+                        && renewed.left < rest.left
+                        && renewed.right > rest.right,
+                "Torn links stay beside those of a new link");
+        clock.addAndGet(OVER);
+
         grab(context, LAST);
         drag(context, LAST, DRAG);
         clock.addAndGet(OVER);
@@ -486,6 +500,28 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
         }
         this.expect(isSame, "Something of a torn link stays");
         context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
+
+        // a stack whose dragged element has another one on top, which gets between it and the
+        // target
+        context.runOnClient(
+                _ -> {
+                    LINKED.settings().link.clear();
+                    LINKED.settings().x = PROBE.settings().x;
+                    LINKED.settings().y = PROBE.settings().y + 2 * DRAG;
+                    LAST.settings().link.set(LINKED.settings().elementName, EnumLinkSide.ABOVE);
+                });
+        context.waitTicks(2);
+        final int stackDistance = context.computeOnClient(_ -> PROBE.box().bottom - LAST.box().top);
+        grab(context, LINKED);
+        drag(context, LINKED, stackDistance);
+        drop(context);
+        final int innerEdge = context.computeOnClient(_ -> LAST.box().bottom);
+        final Sign joining =
+                sign(context, clock, COMING, "joining", upper, upper.bottom, CHAIN_COLOUR);
+        final Sign inner = sign(context, clock, 0, "inner", upper, innerEdge, LINK_COLOUR);
+        System.out.printf("[STDOUT]: a stack: %s, and inside it %s%n", joining, inner);
+        this.expect(joining.dots == LOOSE_DOTS, "The new link of a stack does not move");
+        this.expect(inner.dots == CHAIN_DOTS, "A link inside of a dropped stack moves");
         context.setScreen(() -> null);
         context.runOnClient(_ -> LINKED.settings().link.clear());
     }

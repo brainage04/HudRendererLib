@@ -15,6 +15,7 @@ import io.github.brainage04.hudrendererlib.util.NumberLines;
 import io.github.brainage04.hudrendererlib.util.TextList;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
@@ -89,12 +90,9 @@ public class HudElementEditor extends Screen {
     private final ChainSign tornChain = new ChainSign();
     private boolean isTorn;
 
-    /**
-     * The elements with a new link: the one that was dropped or dragged away, and its neighbour.
-     */
-    private int linkedElementIndex = INVALID_ID;
+    /** The elements that got another neighbour at {@link #linkedMillis}. */
+    private final List<LinkedLayout.Node> newlyLinked = new ArrayList<>();
 
-    private int neighbourElementIndex = INVALID_ID;
     private long linkedMillis;
 
     private Integer previousMenuBackgroundBlurriness;
@@ -299,11 +297,8 @@ public class HudElementEditor extends Screen {
                                 getConfig().screenMargin);
     }
 
-    /**
-     * Gives the element its own position, and its place in the stack to the next one, which is
-     * returned.
-     */
-    private static @Nullable CoreSettings unlink(final CoreSettingsElement element) {
+    /** Gives the element its own position, and its place in the stack to the next one. */
+    private static void unlink(final CoreSettingsElement element) {
         final LinkedLayout.Node node = element.node;
         final CoreSettings settings = element.coreSettings;
         final CoreSettings next =
@@ -329,7 +324,6 @@ public class HudElementEditor extends Screen {
                                 HudRenderer.getScaledHeight(),
                                 getConfig().screenMargin);
         VanillaHud.arrange();
-        return next;
     }
 
     /** The settings of the element that is linked to this side of {@code name}, or null. */
@@ -343,11 +337,8 @@ public class HudElementEditor extends Screen {
         return null;
     }
 
-    /**
-     * Links a stack to an element. One that is there already goes to the end of the stack, and is
-     * returned.
-     */
-    private static @Nullable CoreSettings link(final CoreSettings stack, final Snap snap) {
+    /** Links a stack to an element. One that is there already goes to the end of the stack. */
+    private static void link(final CoreSettings stack, final Snap snap) {
         final CoreSettings target = snap.target.settings();
         final boolean isBetween = target.link.side == snap.side.opposite();
         final EnumLinkSide side = isBetween ? target.link.side : snap.side;
@@ -364,14 +355,29 @@ public class HudElementEditor extends Screen {
         }
         stack.link.set(to, side);
         VanillaHud.arrange();
-        return next;
     }
 
-    private void startLinking(
-            final @Nullable CoreSettings linked, final @Nullable CoreSettings neighbour) {
-        this.linkedElementIndex = linked == null ? INVALID_ID : linked.elementId;
-        this.neighbourElementIndex = neighbour == null ? INVALID_ID : neighbour.elementId;
+    /** What every element hangs on, as it is drawn: without those that are hidden. */
+    private static Map<LinkedLayout.Node, LinkedLayout.Node> neighbours() {
+        final Map<LinkedLayout.Node, LinkedLayout.Node> neighbours = new IdentityHashMap<>();
+        for (CoreSettingsElement element : ELEMENTS) {
+            if (element.node.isDrawn() && element.node.isFollower()) {
+                neighbours.put(element.node, element.node.parent());
+            }
+        }
+        return neighbours;
+    }
+
+    private void startLinking(final Map<LinkedLayout.Node, LinkedLayout.Node> before) {
         this.linkedMillis = this.millis();
+        this.newlyLinked.clear();
+        neighbours()
+                .forEach(
+                        (node, other) -> {
+                            if (before.get(node) != other && before.get(other) != node) {
+                                this.newlyLinked.add(node);
+                            }
+                        });
     }
 
     /** The nearest edge of another stack within reach of the dragged one. */
@@ -647,8 +653,7 @@ public class HudElementEditor extends Screen {
         final long now = this.millis();
         final long sinceLink = now - this.linkedMillis;
         if (sinceLink >= ChainSign.LINK_MILLIS) {
-            this.linkedElementIndex = INVALID_ID;
-            this.neighbourElementIndex = INVALID_ID;
+            this.newlyLinked.clear();
         }
         for (CoreSettingsElement element : ELEMENTS) {
             if (!placeChain(element, this.chain)) {
@@ -660,7 +665,7 @@ public class HudElementEditor extends Screen {
                     this.isPointedAt(id) || this.isPointedAt(other)
                             ? LINK_COLOUR
                             : ChainSign.COLOUR;
-            if (id == this.linkedElementIndex || id == this.neighbourElementIndex) {
+            if (this.newlyLinked.contains(element.node)) {
                 this.chain.drawLinking(context, colour, sinceLink);
             } else {
                 this.chain.draw(context, colour);
@@ -937,7 +942,9 @@ public class HudElementEditor extends Screen {
                 this.isTorn = placeChain(element, this.tornChain);
                 this.tornChain.tear(
                         this.millis(), mouseX - this.selectedMouseX, mouseY - this.selectedMouseY);
-                this.startLinking(null, unlink(element));
+                final Map<LinkedLayout.Node, LinkedLayout.Node> before = neighbours();
+                unlink(element);
+                this.startLinking(before);
                 this.selectPosition();
             }
             this.isDragged = true;
@@ -955,7 +962,10 @@ public class HudElementEditor extends Screen {
         if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && this.snap != null) {
             final CoreSettings stack =
                     position(CORE_SETTINGS_ELEMENTS.get(this.selectedElementIndex));
-            this.startLinking(stack, link(stack, this.snap));
+            final Map<LinkedLayout.Node, LinkedLayout.Node> before = neighbours();
+            link(stack, this.snap);
+            this.isTorn = false;
+            this.startLinking(before);
             this.snap = null;
         }
         return super.mouseReleased(event);
