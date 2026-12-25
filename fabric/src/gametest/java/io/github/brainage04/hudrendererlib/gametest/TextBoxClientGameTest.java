@@ -50,7 +50,12 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
 
     private static final int CHAIN_DOTS = 37;
 
-    /** Moments of a new link, in milliseconds: the chain is thrown, swings round, and is over. */
+    /**
+     * Moments of a new link, in milliseconds: the chain appears, still away from the other links,
+     * is thrown, swings round, and is over.
+     */
+    private static final int APPEARING = 20;
+
     private static final int THROWN = 60;
 
     private static final int SWINGING = 250;
@@ -335,7 +340,8 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
             for (int x = Math.min(a.left, b.left) * scale;
                     x < Math.max(a.right, b.right) * scale;
                     x++) {
-                if ((editor.getRGB(x, y) & 0xFFFFFF) == CHAIN_COLOUR) {
+                if ((isInside(a, x, y, scale) || isInside(b, x, y, scale))
+                        && (editor.getRGB(x, y) & 0xFFFFFF) == CHAIN_COLOUR) {
                     dots++;
                     left = Math.min(left, x);
                     top = Math.min(top, y);
@@ -416,8 +422,9 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
         // as wide as the chain can swing, and clear of the white text of the tooltip
         final ElementCorners column = context.computeOnClient(_ -> copy(LINKED.box()));
         final int lowerEdge = column.bottom;
-        final Sign thrown = sign(context, clock, THROWN, "thrown", column, upper.bottom);
-        final Sign other = sign(context, clock, 0, "other", column, lowerEdge);
+        final Sign other = sign(context, clock, APPEARING, "other", column, lowerEdge);
+        final Sign thrown =
+                sign(context, clock, THROWN - APPEARING, "thrown", column, upper.bottom);
         final Sign swinging =
                 sign(context, clock, SWINGING - THROWN, "swinging", column, upper.bottom);
         final Sign rest = sign(context, clock, OVER - SWINGING, "rest", column, upper.bottom);
@@ -517,8 +524,9 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
         drag(context, LINKED, stackDistance);
         drop(context);
         final int innerEdge = context.computeOnClient(_ -> LAST.box().bottom);
-        final Sign joining = sign(context, clock, THROWN, "joining", column, upper.bottom);
-        final Sign inner = sign(context, clock, 0, "inner", column, innerEdge);
+        final Sign inner = sign(context, clock, APPEARING, "inner", column, innerEdge);
+        final Sign joining =
+                sign(context, clock, THROWN - APPEARING, "joining", column, upper.bottom);
         System.out.printf("[STDOUT]: a stack: %s, and inside it %s%n", joining, inner);
         this.expect(
                 joining.top < rest.top && joining.bottom > rest.bottom,
@@ -610,6 +618,14 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
     }
 
     private record Sign(int dots, int left, int top, int right, int bottom) {}
+
+    private static boolean isInside(
+            final ElementCorners box, final int x, final int y, final int scale) {
+        return x >= box.left * scale
+                && x < box.right * scale
+                && y >= box.top * scale
+                && y < box.bottom * scale;
+    }
 
     private static ElementCorners copy(final ElementCorners box) {
         return new ElementCorners(box.left, box.top, box.right, box.bottom);
