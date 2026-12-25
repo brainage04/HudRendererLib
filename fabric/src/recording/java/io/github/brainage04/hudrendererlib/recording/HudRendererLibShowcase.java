@@ -97,7 +97,7 @@ public final class HudRendererLibShowcase {
     private static final int IDLE_TICKS = 5;
     private static final int READ_TICKS = 16;
     private static final int HELP_TICKS = 40;
-    private static final int TYPED_TICKS = 10;
+    private static final int TYPED_TICKS = 8;
     private static final String AVOID = "Avoid Vanilla HUD";
 
     /** For the short caption and where the elements went. */
