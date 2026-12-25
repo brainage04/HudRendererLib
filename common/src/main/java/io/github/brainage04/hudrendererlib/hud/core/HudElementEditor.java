@@ -15,6 +15,7 @@ import io.github.brainage04.hudrendererlib.util.NumberLines;
 import io.github.brainage04.hudrendererlib.util.TextList;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
@@ -28,6 +29,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
+import net.minecraft.util.Util;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector2i;
 
@@ -49,16 +51,11 @@ public class HudElementEditor extends Screen {
     private static final int SHIFT_STEP_MULTIPLIER = 10;
     private static final int CONTROL_STEP_MULTIPLIER = 5;
     private static final int HIGHLIGHT_COLOUR = 0x7fffffff;
-    private static final int LINK_COLOUR = 0xff7fd4ff;
-    private static final int LINK_BOX_COLOUR = 0xe01b2a38;
+    private static final int LINK_COLOUR = ChainSign.LINKED_COLOUR;
     private static final int SNAP_FILL_COLOUR = 0x307fd4ff;
 
-    /** The sign of a link: half its length along the edge, and half its width across it. */
-    private static final int CHAIN_BOX_REACH = 7;
-
-    private static final int CHAIN_BOX_SIDE = 3;
-    private static final int CHAIN_REACH = 5;
-    private static final int CHAIN_SIDE = 2;
+    /** What half the chain and the tail of a letter like g take of an element's padding. */
+    private static final int CHAIN_SPACE = 4;
 
     /** How close to an edge a dragged element has to be to snap to it. */
     private static final int SNAP_DISTANCE = 6;
@@ -88,6 +85,15 @@ public class HudElementEditor extends Screen {
 
     /** Where the dragged stack is linked when the mouse button is released. */
     private @Nullable Snap snap;
+
+    private final ChainSign chain = new ChainSign();
+    private final ChainSign tornChain = new ChainSign();
+    private boolean isTorn;
+
+    /** The elements that got another neighbour at {@link #linkedMillis}. */
+    private final List<LinkedLayout.Node> newlyLinked = new ArrayList<>();
+
+    private long linkedMillis;
 
     private Integer previousMenuBackgroundBlurriness;
     private List<Placement> unsavedPlacements = List.of();
@@ -351,6 +357,29 @@ public class HudElementEditor extends Screen {
         VanillaHud.arrange();
     }
 
+    /** What every element hangs on, as it is drawn: without those that are hidden. */
+    private static Map<LinkedLayout.Node, LinkedLayout.Node> neighbours() {
+        final Map<LinkedLayout.Node, LinkedLayout.Node> neighbours = new IdentityHashMap<>();
+        for (CoreSettingsElement element : ELEMENTS) {
+            if (element.node.isDrawn() && element.node.isFollower()) {
+                neighbours.put(element.node, element.node.parent());
+            }
+        }
+        return neighbours;
+    }
+
+    private void startLinking(final Map<LinkedLayout.Node, LinkedLayout.Node> before) {
+        this.linkedMillis = this.millis();
+        this.newlyLinked.clear();
+        neighbours()
+                .forEach(
+                        (node, other) -> {
+                            if (before.get(node) != other && before.get(other) != node) {
+                                this.newlyLinked.add(node);
+                            }
+                        });
+    }
+
     /** The nearest edge of another stack within reach of the dragged one. */
     private static @Nullable Snap findSnap(final CoreSettingsElement dragged) {
         final LinkedLayout.Column own = column(dragged);
@@ -394,6 +423,8 @@ public class HudElementEditor extends Screen {
     @Override
     protected void init() {
         this.disableBlur();
+        // it has its place in pixels of the screen
+        this.isTorn = false;
         // init() runs again on every resize and GUI scale change, so place the buttons here.
         final int textPadding = (Button.DEFAULT_HEIGHT - this.font.lineHeight + 1) / 2;
         final int textWidth =
@@ -574,6 +605,9 @@ public class HudElementEditor extends Screen {
 
         super.extractRenderState(context, mouseX, mouseY, delta);
 
+        context.nextStratum();
+        this.drawChains(context);
+
         final TextList lines = this.helpButton.isHovered() ? this.help() : this.details();
         context.setTooltipForNextFrame(
                 this.font,
@@ -609,38 +643,60 @@ public class HudElementEditor extends Screen {
                 }
             }
         }
-        for (CoreSettingsElement element : ELEMENTS) {
-            final LinkedLayout.Node node = element.node;
-            if (!node.isDrawn() || !node.isFollower()) {
-                continue;
-            }
-            final LinkedLayout.Node other = node.parent();
-            final int space =
-                    Math.min(
-                            HudRenderer.boxPadding(node.settings()),
-                            HudRenderer.boxPadding(other.settings()));
-            // the tail of a letter like g takes one row of it
-            if (space <= CHAIN_BOX_SIDE) {
-                continue;
-            }
-            if (node.column() == other.column()) {
-                drawChainAcross(
-                        context,
-                        (node.left() + node.right()) / 2,
-                        Math.max(node.top(), other.top()));
-            } else {
-                drawChainUpright(
-                        context,
-                        Math.max(node.left(), other.left()),
-                        (Math.max(node.top(), other.top())
-                                        + Math.min(node.bottom(), other.bottom()))
-                                / 2);
-            }
-        }
         final CoreSettingsElement selected = CORE_SETTINGS_ELEMENTS.get(this.selectedElementIndex);
         if (this.snap != null && selected != null && column(selected) != null) {
             drawSnap(context, this.snap, column(selected));
         }
+    }
+
+    private void drawChains(final GuiGraphicsExtractor context) {
+        final long now = this.millis();
+        final long sinceLink = now - this.linkedMillis;
+        if (sinceLink >= ChainSign.LINK_MILLIS) {
+            this.newlyLinked.clear();
+        }
+        for (CoreSettingsElement element : ELEMENTS) {
+            if (!placeChain(element, this.chain)) {
+                continue;
+            }
+            final int id = element.coreSettings.elementId;
+            final int other = element.node.parent().settings().elementId;
+            final int colour =
+                    this.isPointedAt(id) || this.isPointedAt(other)
+                            ? LINK_COLOUR
+                            : ChainSign.COLOUR;
+            if (this.newlyLinked.contains(element.node)) {
+                this.chain.drawLinking(context, colour, sinceLink);
+            } else {
+                this.chain.draw(context, colour);
+            }
+        }
+        this.isTorn = this.isTorn && this.tornChain.drawTorn(context, now);
+    }
+
+    /** For the motion of the signs. */
+    protected long millis() {
+        return Util.getMillis();
+    }
+
+    /** Whether the link of this element has a sign, and where. */
+    private static boolean placeChain(final CoreSettingsElement element, final ChainSign sign) {
+        final LinkedLayout.Node node = element.node;
+        if (!node.isDrawn() || !node.isFollower()) {
+            return false;
+        }
+        final LinkedLayout.Node other = node.parent();
+        final CoreSettingsElement linked = CORE_SETTINGS_ELEMENTS.get(other.settings().elementId);
+        final int space =
+                Math.min(
+                        HudRenderer.boxPadding(node.settings()),
+                        HudRenderer.boxPadding(other.settings()));
+        // with F1, elements that have a place in the layout have no box
+        if (space < CHAIN_SPACE || !hasBox(element) || !hasBox(linked)) {
+            return false;
+        }
+        sign.place(element.corners, linked.corners, node.column() == other.column());
+        return true;
     }
 
     /** The edge that the stack links to, and the box that it gets there. */
@@ -701,33 +757,13 @@ public class HudElementEditor extends Screen {
         }
     }
 
-    /**
-     * Two links of a chain in a small box along the edge between an upper and a lower element, in
-     * the space that both keep free of text. There is none where that space is too narrow for it.
-     */
-    private static void drawChainAcross(
-            final GuiGraphicsExtractor context, final int x, final int y) {
-        context.fill(
-                x - CHAIN_BOX_REACH,
-                y - CHAIN_BOX_SIDE,
-                x + CHAIN_BOX_REACH,
-                y + CHAIN_BOX_SIDE,
-                LINK_BOX_COLOUR);
-        outline(context, x - CHAIN_REACH, y - CHAIN_SIDE, x + 1, y + CHAIN_SIDE);
-        outline(context, x - 1, y - CHAIN_SIDE, x + CHAIN_REACH, y + CHAIN_SIDE);
+    private static boolean hasBox(final CoreSettingsElement element) {
+        final ElementCorners corners = element.corners;
+        return corners.right > corners.left && corners.bottom > corners.top;
     }
 
-    /** The same between two elements beside each other. */
-    private static void drawChainUpright(
-            final GuiGraphicsExtractor context, final int x, final int y) {
-        context.fill(
-                x - CHAIN_BOX_SIDE,
-                y - CHAIN_BOX_REACH,
-                x + CHAIN_BOX_SIDE,
-                y + CHAIN_BOX_REACH,
-                LINK_BOX_COLOUR);
-        outline(context, x - CHAIN_SIDE, y - CHAIN_REACH, x + CHAIN_SIDE, y + 1);
-        outline(context, x - CHAIN_SIDE, y - 1, x + CHAIN_SIDE, y + CHAIN_REACH);
+    private boolean isPointedAt(final int id) {
+        return id == this.highlightedElementIndex || id == this.selectedElementIndex;
     }
 
     private static void outline(
@@ -903,7 +939,12 @@ public class HudElementEditor extends Screen {
                         && Math.abs(mouseY - this.selectedMouseY) < UNLINK_DISTANCE) {
                     return super.mouseDragged(event, deltaX, deltaY);
                 }
+                this.isTorn = placeChain(element, this.tornChain);
+                this.tornChain.tear(
+                        this.millis(), mouseX - this.selectedMouseX, mouseY - this.selectedMouseY);
+                final Map<LinkedLayout.Node, LinkedLayout.Node> before = neighbours();
                 unlink(element);
+                this.startLinking(before);
                 this.selectPosition();
             }
             this.isDragged = true;
@@ -919,7 +960,12 @@ public class HudElementEditor extends Screen {
     @Override
     public boolean mouseReleased(final MouseButtonEvent event) {
         if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && this.snap != null) {
-            link(position(CORE_SETTINGS_ELEMENTS.get(this.selectedElementIndex)), this.snap);
+            final CoreSettings stack =
+                    position(CORE_SETTINGS_ELEMENTS.get(this.selectedElementIndex));
+            final Map<LinkedLayout.Node, LinkedLayout.Node> before = neighbours();
+            link(stack, this.snap);
+            this.isTorn = false;
+            this.startLinking(before);
             this.snap = null;
         }
         return super.mouseReleased(event);
