@@ -45,28 +45,29 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
     /** The letters are white, and their shadow is a quarter as bright. */
     private static final int LEAST_BRIGHTNESS = 200;
 
-    /** The sign of a link to the held element. It is on nothing else in these pictures. */
-    private static final int LINK_COLOUR = 0x7fd4ff;
-
-    /** Every other sign. The editor darkens the letters of the elements, so they are not white. */
+    /** The editor darkens the letters of the elements, so they are not white. */
     private static final int CHAIN_COLOUR = 0xffffff;
 
     private static final int CHAIN_DOTS = 37;
 
-    /** Without the one in the middle, which is only there while both links are in their place. */
-    private static final int LOOSE_DOTS = 36;
+    /** Moments of a new link, in milliseconds: the chain is thrown, swings round, and is over. */
+    private static final int THROWN = 60;
 
-    /** Moments of the motion, in milliseconds after the link or the drag. */
-    private static final int COMING = 60;
+    private static final int SWINGING = 250;
+    private static final int OVER = 900;
 
-    private static final int OVERSHOOTING = 168;
-    private static final int STRAINING = 40;
-    private static final int FLYING = 130;
-    private static final int OVER = 280;
+    /** A broken chain is still white, then fading. */
+    private static final int WHIPPING = 60;
 
-    /** Half the height of the picture around an edge that a sign is looked for in. */
+    private static final int FADING = 700;
+
+    /** Around an edge, in pixels of the GUI. */
     private static final int EDGE = 6;
 
+    /** Drags that pull the chain longer, and one that breaks it. */
+    private static final int PULL = 15;
+
+    private static final int LONG_PULL = 30;
     private static final int DRAG = 40;
 
     private static final int SHADES = 256;
@@ -334,7 +335,7 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
             for (int x = Math.min(a.left, b.left) * scale;
                     x < Math.max(a.right, b.right) * scale;
                     x++) {
-                if ((editor.getRGB(x, y) & 0xFFFFFF) == LINK_COLOUR) {
+                if ((editor.getRGB(x, y) & 0xFFFFFF) == CHAIN_COLOUR) {
                     dots++;
                     left = Math.min(left, x);
                     top = Math.min(top, y);
@@ -412,83 +413,79 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
         grab(context, LINKED);
         drag(context, LINKED, distance);
         drop(context);
-        final int lowerEdge = context.computeOnClient(_ -> LINKED.box().bottom);
-        final Sign coming =
-                sign(context, clock, COMING, "coming", upper, upper.bottom, CHAIN_COLOUR);
-        final Sign other = sign(context, clock, 0, "other", upper, lowerEdge, LINK_COLOUR);
-        final Sign overshooting =
-                sign(
-                        context,
-                        clock,
-                        OVERSHOOTING - COMING,
-                        "over",
-                        upper,
-                        upper.bottom,
-                        LINK_COLOUR);
-        final Sign rest =
-                sign(context, clock, OVER - OVERSHOOTING, "rest", upper, upper.bottom, LINK_COLOUR);
+        // as wide as the chain can swing, and clear of the white text of the tooltip
+        final ElementCorners column = context.computeOnClient(_ -> copy(LINKED.box()));
+        final int lowerEdge = column.bottom;
+        final Sign thrown = sign(context, clock, THROWN, "thrown", column, upper.bottom);
+        final Sign other = sign(context, clock, 0, "other", column, lowerEdge);
+        final Sign swinging =
+                sign(context, clock, SWINGING - THROWN, "swinging", column, upper.bottom);
+        final Sign rest = sign(context, clock, OVER - SWINGING, "rest", column, upper.bottom);
         System.out.printf(
                 "[STDOUT]: linking: %s, %s, %s, and the other link %s%n",
-                coming, overshooting, rest, other);
-        this.expect(coming.dots == LOOSE_DOTS, "While they come, the links are not whole");
+                thrown, swinging, rest, other);
         this.expect(
-                coming.left < rest.left && coming.right > rest.right,
-                "The links do not come from both sides");
-        this.expect(
-                coming.top == rest.top && coming.bottom == rest.bottom,
-                "The links leave the edge when they come");
+                thrown.top < rest.top && thrown.bottom > rest.bottom,
+                "The chain is not thrown across the edge");
         this.expect(other.dots == CHAIN_DOTS, "A link that was there already moves");
         this.expect(
-                overshooting.left > rest.left && overshooting.right < rest.right,
-                "The links are not pushed into each other");
-        this.expect(rest.dots == CHAIN_DOTS, "After the motion the sign is not whole");
+                swinging.left < rest.left && swinging.right > rest.right,
+                "The chain does not swing round to the edge");
+        this.expect(rest.dots == CHAIN_DOTS, "After the motion the sign is not whole and white");
 
         grab(context, LAST);
         final int grabbed = context.computeOnClient(_ -> LAST.box().top);
-        drag(context, LAST, DRAG);
-        final Sign straining =
-                sign(context, clock, STRAINING, "strain", upper, lowerEdge, CHAIN_COLOUR);
-        final Sign kept = sign(context, clock, 0, "kept", upper, upper.bottom, CHAIN_COLOUR);
+        drag(context, LAST, PULL);
+        final int reach = EDGE + DRAG;
+        final Sign pulled = sign(context, clock, 0, "pulled", column, lowerEdge, reach);
+        drag(context, LAST, LONG_PULL);
+        final Sign longer = sign(context, clock, OVER, "longer", column, lowerEdge, reach);
+        final Sign kept = sign(context, clock, 0, "kept", column, upper.bottom);
         final int dragged = context.computeOnClient(_ -> LAST.box().top);
-        final Sign flying =
-                sign(context, clock, FLYING - STRAINING, "fly", upper, lowerEdge, CHAIN_COLOUR);
-        System.out.printf("[STDOUT]: unlinking: %s, and the other link %s%n", straining, kept);
-        this.expect(
-                straining.dots == LOOSE_DOTS
-                        && straining.left < rest.left
-                        && straining.right > rest.right,
-                "The links are not pulled apart");
-        this.expect(flying.dots == 0, "The torn links do not fade");
+        System.out.printf(
+                "[STDOUT]: pulling: %s, %s, and the other link %s%n", pulled, longer, kept);
+        this.expect(pulled.bottom > pulled.top, "A chain that is pulled does not show");
+        this.expect(longer.bottom > pulled.bottom, "The chain does not get longer with the drag");
         this.expect(kept.dots == CHAIN_DOTS, "Unlinking moves another link");
-        this.expect(dragged == grabbed + DRAG, "The motion holds the element back");
+        this.expect(dragged == grabbed + LONG_PULL, "The chain holds the element back");
+
+        drag(context, LAST, DRAG);
+        final Sign whipping = sign(context, clock, WHIPPING, "whipping", column, lowerEdge, reach);
+        // it stays broken when the drag goes back
+        drag(context, LAST, LONG_PULL);
+        final Sign fading =
+                sign(context, clock, FADING - WHIPPING, "fading", column, lowerEdge, reach);
+        System.out.printf("[STDOUT]: breaking: %s, %s%n", whipping, fading);
+        this.expect(whipping.dots > 0, "The halves of the broken chain do not show");
+        this.expect(fading.dots == 0, "The broken chain does not fade");
 
         // back in the middle of the motion
         drag(context, LAST, 0);
         drop(context);
-        final Sign again = sign(context, clock, OVER, "again", upper, lowerEdge, LINK_COLOUR);
+        final Sign again = sign(context, clock, OVER, "again", column, lowerEdge);
         this.expect(
                 again.dots == CHAIN_DOTS && again.left == rest.left && again.right == rest.right,
-                "A link that is made again while it is torn does not come to rest");
+                "A link that is made again while the chain breaks does not come to rest");
 
-        // back at once, while the torn links would still be there
+        // back at once, while the broken chain would still be there
         grab(context, LAST);
         drag(context, LAST, DRAG);
         drag(context, LAST, 0);
         drop(context);
-        final Sign renewed =
-                sign(context, clock, COMING, "renewed", upper, lowerEdge, CHAIN_COLOUR);
+        final Sign renewed = sign(context, clock, THROWN, "renewed", column, lowerEdge);
         this.expect(
-                renewed.dots == LOOSE_DOTS
-                        && renewed.left < rest.left
-                        && renewed.right > rest.right,
-                "Torn links stay beside those of a new link");
+                renewed.dots == thrown.dots,
+                "A broken chain stays beside that of a new link: %d dots instead of %d"
+                        .formatted(renewed.dots, thrown.dots));
         clock.addAndGet(OVER);
 
+        // let go before it breaks by itself
         grab(context, LAST);
-        drag(context, LAST, DRAG);
+        drag(context, LAST, LONG_PULL);
+        drop(context);
         clock.addAndGet(OVER);
         context.waitTicks(2);
-        final BufferedImage after = picture(context, "link-motion-torn");
+        final BufferedImage after = picture(context, "link-motion-broken");
         clock.addAndGet(OVER);
         context.waitTicks(2);
         final BufferedImage later = picture(context, "link-motion-gone");
@@ -499,8 +496,7 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
                 isSame &= after.getRGB(x, y) == later.getRGB(x, y);
             }
         }
-        this.expect(isSame, "Something of a torn link stays");
-        context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        this.expect(isSame, "Something of a broken chain stays");
 
         // a stack whose dragged element has another one on top, which gets between it and the
         // target
@@ -517,11 +513,12 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
         drag(context, LINKED, stackDistance);
         drop(context);
         final int innerEdge = context.computeOnClient(_ -> LAST.box().bottom);
-        final Sign joining =
-                sign(context, clock, COMING, "joining", upper, upper.bottom, CHAIN_COLOUR);
-        final Sign inner = sign(context, clock, 0, "inner", upper, innerEdge, LINK_COLOUR);
+        final Sign joining = sign(context, clock, THROWN, "joining", column, upper.bottom);
+        final Sign inner = sign(context, clock, 0, "inner", column, innerEdge);
         System.out.printf("[STDOUT]: a stack: %s, and inside it %s%n", joining, inner);
-        this.expect(joining.dots == LOOSE_DOTS, "The new link of a stack does not move");
+        this.expect(
+                joining.top < rest.top && joining.bottom > rest.bottom,
+                "The new link of a stack does not move");
         this.expect(inner.dots == CHAIN_DOTS, "A link inside of a dropped stack moves");
         context.setScreen(() -> null);
         context.runOnClient(_ -> LINKED.settings().link.clear());
@@ -565,7 +562,17 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
         context.waitTicks(2);
     }
 
-    /** What shows in this colour around an edge, this long after the last look. */
+    private static Sign sign(
+            final ClientGameTestContext context,
+            final AtomicLong clock,
+            final int millis,
+            final String name,
+            final ElementCorners column,
+            final int edge) {
+        return sign(context, clock, millis, name, column, edge, EDGE);
+    }
+
+    /** What is white around an edge, down to this reach, this long after the last look. */
     private static Sign sign(
             final ClientGameTestContext context,
             final AtomicLong clock,
@@ -573,7 +580,7 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
             final String name,
             final ElementCorners column,
             final int edge,
-            final int colour) {
+            final int reach) {
         clock.addAndGet(millis);
         context.waitTicks(2);
         final BufferedImage image = picture(context, "link-motion-" + name);
@@ -584,9 +591,9 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
         int top = Integer.MAX_VALUE;
         int right = 0;
         int bottom = 0;
-        for (int y = (edge - EDGE) * scale; y < (edge + EDGE) * scale; y++) {
+        for (int y = (edge - EDGE) * scale; y < (edge + reach) * scale; y++) {
             for (int x = column.left * scale; x < column.right * scale; x++) {
-                if ((image.getRGB(x, y) & 0xFFFFFF) == colour) {
+                if ((image.getRGB(x, y) & 0xFFFFFF) == CHAIN_COLOUR) {
                     pixels++;
                     left = Math.min(left, x);
                     top = Math.min(top, y);
