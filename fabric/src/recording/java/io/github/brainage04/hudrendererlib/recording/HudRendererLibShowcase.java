@@ -432,8 +432,6 @@ public final class HudRendererLibShowcase {
                 () -> {
                     this.click(options -> options.keyAttack);
                     this.context.waitFor(_ -> hasMadeRoom(), TIMEOUT_TICKS);
-                    ClientGameTestStages.hold(
-                            () -> this.context.waitFor(_ -> !hasMadeRoom(), TIMEOUT_TICKS));
                 });
     }
 
