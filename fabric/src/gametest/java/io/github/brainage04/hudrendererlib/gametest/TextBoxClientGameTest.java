@@ -30,6 +30,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Measures the space between the letters and the edges of a box in the pixels of a screenshot, and
@@ -42,8 +43,14 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
     /** The letters are white, and their shadow is a quarter as bright. */
     private static final int LEAST_BRIGHTNESS = 200;
 
-    /** The editor's colour for a link, which is on nothing else in these pictures. */
+    /** The sign of a link to the held element. It is on nothing else in these pictures. */
     private static final int LINK_COLOUR = 0x7fd4ff;
+
+    /** Every other sign. The editor darkens the letters of the elements, so they are not white. */
+    private static final int CHAIN_COLOUR = 0xffffff;
+
+    /** All that the sign consists of. */
+    private static final int CHAIN_DOTS = 37;
 
     private static final int SHADES = 256;
 
@@ -194,8 +201,35 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
                 }
             }
         }
+        this.checkOnTop(context);
         setScale(context, before);
         context.getInput().resizeWindow(width, height);
+    }
+
+    /** The sign is drawn after everything else in the editor, here after a button. */
+    private void checkOnTop(final ClientGameTestContext context) {
+        final HudRendererLibConfig config = context.computeOnClient(_ -> ConfigUtils.getConfig());
+        final CoreSettings settings = context.computeOnClient(_ -> PROBE.settings());
+        final boolean isAvoiding = config.avoidVanillaHud;
+        final int x = settings.x;
+        final int y = settings.y;
+        openEditor(context, null);
+        context.runOnClient(
+                client -> {
+                    final var help = ((HudElementEditor) client.gui.screen()).helpButton;
+                    final ElementCorners box = PROBE.box();
+                    config.avoidVanillaHud = false;
+                    settings.x += (help.getX() + help.getRight() - box.left - box.right) / 2;
+                    settings.y += (help.getY() + help.getBottom()) / 2 - box.bottom;
+                });
+        context.setScreen(() -> null);
+        this.checkMiddle(context, EnumLinkSide.BELOW, LINKED, false, 0);
+        context.runOnClient(
+                _ -> {
+                    config.avoidVanillaHud = isAvoiding;
+                    settings.x = x;
+                    settings.y = y;
+                });
     }
 
     private static void setScale(final ClientGameTestContext context, final int scale) {
@@ -235,6 +269,7 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
         context.setScreen(() -> null);
         context.runOnClient(_ -> linked.moved = 0);
 
+        int dots = 0;
         int left = Integer.MAX_VALUE;
         int top = Integer.MAX_VALUE;
         int right = 0;
@@ -246,6 +281,7 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
                     x < Math.max(a.right, b.right) * scale;
                     x++) {
                 if ((editor.getRGB(x, y) & 0xFFFFFF) == LINK_COLOUR) {
+                    dots++;
                     left = Math.min(left, x);
                     top = Math.min(top, y);
                     right = Math.max(right, x + 1);
@@ -274,6 +310,11 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
         System.out.printf(
                 "[STDOUT]: link middle, %s: %d,%d, expected %d,%d (in half pixels)%n",
                 where, left + right, top + bottom, expectedX * scale, expectedY * scale);
+        if (dots != chainPixels(scale)) {
+            this.faults.add(
+                    "%s: the sign shows %d of its %d pixels"
+                            .formatted(where, dots, chainPixels(scale)));
+        }
         // half a pixel of the screen is all that can be left over
         if (Math.abs(left + right - expectedX * scale) > 1
                 || Math.abs(top + bottom - expectedY * scale) > 1) {
@@ -292,14 +333,21 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
         return new ElementCorners(box.left, box.top, box.right, box.bottom);
     }
 
-    /** With this element held, which gives the sign its full colour. */
-    private static void openEditor(final ClientGameTestContext context, final Probe<?> held) {
+    private static int chainPixels(final int scale) {
+        final int dot = (scale + 1) / 2;
+        return CHAIN_DOTS * dot * dot;
+    }
+
+    private static void openEditor(
+            final ClientGameTestContext context, final @Nullable Probe<?> held) {
         context.setScreen(HudElementEditor::new);
         context.getInput().setCursorPos(1.0, 1.0);
-        context.runOnClient(
-                client ->
-                        ((HudElementEditor) client.gui.screen()).selectedElementIndex =
-                                held.settings().elementId);
+        if (held != null) {
+            context.runOnClient(
+                    client ->
+                            ((HudElementEditor) client.gui.screen()).selectedElementIndex =
+                                    held.settings().elementId);
+        }
         context.waitTicks(3);
     }
 
@@ -319,7 +367,7 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
                 });
         context.waitTicks(3);
         final BufferedImage game = picture(context, "link-game");
-        openEditor(context, LINKED);
+        openEditor(context, null);
         final BufferedImage editor = picture(context, "link-" + side.name().toLowerCase());
         final int scale = context.computeOnClient(client -> client.getWindow().getGuiScale());
         final List<ElementCorners> boxes =
@@ -336,7 +384,7 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
             int inBox = 0;
             for (int y = box.top * scale; y < box.bottom * scale; y++) {
                 for (int x = box.left * scale; x < box.right * scale; x++) {
-                    if ((editor.getRGB(x, y) & 0xFFFFFF) == LINK_COLOUR) {
+                    if ((editor.getRGB(x, y) & 0xFFFFFF) == CHAIN_COLOUR) {
                         sign++;
                     }
                     if (red(game, x, y) >= LEAST_BRIGHTNESS) {
@@ -352,7 +400,7 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
         System.out.printf(
                 "[STDOUT]: link sign, %s: %d pixels, covers %d of %d%n",
                 where, sign, covered, letters);
-        if (letters == 0 || covered > 0 || sign > 0 != hasRoom) {
+        if (letters == 0 || covered > 0 || sign != (hasRoom ? chainPixels(scale) : 0)) {
             this.faults.add(
                     "%s: the sign has %d pixels and covers %d of the letters' %d"
                             .formatted(where, sign, covered, letters));

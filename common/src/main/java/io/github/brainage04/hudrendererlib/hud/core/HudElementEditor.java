@@ -50,7 +50,7 @@ public class HudElementEditor extends Screen {
     private static final int CONTROL_STEP_MULTIPLIER = 5;
     private static final int HIGHLIGHT_COLOUR = 0x7fffffff;
     private static final int LINK_COLOUR = 0xff7fd4ff;
-    private static final int QUIET_LINK_COLOUR = 0x59ffffff;
+    private static final int CHAIN_COLOUR = 0xffffffff;
     private static final int SNAP_FILL_COLOUR = 0x307fd4ff;
 
     /** The sign of a link: two links of a chain, along the edge between the elements. */
@@ -579,6 +579,9 @@ public class HudElementEditor extends Screen {
 
         super.extractRenderState(context, mouseX, mouseY, delta);
 
+        context.nextStratum();
+        this.drawChains(context);
+
         final TextList lines = this.helpButton.isHovered() ? this.help() : this.details();
         context.setTooltipForNextFrame(
                 this.font,
@@ -614,6 +617,13 @@ public class HudElementEditor extends Screen {
                 }
             }
         }
+        final CoreSettingsElement selected = CORE_SETTINGS_ELEMENTS.get(this.selectedElementIndex);
+        if (this.snap != null && selected != null && column(selected) != null) {
+            drawSnap(context, this.snap, column(selected));
+        }
+    }
+
+    private void drawChains(final GuiGraphicsExtractor context) {
         for (CoreSettingsElement element : ELEMENTS) {
             final LinkedLayout.Node node = element.node;
             if (!node.isDrawn() || !node.isFollower()) {
@@ -631,10 +641,6 @@ public class HudElementEditor extends Screen {
                         CORE_SETTINGS_ELEMENTS.get(other.settings().elementId),
                         node.column() == other.column());
             }
-        }
-        final CoreSettingsElement selected = CORE_SETTINGS_ELEMENTS.get(this.selectedElementIndex);
-        if (this.snap != null && selected != null && column(selected) != null) {
-            drawSnap(context, this.snap, column(selected));
         }
     }
 
@@ -725,9 +731,7 @@ public class HudElementEditor extends Screen {
         final int left = (middleX * scale - (isAcross ? length : thickness)) / 2;
         final int top = (middleY * scale - (isAcross ? thickness : length)) / 2;
         final int colour =
-                this.isPointedAt(first) || this.isPointedAt(second)
-                        ? LINK_COLOUR
-                        : QUIET_LINK_COLOUR;
+                this.isPointedAt(first) || this.isPointedAt(second) ? LINK_COLOUR : CHAIN_COLOUR;
         context.pose().pushMatrix();
         context.pose().scale(1.0F / scale);
         for (int row = 0; row < CHAIN.length; row++) {
