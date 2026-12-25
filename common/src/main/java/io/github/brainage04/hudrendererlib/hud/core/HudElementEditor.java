@@ -27,6 +27,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.Util;
 import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector2i;
@@ -49,18 +50,8 @@ public class HudElementEditor extends Screen {
     private static final int SHIFT_STEP_MULTIPLIER = 10;
     private static final int CONTROL_STEP_MULTIPLIER = 5;
     private static final int HIGHLIGHT_COLOUR = 0x7fffffff;
-    private static final int LINK_COLOUR = 0xff7fd4ff;
-    private static final int CHAIN_COLOUR = 0xffffffff;
+    private static final int LINK_COLOUR = ChainSign.LINKED_COLOUR;
     private static final int SNAP_FILL_COLOUR = 0x307fd4ff;
-
-    /** The sign of a link: two links of a chain, along the edge between the elements. */
-    private static final String[] CHAIN = {
-        ".#####...#####.",
-        "#.....#.#.....#",
-        "#...#######...#",
-        "#.....#.#.....#",
-        ".#####...#####.",
-    };
 
     /** What half the chain and the tail of a letter like g take of an element's padding. */
     private static final int CHAIN_SPACE = 4;
@@ -93,6 +84,18 @@ public class HudElementEditor extends Screen {
 
     /** Where the dragged stack is linked when the mouse button is released. */
     private @Nullable Snap snap;
+
+    private final ChainSign chain = new ChainSign();
+    private final ChainSign tornChain = new ChainSign();
+    private boolean isTorn;
+
+    /**
+     * The elements with a new link: the one that was dropped or dragged away, and its neighbour.
+     */
+    private int linkedElementIndex = INVALID_ID;
+
+    private int neighbourElementIndex = INVALID_ID;
+    private long linkedMillis;
 
     private Integer previousMenuBackgroundBlurriness;
     private List<Placement> unsavedPlacements = List.of();
@@ -296,8 +299,11 @@ public class HudElementEditor extends Screen {
                                 getConfig().screenMargin);
     }
 
-    /** Gives the element its own position, and its place in the stack to the next one. */
-    private static void unlink(final CoreSettingsElement element) {
+    /**
+     * Gives the element its own position, and its place in the stack to the next one, which is
+     * returned.
+     */
+    private static @Nullable CoreSettings unlink(final CoreSettingsElement element) {
         final LinkedLayout.Node node = element.node;
         final CoreSettings settings = element.coreSettings;
         final CoreSettings next =
@@ -323,6 +329,7 @@ public class HudElementEditor extends Screen {
                                 HudRenderer.getScaledHeight(),
                                 getConfig().screenMargin);
         VanillaHud.arrange();
+        return next;
     }
 
     /** The settings of the element that is linked to this side of {@code name}, or null. */
@@ -336,8 +343,11 @@ public class HudElementEditor extends Screen {
         return null;
     }
 
-    /** Links a stack to an element. One that is there already goes to the end of the stack. */
-    private static void link(final CoreSettings stack, final Snap snap) {
+    /**
+     * Links a stack to an element. One that is there already goes to the end of the stack, and is
+     * returned.
+     */
+    private static @Nullable CoreSettings link(final CoreSettings stack, final Snap snap) {
         final CoreSettings target = snap.target.settings();
         final boolean isBetween = target.link.side == snap.side.opposite();
         final EnumLinkSide side = isBetween ? target.link.side : snap.side;
@@ -354,6 +364,14 @@ public class HudElementEditor extends Screen {
         }
         stack.link.set(to, side);
         VanillaHud.arrange();
+        return next;
+    }
+
+    private void startLinking(
+            final @Nullable CoreSettings linked, final @Nullable CoreSettings neighbour) {
+        this.linkedElementIndex = linked == null ? INVALID_ID : linked.elementId;
+        this.neighbourElementIndex = neighbour == null ? INVALID_ID : neighbour.elementId;
+        this.linkedMillis = this.millis();
     }
 
     /** The nearest edge of another stack within reach of the dragged one. */
@@ -399,6 +417,8 @@ public class HudElementEditor extends Screen {
     @Override
     protected void init() {
         this.disableBlur();
+        // it has its place in pixels of the screen
+        this.isTorn = false;
         // init() runs again on every resize and GUI scale change, so place the buttons here.
         final int textPadding = (Button.DEFAULT_HEIGHT - this.font.lineHeight + 1) / 2;
         final int textWidth =
@@ -624,23 +644,54 @@ public class HudElementEditor extends Screen {
     }
 
     private void drawChains(final GuiGraphicsExtractor context) {
+        final long now = this.millis();
+        final long sinceLink = now - this.linkedMillis;
+        if (sinceLink >= ChainSign.LINK_MILLIS) {
+            this.linkedElementIndex = INVALID_ID;
+            this.neighbourElementIndex = INVALID_ID;
+        }
         for (CoreSettingsElement element : ELEMENTS) {
-            final LinkedLayout.Node node = element.node;
-            if (!node.isDrawn() || !node.isFollower()) {
+            if (!placeChain(element, this.chain)) {
                 continue;
             }
-            final LinkedLayout.Node other = node.parent();
-            final int space =
-                    Math.min(
-                            HudRenderer.boxPadding(node.settings()),
-                            HudRenderer.boxPadding(other.settings()));
-            final CoreSettingsElement linked =
-                    CORE_SETTINGS_ELEMENTS.get(other.settings().elementId);
-            // with F1, elements that have a place in the layout have no box
-            if (space >= CHAIN_SPACE && hasBox(element) && hasBox(linked)) {
-                this.drawChain(context, element, linked, node.column() == other.column());
+            final int id = element.coreSettings.elementId;
+            final int other = element.node.parent().settings().elementId;
+            final int colour =
+                    this.isPointedAt(id) || this.isPointedAt(other)
+                            ? LINK_COLOUR
+                            : ChainSign.COLOUR;
+            if (id == this.linkedElementIndex || id == this.neighbourElementIndex) {
+                this.chain.drawLinking(context, colour, sinceLink);
+            } else {
+                this.chain.draw(context, colour);
             }
         }
+        this.isTorn = this.isTorn && this.tornChain.drawTorn(context, now);
+    }
+
+    /** For the motion of the signs. */
+    protected long millis() {
+        return Util.getMillis();
+    }
+
+    /** Whether the link of this element has a sign, and where. */
+    private static boolean placeChain(final CoreSettingsElement element, final ChainSign sign) {
+        final LinkedLayout.Node node = element.node;
+        if (!node.isDrawn() || !node.isFollower()) {
+            return false;
+        }
+        final LinkedLayout.Node other = node.parent();
+        final CoreSettingsElement linked = CORE_SETTINGS_ELEMENTS.get(other.settings().elementId);
+        final int space =
+                Math.min(
+                        HudRenderer.boxPadding(node.settings()),
+                        HudRenderer.boxPadding(other.settings()));
+        // with F1, elements that have a place in the layout have no box
+        if (space < CHAIN_SPACE || !hasBox(element) || !hasBox(linked)) {
+            return false;
+        }
+        sign.place(element.corners, linked.corners, node.column() == other.column());
+        return true;
     }
 
     /** The edge that the stack links to, and the box that it gets there. */
@@ -701,57 +752,12 @@ public class HudElementEditor extends Screen {
         }
     }
 
-    /**
-     * On the middle of the smaller element, between the boxes that both draw. In pixels of the
-     * screen, because that middle can be between two pixels of the GUI.
-     */
-    private void drawChain(
-            final GuiGraphicsExtractor context,
-            final CoreSettingsElement first,
-            final CoreSettingsElement second,
-            final boolean isAcross) {
-        final ElementCorners a = first.corners;
-        final ElementCorners b = second.corners;
-        final int scale = Minecraft.getInstance().getWindow().getGuiScale();
-        final int dot = (scale + 1) / 2;
-        final int middleX;
-        final int middleY;
-        if (isAcross) {
-            final ElementCorners smaller = a.right - a.left <= b.right - b.left ? a : b;
-            middleX = smaller.left + smaller.right;
-            middleY = Math.max(a.top, b.top) + Math.min(a.bottom, b.bottom);
-        } else {
-            final ElementCorners smaller = a.bottom - a.top <= b.bottom - b.top ? a : b;
-            middleX = Math.max(a.left, b.left) + Math.min(a.right, b.right);
-            middleY = smaller.top + smaller.bottom;
-        }
-        final int length = CHAIN[0].length() * dot;
-        final int thickness = CHAIN.length * dot;
-        final int left = (middleX * scale - (isAcross ? length : thickness)) / 2;
-        final int top = (middleY * scale - (isAcross ? thickness : length)) / 2;
-        final int colour =
-                this.isPointedAt(first) || this.isPointedAt(second) ? LINK_COLOUR : CHAIN_COLOUR;
-        context.pose().pushMatrix();
-        context.pose().scale(1.0F / scale);
-        for (int row = 0; row < CHAIN.length; row++) {
-            for (int column = 0; column < CHAIN[row].length(); column++) {
-                if (CHAIN[row].charAt(column) == '#') {
-                    final int x = left + (isAcross ? column : row) * dot;
-                    final int y = top + (isAcross ? row : column) * dot;
-                    context.fill(x, y, x + dot, y + dot, colour);
-                }
-            }
-        }
-        context.pose().popMatrix();
-    }
-
     private static boolean hasBox(final CoreSettingsElement element) {
         final ElementCorners corners = element.corners;
         return corners.right > corners.left && corners.bottom > corners.top;
     }
 
-    private boolean isPointedAt(final CoreSettingsElement element) {
-        final int id = element.coreSettings.elementId;
+    private boolean isPointedAt(final int id) {
         return id == this.highlightedElementIndex || id == this.selectedElementIndex;
     }
 
@@ -928,7 +934,10 @@ public class HudElementEditor extends Screen {
                         && Math.abs(mouseY - this.selectedMouseY) < UNLINK_DISTANCE) {
                     return super.mouseDragged(event, deltaX, deltaY);
                 }
-                unlink(element);
+                this.isTorn = placeChain(element, this.tornChain);
+                this.tornChain.tear(
+                        this.millis(), mouseX - this.selectedMouseX, mouseY - this.selectedMouseY);
+                this.startLinking(null, unlink(element));
                 this.selectPosition();
             }
             this.isDragged = true;
@@ -944,7 +953,9 @@ public class HudElementEditor extends Screen {
     @Override
     public boolean mouseReleased(final MouseButtonEvent event) {
         if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && this.snap != null) {
-            link(position(CORE_SETTINGS_ELEMENTS.get(this.selectedElementIndex)), this.snap);
+            final CoreSettings stack =
+                    position(CORE_SETTINGS_ELEMENTS.get(this.selectedElementIndex));
+            this.startLinking(stack, link(stack, this.snap));
             this.snap = null;
         }
         return super.mouseReleased(event);

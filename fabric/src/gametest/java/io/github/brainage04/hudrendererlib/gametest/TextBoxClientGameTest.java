@@ -1,5 +1,6 @@
 package io.github.brainage04.hudrendererlib.gametest;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import io.github.brainage04.hudrendererlib.HudRendererLib;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
 import io.github.brainage04.hudrendererlib.config.core.ElementCorners;
@@ -20,6 +21,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 import javax.imageio.ImageIO;
 import me.shedaniel.autoconfig.AutoConfig;
 import me.shedaniel.autoconfig.ConfigData;
@@ -50,6 +52,22 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
     private static final int CHAIN_COLOUR = 0xffffff;
 
     private static final int CHAIN_DOTS = 37;
+
+    /** Without the one in the middle, which is only there while both links are in their place. */
+    private static final int LOOSE_DOTS = 36;
+
+    /** Moments of the motion, in milliseconds after the link or the drag. */
+    private static final int COMING = 60;
+
+    private static final int OVERSHOOTING = 168;
+    private static final int STRAINING = 40;
+    private static final int FLYING = 130;
+    private static final int OVER = 280;
+
+    /** Half the height of the picture around an edge that a sign is looked for in. */
+    private static final int EDGE = 6;
+
+    private static final int DRAG = 40;
 
     private static final int SHADES = 256;
 
@@ -125,6 +143,7 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
                     }
                     context.runOnClient(_ -> config.elementPadding = padding);
                     this.checkMiddles(context);
+                    this.checkMotion(context);
                     context.runOnClient(
                             _ -> {
                                 config.backdropOpacity = opacity;
@@ -364,6 +383,184 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
         }
     }
 
+    /** Links and unlinks with the mouse, while the clock of the signs stands still. */
+    private void checkMotion(final ClientGameTestContext context) {
+        final AtomicLong clock = new AtomicLong(OVER);
+        context.runOnClient(
+                _ -> {
+                    PROBE.lines = List.of(FULL_LINE);
+                    LINKED.lines = List.of(SHORT_LINE);
+                    LINKED.settings().link.clear();
+                    LINKED.settings().x = PROBE.settings().x;
+                    LINKED.settings().y = PROBE.settings().y + DRAG;
+                    LAST.lines = List.of(SHORT_LINE);
+                    LAST.settings().link.set(LINKED.settings().elementName, EnumLinkSide.BELOW);
+                });
+        context.setScreen(
+                () ->
+                        new HudElementEditor() {
+                            @Override
+                            protected long millis() {
+                                return clock.get();
+                            }
+                        });
+        context.waitTicks(3);
+
+        final ElementCorners upper = context.computeOnClient(_ -> copy(PROBE.box()));
+        final int distance = context.computeOnClient(_ -> PROBE.box().bottom - LINKED.box().top);
+        grab(context, LINKED);
+        drag(context, LINKED, distance);
+        drop(context);
+        final int lowerEdge = context.computeOnClient(_ -> LINKED.box().bottom);
+        final Sign coming =
+                sign(context, clock, COMING, "coming", upper, upper.bottom, CHAIN_COLOUR);
+        final Sign other = sign(context, clock, 0, "other", upper, lowerEdge, LINK_COLOUR);
+        final Sign overshooting =
+                sign(
+                        context,
+                        clock,
+                        OVERSHOOTING - COMING,
+                        "over",
+                        upper,
+                        upper.bottom,
+                        LINK_COLOUR);
+        final Sign rest =
+                sign(context, clock, OVER - OVERSHOOTING, "rest", upper, upper.bottom, LINK_COLOUR);
+        System.out.printf(
+                "[STDOUT]: linking: %s, %s, %s, and the other link %s%n",
+                coming, overshooting, rest, other);
+        this.expect(coming.dots == LOOSE_DOTS, "While they come, the links are not whole");
+        this.expect(
+                coming.left < rest.left && coming.right > rest.right,
+                "The links do not come from both sides");
+        this.expect(
+                coming.top == rest.top && coming.bottom == rest.bottom,
+                "The links leave the edge when they come");
+        this.expect(other.dots == CHAIN_DOTS, "A link that was there already moves");
+        this.expect(
+                overshooting.left > rest.left && overshooting.right < rest.right,
+                "The links are not pushed into each other");
+        this.expect(rest.dots == CHAIN_DOTS, "After the motion the sign is not whole");
+
+        grab(context, LAST);
+        final int grabbed = context.computeOnClient(_ -> LAST.box().top);
+        drag(context, LAST, DRAG);
+        final Sign straining =
+                sign(context, clock, STRAINING, "strain", upper, lowerEdge, LINK_COLOUR);
+        final Sign kept = sign(context, clock, 0, "kept", upper, upper.bottom, CHAIN_COLOUR);
+        final int dragged = context.computeOnClient(_ -> LAST.box().top);
+        sign(context, clock, FLYING - STRAINING, "fly", upper, lowerEdge, LINK_COLOUR);
+        System.out.printf("[STDOUT]: unlinking: %s, and the other link %s%n", straining, kept);
+        this.expect(
+                straining.dots == LOOSE_DOTS
+                        && straining.left < rest.left
+                        && straining.right > rest.right,
+                "The links are not pulled apart");
+        this.expect(kept.dots == CHAIN_DOTS, "Unlinking moves another link");
+        this.expect(dragged == grabbed + DRAG, "The motion holds the element back");
+
+        // back in the middle of the motion
+        drag(context, LAST, 0);
+        drop(context);
+        final Sign again = sign(context, clock, OVER, "again", upper, lowerEdge, LINK_COLOUR);
+        this.expect(
+                again.dots == CHAIN_DOTS && again.left == rest.left && again.right == rest.right,
+                "A link that is made again while it is torn does not come to rest");
+
+        grab(context, LAST);
+        drag(context, LAST, DRAG);
+        clock.addAndGet(OVER);
+        context.waitTicks(2);
+        final BufferedImage after = picture(context, "link-motion-torn");
+        clock.addAndGet(OVER);
+        context.waitTicks(2);
+        final BufferedImage later = picture(context, "link-motion-gone");
+        final int scale = context.computeOnClient(client -> client.getWindow().getGuiScale());
+        boolean isSame = true;
+        for (int y = upper.top * scale; y < (lowerEdge + EDGE) * scale; y++) {
+            for (int x = upper.left * scale; x < upper.right * scale; x++) {
+                isSame &= after.getRGB(x, y) == later.getRGB(x, y);
+            }
+        }
+        this.expect(isSame, "Something of a torn link stays");
+        context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.setScreen(() -> null);
+        context.runOnClient(_ -> LINKED.settings().link.clear());
+    }
+
+    private void expect(final boolean isRight, final String fault) {
+        if (!isRight) {
+            this.faults.add(fault);
+        }
+    }
+
+    private static void grab(final ClientGameTestContext context, final Probe<?> probe) {
+        context.runOnClient(_ -> probe.grabbedAt = copy(probe.box()));
+        moveMouse(context, probe, 0);
+        context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTicks(2);
+    }
+
+    private static void drag(
+            final ClientGameTestContext context, final Probe<?> probe, final int down) {
+        moveMouse(context, probe, down);
+    }
+
+    /** Leaves the element selected, but without the frame around the one below the mouse. */
+    private static void drop(final ClientGameTestContext context) {
+        context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.getInput().setCursorPos(1.0, 1.0);
+        context.waitTicks(2);
+    }
+
+    /** To the place where the element was grabbed, or this far below it. */
+    private static void moveMouse(
+            final ClientGameTestContext context, final Probe<?> probe, final int down) {
+        final double scale =
+                context.computeOnClient(client -> client.getWindow().getGuiScale()).doubleValue();
+        final ElementCorners box = context.computeOnClient(_ -> probe.grabbedAt);
+        context.getInput()
+                .setCursorPos(
+                        (box.left + box.right) / 2 * scale,
+                        ((box.top + box.bottom) / 2 + down) * scale);
+        context.waitTicks(2);
+    }
+
+    /** What shows in this colour around an edge, this long after the last look. */
+    private static Sign sign(
+            final ClientGameTestContext context,
+            final AtomicLong clock,
+            final int millis,
+            final String name,
+            final ElementCorners column,
+            final int edge,
+            final int colour) {
+        clock.addAndGet(millis);
+        context.waitTicks(2);
+        final BufferedImage image = picture(context, "link-motion-" + name);
+        final int scale = context.computeOnClient(client -> client.getWindow().getGuiScale());
+        final int dot = (scale + 1) / 2;
+        int pixels = 0;
+        int left = Integer.MAX_VALUE;
+        int top = Integer.MAX_VALUE;
+        int right = 0;
+        int bottom = 0;
+        for (int y = (edge - EDGE) * scale; y < (edge + EDGE) * scale; y++) {
+            for (int x = column.left * scale; x < column.right * scale; x++) {
+                if ((image.getRGB(x, y) & 0xFFFFFF) == colour) {
+                    pixels++;
+                    left = Math.min(left, x);
+                    top = Math.min(top, y);
+                    right = Math.max(right, x + 1);
+                    bottom = Math.max(bottom, y + 1);
+                }
+            }
+        }
+        return new Sign(pixels / (dot * dot), left, top, right, bottom);
+    }
+
+    private record Sign(int dots, int left, int top, int right, int bottom) {}
+
     private static ElementCorners copy(final ElementCorners box) {
         return new ElementCorners(box.left, box.top, box.right, box.bottom);
     }
@@ -459,6 +656,7 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
         private final Class<T> config;
         private List<String> lines = List.of();
         private int moved;
+        private ElementCorners grabbedAt = new ElementCorners();
 
         private Probe(final Class<T> config) {
             this.config = config;
