@@ -399,7 +399,8 @@ public final class TextBoxClientGameTest implements FabricClientGameTest {
         context.setScreen(
                 () ->
                         new HudElementEditor() {
-                            @Override
+                            // not marked as an override, so that this test also runs, and fails,
+                            // without the motion
                             protected long millis() {
                                 return clock.get();
                             }
