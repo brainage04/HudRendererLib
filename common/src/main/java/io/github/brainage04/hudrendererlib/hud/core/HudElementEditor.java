@@ -51,7 +51,11 @@ public class HudElementEditor extends Screen {
     private static final int SHIFT_STEP_MULTIPLIER = 10;
     private static final int CONTROL_STEP_MULTIPLIER = 5;
     private static final int HIGHLIGHT_COLOUR = 0x7fffffff;
-    private static final int LINK_COLOUR = ChainSign.LINKED_COLOUR;
+    private static final int LINK_COLOUR = 0xff7fd4ff;
+
+    /** Prototype: which of the three motions is shown. */
+    public static int chainLook;
+
     private static final int SNAP_FILL_COLOUR = 0x307fd4ff;
 
     /** What half the chain and the tail of a letter like g take of an element's padding. */
@@ -659,16 +663,10 @@ public class HudElementEditor extends Screen {
             if (!placeChain(element, this.chain)) {
                 continue;
             }
-            final int id = element.coreSettings.elementId;
-            final int other = element.node.parent().settings().elementId;
-            final int colour =
-                    this.isPointedAt(id) || this.isPointedAt(other)
-                            ? LINK_COLOUR
-                            : ChainSign.COLOUR;
             if (this.newlyLinked.contains(element.node)) {
-                this.chain.drawLinking(context, colour, sinceLink);
+                this.chain.drawLinking(context, sinceLink);
             } else {
-                this.chain.draw(context, colour);
+                this.chain.draw(context);
             }
         }
         this.isTorn = this.isTorn && this.tornChain.drawTorn(context, now);
@@ -940,14 +938,17 @@ public class HudElementEditor extends Screen {
                     return super.mouseDragged(event, deltaX, deltaY);
                 }
                 this.isTorn = placeChain(element, this.tornChain);
-                this.tornChain.tear(
-                        this.millis(), mouseX - this.selectedMouseX, mouseY - this.selectedMouseY);
+                this.tornChain.grab();
                 final Map<LinkedLayout.Node, LinkedLayout.Node> before = neighbours();
                 unlink(element);
                 this.startLinking(before);
                 this.selectPosition();
             }
             this.isDragged = true;
+            if (this.isTorn) {
+                this.tornChain.pull(
+                        this.millis(), mouseX - this.selectedMouseX, mouseY - this.selectedMouseY);
+            }
             this.updateElementPosition(
                     (int) (this.selectedMouseX - mouseX), (int) (this.selectedMouseY - mouseY));
             VanillaHud.arrange();
@@ -967,6 +968,8 @@ public class HudElementEditor extends Screen {
             this.isTorn = false;
             this.startLinking(before);
             this.snap = null;
+        } else if (this.isTorn) {
+            this.tornChain.breakApart(this.millis());
         }
         return super.mouseReleased(event);
     }
