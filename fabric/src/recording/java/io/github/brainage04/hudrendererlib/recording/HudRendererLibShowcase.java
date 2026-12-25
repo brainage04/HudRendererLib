@@ -287,6 +287,9 @@ public final class HudRendererLibShowcase {
                     DemoElements.stackAtRight();
                 });
         this.server.runOnServer(HudRendererLibShowcase::prepareScoreboard);
+        // clear of the chat, which shows the answers to the commands
+        ClientGameTestRecorder.placePerformanceOverlay(
+                this.context, PerformanceOverlayPlacement.TOP_LEFT);
         this.stage(
                 "game_hud.on",
                 "Avoid Vanilla HUD",
