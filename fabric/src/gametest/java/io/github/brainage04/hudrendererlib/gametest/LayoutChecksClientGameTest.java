@@ -172,16 +172,26 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
             final String text,
             final List<String> faults) {
         show(context, anchor, anchor.isRight() ? -x : x, anchor.isBottom() ? -y : y, text);
-        // text as wide as the window ends beside the crosshair or the hotbar, and stays there
-        final boolean coversGame =
-                text.equals(LONG_LINE) && (y == 0 ? !anchor.isTop() : !anchor.isBottom());
         context.runOnClient(
-                _ -> {
+                client -> {
                     final String place = "%s%s %d,%d: ".formatted(where, anchor, x, y);
-                    LayoutChecks.hudFaults().stream()
-                            .filter(fault -> !coversGame || !fault.contains(" overlaps the "))
-                            .map(place::concat)
-                            .forEach(faults::add);
+                    final List<String> found = LayoutChecks.hudFaults();
+                    final boolean reachesCrosshair =
+                            text.equals(LONG_LINE)
+                                    && y == 0
+                                    && !anchor.isTop()
+                                    && !anchor.isBottom()
+                                    && (anchor == EnumElementAnchor.CENTER
+                                            || client.font.width(text)
+                                                    > HudRenderer.getScaledWidth() / 2);
+                    if (reachesCrosshair
+                            && !found.removeIf(
+                                    fault ->
+                                            fault.startsWith("First probe")
+                                                    && fault.contains(" overlaps the crosshair"))) {
+                        faults.add(place + "the crosshair is not covered");
+                    }
+                    found.stream().map(place::concat).forEach(faults::add);
                     if (!FIRST.isShown() || !SECOND.isShown()) {
                         faults.add(place + "a probe is not shown");
                     }
@@ -385,9 +395,10 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
 
         @Override
         protected void init() {
+            // the game scrolls the name, which must not reach the edge of the window
             this.addRenderableWidget(
                     Button.builder(Component.literal("Too long a name"), _ -> {})
-                            .bounds(WIDTH, WIDTH, HEIGHT, HEIGHT)
+                            .bounds(this.width / 2, WIDTH, HEIGHT, HEIGHT)
                             .build());
         }
 
