@@ -102,7 +102,9 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
                             }
                         }
                         if (!faults.isEmpty()) {
-                            throw new AssertionError(String.join("\n", faults));
+                            faults.forEach(fault -> System.out.println("LAYOUT FAULT " + fault));
+                            throw new AssertionError(
+                                    faults.size() + " layout faults, listed above");
                         }
                         checkBrokenLayouts(context, server::runCommand);
                     } finally {
