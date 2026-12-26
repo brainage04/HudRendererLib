@@ -62,6 +62,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.LerpingBossEvent;
+import net.minecraft.client.gui.components.toasts.TutorialToast;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
@@ -1681,6 +1682,10 @@ public final class HudClientScenarios {
     private static void vanillaHud(final IDriver driver) {
         driver.onClient(_ -> placeInCorner());
         assertPlaces(driver, "no vanilla HUD", 0, 0);
+        final ToastProbe toast = new ToastProbe(Minecraft.getInstance().font);
+        driver.onClient(client -> client.gui.toastManager().addToast(toast));
+        assertPlaces(driver, "a toast", 0, toast.height());
+        driver.onClient(client -> client.gui.toastManager().clear());
 
         driver.onClient(client -> addEffects(client, MobEffects.SPEED, MobEffects.LUCK));
         assertPlaces(driver, "a row of effects", 0, EFFECT_ROW_BOTTOM);
@@ -2072,6 +2077,21 @@ public final class HudClientScenarios {
                     lower.x = places[2];
                     lower.y = places[3];
                 });
+    }
+
+    private static final class ToastProbe extends TutorialToast {
+        private float top = Float.NaN;
+
+        private ToastProbe(final Font font) {
+            super(font, Icons.TREE, Component.literal("Toast"), null, false);
+        }
+
+        @Override
+        public void extractRenderState(
+                final GuiGraphicsExtractor graphics, final Font font, final long fullyVisibleForMs) {
+            this.top = graphics.pose().m21();
+            super.extractRenderState(graphics, font, fullyVisibleForMs);
+        }
     }
 
     private static void placeInCorner() {
