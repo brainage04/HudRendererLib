@@ -115,8 +115,8 @@ public final class HudClientScenarios {
                     new LinkedProbe(config -> config.linkedSecond, 90, 30),
                     new LinkedProbe(config -> config.linkedThird, 50, 20));
 
-    /** Longer than the widest single pixel space, 256. */
-    private static final String WIDE_HEADING = "The longest heading of them all ".repeat(4).strip();
+    /** Longer than the widest single pixel space, 256, and no wider than the smallest GUI. */
+    private static final String WIDE_HEADING = "The longest heading of them all ".repeat(2).strip();
 
     private static final int PROBE_WIDTH = 80;
     private static final String FIXTURE_CONFIG_NAME = "hudrendererlib-gametest";

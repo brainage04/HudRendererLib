@@ -71,19 +71,17 @@ public class HudRenderer {
             hide(coreSettings);
             return;
         }
-        final ElementCorners box =
-                placeLines(renderer, lines, HudRendererLib.getMaxWidth(coreSettings), coreSettings);
+        final List<WrappedLine> wrappedLines = wrapLines(renderer, lines, coreSettings);
+        final ElementCorners box = placeLines(renderer, wrappedLines, coreSettings);
         if (!coreSettings.hasNoRoom) {
-            drawLines(renderer, drawContext, lines, box, coreSettings);
+            drawWrapped(renderer, drawContext, wrappedLines, box, coreSettings);
         }
     }
 
     private static ElementCorners placeLines(
             final Font renderer,
-            final TextList lines,
-            final int maxWidth,
+            final List<WrappedLine> wrappedLines,
             final CoreSettings coreSettings) {
-        final List<WrappedLine> wrappedLines = wrapLines(renderer, lines, maxWidth);
         int width = 0;
         for (WrappedLine line : wrappedLines) {
             width = Math.max(width, line.width());
@@ -141,11 +139,20 @@ public class HudRenderer {
             final TextList lines,
             final ElementCorners box,
             final CoreSettings coreSettings) {
+        drawWrapped(
+                renderer, drawContext, wrapLines(renderer, lines, coreSettings), box, coreSettings);
+    }
+
+    private static void drawWrapped(
+            final Font renderer,
+            final GuiGraphicsExtractor drawContext,
+            final List<WrappedLine> wrappedLines,
+            final ElementCorners box,
+            final CoreSettings coreSettings) {
         renderBackdrop(drawContext, box, coreSettings);
         final int padding = HudRendererLib.getPadding(coreSettings);
         int posY = box.top + boxPadding(coreSettings);
-        for (WrappedLine line :
-                wrapLines(renderer, lines, HudRendererLib.getMaxWidth(coreSettings))) {
+        for (WrappedLine line : wrappedLines) {
             drawText(
                     drawContext,
                     renderer,
@@ -245,16 +252,31 @@ public class HudRenderer {
         drawContext.text(renderer, text, x, y, colour, hasShadow);
     }
 
+    public static int widestText(final CoreSettings coreSettings) {
+        final int screenWidth =
+                Math.max(
+                        1,
+                        getScaledWidth()
+                                - Math.max(0, ConfigUtils.getConfig().screenMargin) * 2
+                                - textPadding(coreSettings));
+        final int maxWidth = HudRendererLib.getMaxWidth(coreSettings);
+        return maxWidth > 0 ? Math.min(maxWidth, screenWidth) : screenWidth;
+    }
+
     private static List<WrappedLine> wrapLines(
-            final Font renderer, final TextList lines, final int maxWidth) {
-        final int wrapWidth = Math.max(1, maxWidth);
+            final Font renderer, final TextList lines, final CoreSettings coreSettings) {
+        final int widest = widestText(coreSettings);
+        final boolean hasMaxWidth = HudRendererLib.getMaxWidth(coreSettings) > 0;
         final List<WrappedLine> wrappedLines = new ArrayList<>();
 
         for (Component line : lines) {
-            final List<FormattedCharSequence> splitLines =
-                    maxWidth > 0
-                            ? renderer.split(line, wrapWidth)
-                            : List.of(line.getVisualOrderText());
+            final FormattedCharSequence text = line.getVisualOrderText();
+            final int width = renderer.width(text);
+            if (!hasMaxWidth && width <= widest) {
+                wrappedLines.add(new WrappedLine(text, width));
+                continue;
+            }
+            final List<FormattedCharSequence> splitLines = renderer.split(line, widest);
 
             if (splitLines.isEmpty()) {
                 wrappedLines.add(new WrappedLine(FormattedCharSequence.EMPTY, 0));
@@ -323,6 +345,10 @@ public class HudRenderer {
             final GuiGraphicsExtractor graphics,
             final DeltaTracker deltaTracker) {
         if (!(Minecraft.getInstance().gui.screen() instanceof AbstractConfigScreen)) {
+            final CoreSettings settings = usableSettings(element);
+            if (settings != null) {
+                settings.extractedFrame = VanillaHud.frame();
+            }
             element.extractRenderState(graphics, deltaTracker);
         }
     }

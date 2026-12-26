@@ -5,6 +5,7 @@ import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
 import io.github.brainage04.hudrendererlib.config.core.EnumNumberSpacing;
 import io.github.brainage04.hudrendererlib.config.core.EnumTextAlignment;
 import io.github.brainage04.hudrendererlib.config.overrides.custom.LineSettings;
+import io.github.brainage04.hudrendererlib.hud.core.HudRenderer;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -288,8 +289,8 @@ public final class NumberLines {
     }
 
     /**
-     * The width of the line that needs the most room. The renderer wraps lines at the maximum
-     * width, and spacing must not push a line past it.
+     * The width of the line that needs the most room. The renderer wraps lines at the widest text,
+     * and spacing must not push a line past it.
      */
     private int width(final Font font, final EnumTextAlignment alignment) {
         final boolean atEdges = alignment == EnumTextAlignment.EDGES;
@@ -307,8 +308,7 @@ public final class NumberLines {
     }
 
     private int limit(final int width) {
-        final int maxWidth = HudRendererLib.getMaxWidth(this.settings);
-        return maxWidth > 0 ? Math.min(width, maxWidth) : width;
+        return Math.min(width, HudRenderer.widestText(this.settings));
     }
 
     private int filledLength(final Font font, final Line line, final int index) {

@@ -90,6 +90,18 @@ class LinkedLayoutTest {
     }
 
     @Test
+    void anElementBesideAStackIsLeftOutWhenItWouldLeaveTheScreen() {
+        final var root = this.node("a", EnumElementAnchor.TOP_LEFT, 300, 20);
+        final var beside = this.node("b", 150, 20, "a", EnumLinkSide.RIGHT);
+        this.arrange();
+        assertBox(root, 5, 5, 305, 25);
+        assertTrue(beside.isLeftOut());
+        this.layout.setEdited(true);
+        this.arrange();
+        assertBox(beside, 305, 5, 455, 25);
+    }
+
+    @Test
     void aStackIsLinkedAboveAnotherWithAllOfItsElements() {
         final var last = this.node("a", 50, 10, "b", EnumLinkSide.BELOW);
         final var first = this.node("b", 60, 20, "c", EnumLinkSide.ABOVE);
@@ -210,6 +222,23 @@ class LinkedLayoutTest {
     }
 
     @Test
+    void aStackFromALargerScreenComesBackWhole() {
+        final var root = this.node("a", EnumElementAnchor.TOP_LEFT, 50, 20);
+        final var below = this.node("b", 60, 30, "a", EnumLinkSide.BELOW);
+        root.settings().x = 900;
+        root.settings().y = 500;
+        this.arrange();
+        assertBox(root, 335, 145, 395, 165);
+        assertBox(below, 335, 165, 395, 195);
+        root.settings().elementAnchor = EnumElementAnchor.BOTTOM_RIGHT;
+        root.settings().x = -900;
+        root.settings().y = -500;
+        this.arrange();
+        assertBox(root, 5, 5, 65, 25);
+        assertBox(below, 5, 25, 65, 55);
+    }
+
+    @Test
     void theGapBelowTheCrosshairDoesNotDependOnTheHeight() {
         final var first = this.node("a", EnumElementAnchor.CENTER, 50, 20);
         final var next = this.node("b", 50, 31, "a", EnumLinkSide.BELOW);
@@ -244,6 +273,56 @@ class LinkedLayoutTest {
         this.layout.setIndicator(0, 0, 0, 0);
         this.arrange();
         assertEquals(109, element.top());
+    }
+
+    @Test
+    void whatHangsBesideAnElementFromALargerScreenComesBackToo() {
+        final var root = this.node("a", EnumElementAnchor.TOP_LEFT, 50, 20);
+        final var right = this.node("b", 60, 20, "a", EnumLinkSide.RIGHT);
+        final var left = this.node("c", 40, 20, "a", EnumLinkSide.LEFT);
+        root.settings().x = 900;
+        this.arrange();
+        assertBox(right, 335, 5, 395, 25);
+        assertBox(root, 285, 5, 335, 25);
+        root.settings().x = -900;
+        this.arrange();
+        assertBox(left, 5, 5, 45, 25);
+        assertBox(root, 45, 5, 95, 25);
+        this.layout.arrange(SCREEN_WIDTH, SCREEN_HEIGHT, -MARGIN);
+        assertBox(left, 0, 5, 40, 25);
+        // the links turn back to the left below the right one
+        this.node("d", 60, 20, "b", EnumLinkSide.BELOW);
+        final var turned = this.node("e", 130, 20, "d", EnumLinkSide.LEFT);
+        this.arrange();
+        assertBox(turned, 5, 25, 135, 45);
+        assertBox(root, 85, 5, 135, 25);
+    }
+
+    @Test
+    void aStackBelowTheCrosshairEndsAboveTheHearts() {
+        final var first = this.node("a", EnumElementAnchor.CENTER, 50, 20);
+        final var next = this.node("b", 50, 20, "a", EnumLinkSide.BELOW);
+        first.settings().startsBelowCrosshair = true;
+        first.settings().x = 0;
+        first.settings().y = 0;
+        first.settings().leaveOutOrder = 1;
+        this.layout.setBars(109, 149, 291);
+        this.arrange();
+        assertBox(first, 175, 109, 225, 129);
+        assertBox(next, 175, 129, 225, 149);
+        this.layout.setBars(109, 148, 291);
+        this.arrange();
+        assertTrue(first.isLeftOut());
+        assertBox(next, 175, 109, 225, 129);
+        next.show(50, 40);
+        this.arrange();
+        assertTrue(next.isLeftOut());
+        first.settings().x = 1;
+        this.arrange();
+        assertTrue(next.isLeftOut());
+        first.settings().x = 150;
+        this.arrange();
+        assertFalse(first.isLeftOut());
     }
 
     @Test

@@ -16,6 +16,9 @@ public class CoreSettings {
 
     @ConfigEntry.Gui.Excluded public transient int shiftY;
 
+    /** The last frame in which the game drew the layer of the element. */
+    @ConfigEntry.Gui.Excluded public transient int extractedFrame;
+
     /** Whether the game's own HUD leaves no place for the element in this frame. */
     @ConfigEntry.Gui.Excluded public transient boolean hasNoRoom;
 
