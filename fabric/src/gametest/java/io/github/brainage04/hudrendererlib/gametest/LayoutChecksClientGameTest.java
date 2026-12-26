@@ -172,8 +172,9 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
             final String text,
             final List<String> faults) {
         show(context, anchor, anchor.isRight() ? -x : x, anchor.isBottom() ? -y : y, text);
-        // text as wide as the window has no place beside the game's own HUD
-        final boolean coversGame = text.equals(LONG_LINE) && (!anchor.isTop() || y != 0);
+        // text as wide as the window ends beside the crosshair or the hotbar, and stays there
+        final boolean coversGame =
+                text.equals(LONG_LINE) && (y == 0 ? !anchor.isTop() : !anchor.isBottom());
         context.runOnClient(
                 _ -> {
                     final String place = "%s%s %d,%d: ".formatted(where, anchor, x, y);
@@ -181,7 +182,7 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
                             .filter(fault -> !coversGame || !fault.contains(" overlaps the "))
                             .map(place::concat)
                             .forEach(faults::add);
-                    if (!coversGame && (!FIRST.isShown() || !SECOND.isShown())) {
+                    if (!FIRST.isShown() || !SECOND.isShown()) {
                         faults.add(place + "a probe is not shown");
                     }
                 });

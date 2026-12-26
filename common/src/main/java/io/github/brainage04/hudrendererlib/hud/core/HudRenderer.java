@@ -276,8 +276,7 @@ public class HudRenderer {
                 wrappedLines.add(new WrappedLine(text, width));
                 continue;
             }
-            final List<FormattedCharSequence> splitLines =
-                    SplitLines.of(renderer, line, width, widest);
+            final List<FormattedCharSequence> splitLines = renderer.split(line, widest);
 
             if (splitLines.isEmpty()) {
                 wrappedLines.add(new WrappedLine(FormattedCharSequence.EMPTY, 0));

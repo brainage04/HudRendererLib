@@ -1,5 +1,5 @@
 diff --git a/common/src/main/java/io/github/brainage04/hudrendererlib/hud/core/HudRenderer.java b/common/src/main/java/io/github/brainage04/hudrendererlib/hud/core/HudRenderer.java
-index 680f171..3aad467 100644
+index ca986a3..4762b01 100644
 --- a/common/src/main/java/io/github/brainage04/hudrendererlib/hud/core/HudRenderer.java
 +++ b/common/src/main/java/io/github/brainage04/hudrendererlib/hud/core/HudRenderer.java
 @@ -272,7 +272,7 @@ public class HudRenderer {
