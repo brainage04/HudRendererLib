@@ -253,6 +253,30 @@ public final class VanillaHud {
         }
     }
 
+    /** Adds what the game draws, the place of its crosshair, and that of its hearts and food. */
+    static void collectShown(final List<LayoutChecks.Box> boxes) {
+        for (EnumRegion region : EnumRegion.ALL) {
+            final Box box = region.drawing;
+            if (!box.isEmpty()) {
+                boxes.add(
+                        new LayoutChecks.Box(
+                                "the game's " + region, box.left, box.top, box.right, box.bottom));
+            }
+        }
+        final int left = (HudRenderer.getScaledWidth() - LinkedLayout.CROSSHAIR_SIZE) / 2;
+        final int top = (HudRenderer.getScaledHeight() - LinkedLayout.CROSSHAIR_SIZE) / 2;
+        boxes.add(
+                new LayoutChecks.Box(
+                        "the crosshair",
+                        left,
+                        top,
+                        left + LinkedLayout.CROSSHAIR_SIZE,
+                        top + LinkedLayout.CROSSHAIR_END));
+        boxes.add(
+                new LayoutChecks.Box(
+                        "the hearts and food", BARS.left, BARS.top, BARS.right, BARS.bottom));
+    }
+
     /** Before the game draws its HUD: places the elements for what it drew in the last frame. */
     public static void startFrame() {
         final HudRendererLibConfig config = ConfigUtils.getConfig();

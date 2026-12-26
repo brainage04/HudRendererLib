@@ -9,7 +9,8 @@
 		"fabric-client-gametest": [
 			"io.github.brainage04.hudrendererlib.gametest.HudRendererLibClientGameTest",
 			"io.github.brainage04.hudrendererlib.gametest.TextBoxClientGameTest",
-			"io.github.brainage04.hudrendererlib.gametest.GridlinesClientGameTest"
+			"io.github.brainage04.hudrendererlib.gametest.GridlinesClientGameTest",
+			"io.github.brainage04.hudrendererlib.gametest.LayoutChecksClientGameTest"
 		]
 	}
 }

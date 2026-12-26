@@ -26,9 +26,9 @@ public final class LinkedLayout {
             List.of(EnumLinkSide.BELOW, EnumLinkSide.ABOVE, EnumLinkSide.RIGHT, EnumLinkSide.LEFT);
 
     // Hud.java:447 (26.3): the size of the crosshair's texture, whose last three rows are empty
-    private static final int CROSSHAIR_SIZE = 15;
+    static final int CROSSHAIR_SIZE = 15;
 
-    private static final int CROSSHAIR_END = 12;
+    static final int CROSSHAIR_END = 12;
 
     /** Stacks at the top are placed after the others. */
     private static final int LAST_RANK = 3;
