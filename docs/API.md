@@ -255,7 +255,7 @@ coreSettings.elementOverrides.lines
 
 Your mod provides the translation `...coreSettings.elementOverrides.lines.<name>` for each.
 
-`HudRenderer.renderElement(...)` places plain lines by the same setting. In a custom layout, `HudRenderer.alignContentX(...)` gives the X coordinate for content that is narrower than its element.
+`HudRenderer.renderElement(...)` places plain lines by the same setting. A line that is wider than the screen wraps. In a custom layout, `HudRenderer.alignContentX(...)` gives the X coordinate for content that is narrower than its element.
 
 Your mod provides the translations `...coreSettings.elementOverrides.numberSpacing` and `...textAlignment`, both with a `.@Tooltip`, as for the other overrides.
 
@@ -291,7 +291,7 @@ An element whose width depends on the free room beside it places itself at its l
 
 A stack that is too high for its place gets lower first, then loses elements. `leastHeight(...)` and `heightWithin(...)` say how low an element can get, and `leaveOutOrder()` which one goes first. A stack that grows up from a bottom corner stands on a box that is already there, such as one beside the hotbar.
 
-An element with the Center anchor whose `startsBelowCrosshair()` returns `true` starts one screen margin below the crosshair, whatever its height, and its Y coordinate moves it from there. While the crosshair is on a target that a weapon with a cooldown can hit, and for a second after that, it starts below the ready icon of the game's attack indicator. The indicator's bar alone moves nothing. It is drawn over the padding of the element, if the element is on a layer below the crosshair.
+An element with the Center anchor whose `startsBelowCrosshair()` returns `true` starts one screen margin below the crosshair, whatever its height, and its Y coordinate moves it from there. While the crosshair is on a target that a weapon with a cooldown can hit, and for a second after that, it starts below the ready icon of the game's attack indicator. The indicator's bar alone moves nothing. A stack there ends above the hearts and food, and leaves out elements that do not fit. The bar is drawn over the padding of the element, if the element is on a layer below the crosshair.
 
 ## The game's own HUD
 
@@ -306,6 +306,19 @@ HudRendererLib.registerVanillaStatusEffectsHider(() -> getConfig().statusEffectH
 ```
 
 The icons are hidden while any registered supplier returns true, and top-right elements are not moved down for them.
+
+## Layout checks
+
+`LayoutChecks` lists what is wrong with the layout, in GUI units, for a client GameTest to fail on:
+
+```java
+List<String> faults = LayoutChecks.hudFaults();
+faults.addAll(LayoutChecks.screenFaults(client.gui.screen()));
+```
+
+`hudFaults(...)` reads the elements that are shown. It reports two that overlap, one that leaves the window or covers the crosshair, the hearts and food or anything the game drew in the last frame that elements make room for, and text that leaves its element. It leaves out the elements that you name, for one that others may cover. `screenFaults(...)` reports text that leaves the window, its button or its row of an `ObjectSelectionList`, and texts of one button or row that overlap. Call both on the client thread, at every GUI scale that you support.
+
+Both draw everything once more where nothing is shown, so call them only in tests.
 
 ## Versions and key codes
 

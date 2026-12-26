@@ -276,6 +276,11 @@ public final class LinkedLayout {
     private int indicatorRight;
     private int indicatorBottom;
 
+    // the game's hearts and food above the hotbar
+    private int barsLeft;
+    private int barsTop = Integer.MAX_VALUE;
+    private int barsRight;
+
     void setEdited(final boolean isInEditor) {
         this.isEdited = isInEditor;
     }
@@ -287,10 +292,16 @@ public final class LinkedLayout {
         this.indicatorBottom = bottom;
     }
 
+    /** Ends the room of the stacks that start below the crosshair. */
+    void setBars(final int left, final int top, final int right) {
+        this.barsLeft = left;
+        this.barsTop = top;
+        this.barsRight = right;
+    }
+
     /** Whether a box that starts below the crosshair would cover the attack indicator. */
     private boolean isUnderIndicator(final Node root, final Column column) {
-        return root.origin.settings.startsBelowCrosshair
-                && root.origin.settings.elementAnchor == EnumElementAnchor.CENTER
+        return startsBelowCrosshair(root.origin.settings)
                 && column.left < this.indicatorRight
                 && this.indicatorLeft < column.left + column.width
                 && column.top < this.indicatorBottom
@@ -476,13 +487,17 @@ public final class LinkedLayout {
         return anchor.isTop() ? LAST_RANK : anchor.isBottom() ? 2 : 1;
     }
 
+    private static boolean startsBelowCrosshair(final CoreSettings position) {
+        return position.startsBelowCrosshair && position.elementAnchor == EnumElementAnchor.CENTER;
+    }
+
     /** Where a box of this height starts when its Y coordinate is 0. */
     static int startY(
             final CoreSettings position,
             final int height,
             final int screenHeight,
             final int margin) {
-        return position.startsBelowCrosshair && position.elementAnchor == EnumElementAnchor.CENTER
+        return startsBelowCrosshair(position)
                 ? (screenHeight - CROSSHAIR_SIZE) / 2 + CROSSHAIR_END + margin
                 : position.elementAnchor.offsetY(screenHeight - height);
     }
@@ -508,8 +523,7 @@ public final class LinkedLayout {
     private boolean reachesCrosshair(final Column column) {
         for (Node other : this.placed) {
             final CoreSettings position = other.root().origin.settings;
-            if (position.startsBelowCrosshair
-                    && position.elementAnchor == EnumElementAnchor.CENTER
+            if (startsBelowCrosshair(position)
                     && position.x == 0
                     && position.y == 0
                     && other.left < column.left + column.width
@@ -718,6 +732,12 @@ public final class LinkedLayout {
     private int floor(final Column column) {
         int floor = this.screenHeight - this.margin;
         this.below = null;
+        if (startsBelowCrosshair(column.nodes.getFirst().root().origin.settings)
+                && column.top < this.barsTop
+                && this.barsLeft < column.left + column.width
+                && column.left < this.barsRight) {
+            floor = Math.min(floor, this.barsTop);
+        }
         for (Node other : this.placed) {
             if (other.left < column.left + column.width
                     && column.left < other.right()

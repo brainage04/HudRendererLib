@@ -264,6 +264,27 @@ class LinkedLayoutTest {
     }
 
     @Test
+    void aStackBelowTheCrosshairEndsAboveTheHearts() {
+        final var first = this.node("a", EnumElementAnchor.CENTER, 50, 20);
+        final var next = this.node("b", 50, 20, "a", EnumLinkSide.BELOW);
+        first.settings().startsBelowCrosshair = true;
+        first.settings().x = 0;
+        first.settings().y = 0;
+        first.settings().leaveOutOrder = 1;
+        this.layout.setBars(109, 149, 291);
+        this.arrange();
+        assertBox(first, 175, 109, 225, 129);
+        assertBox(next, 175, 129, 225, 149);
+        this.layout.setBars(109, 148, 291);
+        this.arrange();
+        assertTrue(first.isLeftOut());
+        assertBox(next, 175, 109, 225, 129);
+        first.settings().x = 150;
+        this.arrange();
+        assertFalse(first.isLeftOut());
+    }
+
+    @Test
     void aStackThatIsTooHighGetsShorterAndThenLosesElements() {
         final var root = this.node("a", EnumElementAnchor.TOP_LEFT, 50, 100);
         final var list = new List("list", 5);

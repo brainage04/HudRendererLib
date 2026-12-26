@@ -313,6 +313,7 @@ public final class VanillaHud {
         }
         LAYOUT.resetLimits();
         LAYOUT.setEdited(Minecraft.getInstance().gui.screen() instanceof HudElementEditor);
+        LAYOUT.setBars(BARS.left, BARS.top, BARS.right);
         LAYOUT.setIndicator(INDICATOR.left, INDICATOR.top, INDICATOR.right, INDICATOR.bottom);
         arrange();
         final boolean isAvoided =
