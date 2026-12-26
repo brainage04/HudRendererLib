@@ -33,6 +33,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.locale.Language;
@@ -92,6 +94,7 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
                     context.runOnClient(_ -> hideOthers(others));
                     try {
                         final List<String> faults = new ArrayList<>();
+                        checkScreenVisibility(context);
                         for (int[] window : WINDOWS) {
                             for (int scale = 1; scale <= LARGEST_SCALE; scale++) {
                                 resize(context, window[0], window[1], scale);
@@ -121,6 +124,38 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
                                     ConfigUtils.saveConfigClasses();
                                 });
                         resize(context, original[0], original[1], original[2]);
+                    }
+                });
+    }
+
+    private static void checkScreenVisibility(final ClientGameTestContext context) {
+        show(context, EnumElementAnchor.TOP_LEFT, MARGIN, MARGIN, "HUD");
+        try {
+            context.setScreen(() -> new ChatScreen("", false));
+            expectHud(context, true);
+            context.setScreen(HudElementEditor::new);
+            expectHud(context, true);
+            context.runOnClient(
+                    client -> ((HudElementEditor) client.gui.screen()).closeWithoutSaving());
+            context.setScreen(() -> new PauseScreen(true));
+            expectHud(context, false);
+        } finally {
+            context.setScreen(() -> null);
+        }
+        expectHud(context, true);
+    }
+
+    private static void expectHud(final ClientGameTestContext context, final boolean visible) {
+        context.runOnClient(_ -> FIRST.rendered = false);
+        context.waitTicks(SETTLE_TICKS);
+        if (!visible) {
+            context.takeScreenshot("pause-menu");
+        }
+        context.runOnClient(
+                client -> {
+                    if (FIRST.rendered != visible) {
+                        throw new AssertionError(
+                                "Expected HUD visible=" + visible + " on " + client.gui.screen());
                     }
                 });
     }
@@ -442,6 +477,7 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
     /** The first one is placed by the library, and the second one draws where the test says. */
     private static final class Probe implements ICoreHudElement<ProbeSettings> {
         private final boolean isFirst;
+        private boolean rendered;
         private String text = "";
         private int scale = 1;
 
@@ -472,6 +508,7 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
         public void render(final GuiGraphicsExtractor graphics, final DeltaTracker deltaTracker) {
             final Font font = Minecraft.getInstance().font;
             if (this.isFirst) {
+                this.rendered = true;
                 final TextList lines = new TextList();
                 lines.add(Component.literal(this.text));
                 HudRenderer.renderElement(font, graphics, lines, this.settings());
