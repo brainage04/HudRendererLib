@@ -9,10 +9,12 @@ import io.github.brainage04.hudrendererlib.hud.core.HudElementEditor;
 import io.github.brainage04.hudrendererlib.hud.core.HudRenderer;
 import io.github.brainage04.hudrendererlib.hud.core.ICoreHudElement;
 import io.github.brainage04.hudrendererlib.hud.core.LayoutChecks;
+import io.github.brainage04.hudrendererlib.util.ConfigUtils;
 import io.github.brainage04.hudrendererlib.util.TextList;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestServers;
 import io.github.brainage04.minecraftmodconventions.GameTestRecorderEnvironment;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import me.shedaniel.autoconfig.AutoConfig;
 import me.shedaniel.autoconfig.ConfigData;
@@ -69,7 +71,7 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
                                                 client.getWindow().getHeight(),
                                                 client.options.guiScale().get()
                                             });
-                    final List<CoreSettings> others = new ArrayList<>();
+                    final List<ICoreHudElement<?>> others = new ArrayList<>();
                     context.runOnClient(_ -> hideOthers(others));
                     try {
                         final List<String> faults = new ArrayList<>();
@@ -91,18 +93,24 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
                                 _ -> {
                                     FIRST.settings().enabled = false;
                                     SECOND.settings().enabled = false;
-                                    others.forEach(settings -> settings.enabled = true);
+                                    others.forEach(
+                                            element ->
+                                                    element.getElementConfig()
+                                                                    .getCoreSettings()
+                                                                    .enabled =
+                                                            true);
+                                    ConfigUtils.saveConfigClasses();
                                 });
                         resize(context, original[0], original[1], original[2]);
                     }
                 });
     }
 
-    private static void hideOthers(final List<CoreSettings> others) {
+    private static void hideOthers(final List<ICoreHudElement<?>> others) {
         for (ICoreHudElement<?> element : HudRenderer.REGISTERED_ELEMENTS) {
             final ICoreSettingsContainer config = element.getElementConfig();
             if (config != null && config.getCoreSettings().enabled) {
-                others.add(config.getCoreSettings());
+                others.add(element);
                 config.getCoreSettings().enabled = false;
             }
         }
@@ -111,6 +119,8 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
         HudRendererLib.registerHudElement(FIRST);
         HudRendererLib.registerHudElement(SECOND);
         HudElementEditor.populateCoreSettingsElements();
+        // closing the editor loads them again
+        ConfigUtils.saveConfigClasses();
     }
 
     private static void checkPlaces(
@@ -142,11 +152,11 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
 
     private static void checkBrokenLayouts(final ClientGameTestContext context) {
         show(context, EnumElementAnchor.TOP_LEFT, 5, 5, "Short");
-        expect(context, "");
+        expect(context);
         SECOND.box = new ElementCorners(-1, 100, WIDTH, 100 + HEIGHT);
         expect(context, "Second probe [-1,100 to 60,120] leaves the window");
         SECOND.box = new ElementCorners(5, 5, WIDTH, HEIGHT);
-        expect(context, "First probe [5,5 to .*] overlaps Second probe .*");
+        expect(context, "First probe [5,5 to ", " overlaps Second probe");
         final int[] middle =
                 context.computeOnClient(
                         _ ->
@@ -156,15 +166,15 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
                                 });
         SECOND.box =
                 new ElementCorners(middle[0], middle[1], middle[0] + WIDTH, middle[1] + HEIGHT);
-        expect(context, "Second probe .* overlaps the crosshair .*");
+        expect(context, "Second probe", " overlaps the crosshair");
         SECOND.box =
                 new ElementCorners(
                         middle[0], middle[1] * 2 - HEIGHT, middle[0] + WIDTH, middle[1] * 2);
-        expect(context, "Second probe .* overlaps the game's HOTBAR .*");
+        expect(context, "Second probe", " overlaps the game's HOTBAR");
         SECOND.box = new ElementCorners(100, 100, 100 + WIDTH, 100 + HEIGHT);
-        expect(context, "");
+        expect(context);
         SECOND.text = "Wider than its box";
-        expect(context, "\"Wider than its box\" .* leaves Second probe .*");
+        expect(context, "\"Wider than its box\"", " leaves Second probe");
         SECOND.text = "";
         context.runOnClient(_ -> SECOND.settings().enabled = false);
         context.runOnClient(
@@ -181,16 +191,22 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
                 });
     }
 
-    private static void expect(final ClientGameTestContext context, final String expected) {
+    /** One fault with all of these parts, or no fault at all without any. */
+    private static void expect(final ClientGameTestContext context, final String... parts) {
         context.waitTicks(SETTLE_TICKS);
         context.runOnClient(
                 _ -> {
                     final List<String> faults = LayoutChecks.hudFaults();
-                    if (expected.isEmpty()
+                    if (parts.length == 0
                             ? !faults.isEmpty()
-                            : faults.stream().noneMatch(fault -> fault.matches(expected + ".*"))) {
+                            : faults.stream()
+                                    .noneMatch(
+                                            fault ->
+                                                    Arrays.stream(parts)
+                                                            .allMatch(fault::contains))) {
                         throw new AssertionError(
-                                "Expected \"%s\", but found %s".formatted(expected, faults));
+                                "Expected %s, but found %s"
+                                        .formatted(Arrays.toString(parts), faults));
                     }
                 });
     }
