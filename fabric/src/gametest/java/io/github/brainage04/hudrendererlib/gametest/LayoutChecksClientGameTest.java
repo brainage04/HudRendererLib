@@ -138,9 +138,14 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
     private static void checkPlaces(
             final ClientGameTestContext context, final String where, final List<String> faults) {
         for (EnumElementAnchor anchor : EnumElementAnchor.values()) {
-            checkPlace(context, where, anchor, MARGIN, MARGIN, SHORT_LINE, faults);
-            checkPlace(context, where, anchor, 0, 0, LONG_LINE, faults);
-            checkPlace(context, where, anchor, FAR_X, FAR_Y, LONG_LINE, faults);
+            // its place in the middle is on the crosshair
+            if (anchor != EnumElementAnchor.CENTER) {
+                checkPlace(context, where, anchor, MARGIN, MARGIN, SHORT_LINE, faults);
+            }
+            checkPlace(context, where, anchor, FAR_X, FAR_Y, SHORT_LINE, faults);
+            if (anchor.isTop()) {
+                checkPlace(context, where, anchor, 0, 0, LONG_LINE, faults);
+            }
         }
         context.setScreen(HudElementEditor::new);
         context.waitTicks(SETTLE_TICKS);
@@ -162,21 +167,11 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
             final String text,
             final List<String> faults) {
         show(context, anchor, anchor.isRight() ? -x : x, anchor.isBottom() ? -y : y, text);
-        final boolean isShort = text.equals(SHORT_LINE);
-        // a text as wide as the window, and one in the middle, cannot miss the crosshair
-        final boolean coversCrosshair =
-                isShort ? anchor == EnumElementAnchor.CENTER : !anchor.isTop() || y != 0;
         context.runOnClient(
                 _ -> {
                     final String place = "%s%s %d,%d: ".formatted(where, anchor, x, y);
-                    LayoutChecks.hudFaults().stream()
-                            .filter(fault -> !coversCrosshair || !fault.contains(" overlaps the "))
-                            .map(place::concat)
-                            .forEach(faults::add);
-                    // the game's hotbar may leave no place in the middle of the bottom
-                    if (anchor != EnumElementAnchor.BOTTOM
-                            && (isShort || !coversCrosshair)
-                            && (!FIRST.isShown() || !SECOND.isShown())) {
+                    LayoutChecks.hudFaults().stream().map(place::concat).forEach(faults::add);
+                    if (!FIRST.isShown() || !SECOND.isShown()) {
                         faults.add(place + "a probe is not shown");
                     }
                 });
@@ -203,6 +198,9 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
         expect(context);
         // film-setting: a hidden HUD has no faults, outside recordings
         context.runOnClient(client -> client.gui.hud.toggle());
+        context.runOnClient(_ -> FIRST.settings().elementAnchor = EnumElementAnchor.CENTER);
+        expect(context, "First probe", " overlaps the crosshair");
+        context.runOnClient(_ -> FIRST.settings().elementAnchor = EnumElementAnchor.TOP_LEFT);
         final int[] middle =
                 context.computeOnClient(
                         _ ->
@@ -223,7 +221,7 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
                         middle[1] * 2 - ABOVE_HOTBAR - HEIGHT,
                         middle[0],
                         middle[1] * 2 - ABOVE_HOTBAR);
-        expect(context, "Second probe", " overlaps the game's hearts, armor and food");
+        expect(context, "Second probe", " overlaps the game's HEARTS");
         commands.accept("gamemode creative @a");
         expect(context);
         commands.accept("gamemode survival @a");

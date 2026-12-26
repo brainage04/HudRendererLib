@@ -90,6 +90,18 @@ class LinkedLayoutTest {
     }
 
     @Test
+    void anElementBesideAStackIsLeftOutWhenItWouldLeaveTheScreen() {
+        final var root = this.node("a", EnumElementAnchor.TOP_LEFT, 300, 20);
+        final var beside = this.node("b", 150, 20, "a", EnumLinkSide.RIGHT);
+        this.arrange();
+        assertBox(root, 5, 5, 305, 25);
+        assertTrue(beside.isLeftOut());
+        this.layout.setEdited(true);
+        this.arrange();
+        assertBox(beside, 305, 5, 455, 25);
+    }
+
+    @Test
     void aStackIsLinkedAboveAnotherWithAllOfItsElements() {
         final var last = this.node("a", 50, 10, "b", EnumLinkSide.BELOW);
         final var first = this.node("b", 60, 20, "c", EnumLinkSide.ABOVE);

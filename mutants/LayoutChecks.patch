@@ -1,8 +1,8 @@
 diff --git a/common/src/main/java/io/github/brainage04/hudrendererlib/hud/core/HudRenderer.java b/common/src/main/java/io/github/brainage04/hudrendererlib/hud/core/HudRenderer.java
-index 1aa639a..400e808 100644
+index f88ac1b..4a37421 100644
 --- a/common/src/main/java/io/github/brainage04/hudrendererlib/hud/core/HudRenderer.java
 +++ b/common/src/main/java/io/github/brainage04/hudrendererlib/hud/core/HudRenderer.java
-@@ -290,7 +290,7 @@ public class HudRenderer {
+@@ -273,7 +273,7 @@ public class HudRenderer {
              if (!hasMaxWidth) {
                  final FormattedCharSequence text = line.getVisualOrderText();
                  final int width = renderer.width(text);

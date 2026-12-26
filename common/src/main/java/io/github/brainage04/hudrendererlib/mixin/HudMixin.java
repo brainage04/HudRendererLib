@@ -15,9 +15,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
-import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -36,15 +34,6 @@ public class HudMixin {
 
     /** The rows of the 16 in crosshair_attack_indicator_full.png that are not empty (26.3). */
     @Unique private static final int hudrendererlib$READY_ICON_ROWS = 7;
-
-    // Hud.java:823-829 and 861-868 (26.3): icons of 9 pixels, each 8 after the last
-    @Unique private static final int hudrendererlib$STATUS_ICONS = 10;
-    @Unique private static final int hudrendererlib$STATUS_ICON = 9;
-    @Unique private static final int hudrendererlib$STATUS_ROW = 10;
-    @Unique private static final int hudrendererlib$STATUS_WIDTH = 81;
-
-    // Hud.java:866-872 and 980-982 (26.3): up two for regeneration, and down or both ways by one
-    @Unique private static final int hudrendererlib$HEART_JUMP = 2;
 
     @Unique private boolean hudrendererlib$asksForTarget;
 
@@ -141,61 +130,61 @@ public class HudMixin {
         return x;
     }
 
-    @Inject(method = "extractArmor", at = @At("HEAD"))
-    private static void extractArmor$head(
-            final GuiGraphicsExtractor graphics,
-            final Player player,
-            final int bottomRow,
-            final int healthRows,
-            final int rowHeight,
-            final int left,
-            final CallbackInfo ci) {
-        if (player.getArmorValue() > 0) {
-            // Hud.java:823 (26.3)
-            final int top = bottomRow - (healthRows - 1) * rowHeight - hudrendererlib$STATUS_ROW;
-            hudrendererlib$addStatusRow(left, top, top);
-        }
+    @ModifyArg(
+            method = "extractArmor",
+            at =
+                    @At(
+                            value = "INVOKE",
+                            target =
+                                    "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V"),
+            index = 2)
+    private static int extractArmor$icon(
+            final RenderPipeline pipeline,
+            final Identifier sprite,
+            final int x,
+            final int y,
+            final int width,
+            final int height) {
+        VanillaHud.addStatus(VanillaHud.EnumStatus.ARMOR, x, y, x + width, y + height);
+        return x;
     }
 
-    /** With the two pixels that a heart jumps, so that elements next to it keep still. */
-    @Inject(method = "extractHearts", at = @At("HEAD"))
-    private void extractHearts$head(
-            final GuiGraphicsExtractor graphics,
-            final Player player,
-            final int left,
-            final int bottomRow,
-            final int rowHeight,
-            final int offsetHeart,
-            final float maxHealth,
-            final int currentHealth,
-            final int oldHealth,
-            final int absorption,
-            final boolean blinks,
-            final CallbackInfo ci) {
-        final int hearts = Mth.ceil(maxHealth / 2.0) + Mth.ceil(absorption / 2.0);
-        final int rowsAbove = (hearts - 1) / hudrendererlib$STATUS_ICONS;
-        hudrendererlib$addStatusRow(
-                left, bottomRow - rowsAbove * rowHeight - hudrendererlib$HEART_JUMP, bottomRow + 1);
+    @ModifyArg(
+            method = "extractHeart",
+            at =
+                    @At(
+                            value = "INVOKE",
+                            target =
+                                    "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V"),
+            index = 2)
+    private int extractHeart$icon(
+            final RenderPipeline pipeline,
+            final Identifier sprite,
+            final int x,
+            final int y,
+            final int width,
+            final int height) {
+        VanillaHud.addStatus(VanillaHud.EnumStatus.HEARTS, x, y, x + width, y + height);
+        return x;
     }
 
-    @Inject(method = "extractFood", at = @At("HEAD"))
-    private void extractFood$head(
-            final GuiGraphicsExtractor graphics,
-            final Player player,
-            final int row,
-            final int right,
-            final CallbackInfo ci) {
-        hudrendererlib$addStatusRow(right - hudrendererlib$STATUS_WIDTH, row - 1, row + 1);
-    }
-
-    @Unique
-    private static void hudrendererlib$addStatusRow(
-            final int left, final int topRow, final int bottomRow) {
-        VanillaHud.addStatus(
-                left,
-                topRow,
-                left + hudrendererlib$STATUS_WIDTH,
-                bottomRow + hudrendererlib$STATUS_ICON);
+    @ModifyArg(
+            method = "extractFood",
+            at =
+                    @At(
+                            value = "INVOKE",
+                            target =
+                                    "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V"),
+            index = 2)
+    private int extractFood$icon(
+            final RenderPipeline pipeline,
+            final Identifier sprite,
+            final int x,
+            final int y,
+            final int width,
+            final int height) {
+        VanillaHud.addStatus(VanillaHud.EnumStatus.FOOD, x, y, x + width, y + height);
+        return x;
     }
 
     /** The attack indicator comes and goes with every attack, so its place is always taken. */
