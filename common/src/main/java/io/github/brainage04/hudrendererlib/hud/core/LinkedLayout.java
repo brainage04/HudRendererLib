@@ -281,8 +281,11 @@ public final class LinkedLayout {
     private int barsTop;
     private int barsRight;
 
-    /** Whether the game's bars end the room of the column that is placed now. */
     private boolean endsAtBars;
+
+    // the sides of a column with all that hangs on it
+    private int spanLeft;
+    private int spanRight;
 
     void setEdited(final boolean isInEditor) {
         this.isEdited = isInEditor;
@@ -494,11 +497,6 @@ public final class LinkedLayout {
         return position.startsBelowCrosshair && position.elementAnchor == EnumElementAnchor.CENTER;
     }
 
-    /** Whether the player left it at its place below the crosshair. */
-    private static boolean isAtCrosshair(final CoreSettings position) {
-        return startsBelowCrosshair(position) && position.x == 0 && position.y == 0;
-    }
-
     /** Where a box of this height starts when its Y coordinate is 0. */
     static int startY(
             final CoreSettings position,
@@ -531,7 +529,9 @@ public final class LinkedLayout {
     private boolean reachesCrosshair(final Column column) {
         for (Node other : this.placed) {
             final CoreSettings position = other.root().origin.settings;
-            if (isAtCrosshair(position)
+            if (startsBelowCrosshair(position)
+                    && position.x == 0
+                    && position.y == 0
                     && other.left < column.left + column.width
                     && column.left < other.right()
                     && other.top < column.top + column.height
@@ -550,27 +550,58 @@ public final class LinkedLayout {
                 position.x
                         + position.offsetX
                         + position.elementAnchor.offsetX(this.screenWidth - column.width);
-        final int left = reach(column, EnumLinkSide.LEFT);
-        final int width = left + column.width + reach(column, EnumLinkSide.RIGHT);
-        if (leaves(column.left - left, width, this.screenWidth)) {
-            column.left = this.pulledBack(column.left - left, width, this.screenWidth) + left;
+        this.spanLeft = column.left;
+        this.spanRight = column.left + column.width;
+        this.span(root, column.left, column.width, position.elementAnchor);
+        final int left = column.left - this.spanLeft;
+        final int width = this.spanRight - this.spanLeft;
+        if (leaves(this.spanLeft, width, this.screenWidth)) {
+            column.left = this.pulledBack(this.spanLeft, width, this.screenWidth) + left;
         } else if (leaves(column.left, column.width, this.screenWidth)) {
             column.left = this.pulledBack(column.left, column.width, this.screenWidth);
         }
         return column;
     }
 
-    /** How far the columns go that hang on this side of a column. */
-    private static int reach(final Column column, final EnumLinkSide side) {
-        int most = 0;
-        for (Node node : column.nodes) {
-            final Node beside = node.children.get(side);
-            if (beside != null) {
-                final Column next = columnOf(beside);
-                most = Math.max(most, next.width + reach(next, side));
-            }
+    /** Widens the span to all that hangs on a column, wherever its links turn. */
+    private void span(
+            final Node head, final int left, final int width, final EnumElementAnchor anchor) {
+        this.spanLeft = Math.min(this.spanLeft, left);
+        this.spanRight = Math.max(this.spanRight, left + width);
+        for (Node node = head; node != null; node = node.children.get(EnumLinkSide.ABOVE)) {
+            this.spanBeside(node, left, width, anchor);
         }
-        return most;
+        for (Node node = head.children.get(EnumLinkSide.BELOW);
+                node != null;
+                node = node.children.get(EnumLinkSide.BELOW)) {
+            this.spanBeside(node, left, width, anchor);
+        }
+    }
+
+    private void spanBeside(
+            final Node node, final int left, final int width, final EnumElementAnchor anchor) {
+        final int nodeWidth = node.settings.keepsOwnWidth ? node.ownWidth : width;
+        final int nodeLeft = left + anchor.offsetX(width - nodeWidth);
+        final Node onRight = node.children.get(EnumLinkSide.RIGHT);
+        if (onRight != null) {
+            this.span(onRight, nodeLeft + nodeWidth, widthOf(onRight), anchor);
+        }
+        final Node onLeft = node.children.get(EnumLinkSide.LEFT);
+        if (onLeft != null) {
+            final int leftWidth = widthOf(onLeft);
+            this.span(onLeft, nodeLeft - leftWidth, leftWidth, anchor);
+        }
+    }
+
+    private static int widthOf(final Node head) {
+        int width = 0;
+        for (Node node = head; node != null; node = node.children.get(EnumLinkSide.ABOVE)) {
+            width = Math.max(width, node.ownWidth);
+        }
+        for (Node node = head; node != null; node = node.children.get(EnumLinkSide.BELOW)) {
+            width = Math.max(width, node.ownWidth);
+        }
+        return width;
     }
 
     /** Whether a box that has room on the screen is partly outside, at a place of a larger GUI. */
@@ -740,6 +771,10 @@ public final class LinkedLayout {
         if (!this.setHeights(column, this.floor(column) - column.top)) {
             return false;
         }
+        if (!this.isEdited && leaves(column.left, column.width, this.screenWidth)) {
+            nextToLeaveOut(column).isLeftOut = true;
+            return false;
+        }
         for (Node other : this.placed) {
             if (other.left < column.left + column.width
                     && column.left < other.right()
@@ -758,7 +793,7 @@ public final class LinkedLayout {
         this.below = null;
         this.endsAtBars =
                 !this.isEdited
-                        && isAtCrosshair(column.nodes.getFirst().root().origin.settings)
+                        && startsBelowCrosshair(column.nodes.getFirst().root().origin.settings)
                         && column.top < this.barsTop
                         && this.barsLeft < column.left + column.width
                         && column.left < this.barsRight;

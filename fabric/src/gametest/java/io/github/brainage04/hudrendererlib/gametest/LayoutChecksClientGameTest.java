@@ -48,6 +48,8 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
     private static final int LARGEST_SCALE = 4;
     private static final int SETTLE_TICKS = 5;
     private static final String LONG_LINE = "Biome: The Longest Name of Any Biome ".repeat(4);
+    private static final String SHORT_LINE = "Short";
+    private static final int MARGIN = 5;
     private static final int WIDTH = 60;
     private static final int HEIGHT = 20;
     private static final int ABOVE_HOTBAR = 25;
@@ -135,24 +137,10 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
 
     private static void checkPlaces(
             final ClientGameTestContext context, final String where, final List<String> faults) {
-        for (int[] place : new int[][] {{0, 0}, {FAR_X, FAR_Y}}) {
-            for (EnumElementAnchor anchor : EnumElementAnchor.values()) {
-                final int x = anchor.isRight() ? -place[0] : place[0];
-                final int y = anchor.isBottom() ? -place[1] : place[1];
-                show(context, anchor, x, y, LONG_LINE);
-                // the library leaves the others where they cover the game's own HUD
-                final boolean isClear = anchor.isTop() && place[1] == 0;
-                context.runOnClient(
-                        _ -> {
-                            LayoutChecks.hudFaults().stream()
-                                    .filter(fault -> isClear || !fault.contains(" overlaps the "))
-                                    .map(fault -> where + anchor + ": " + fault)
-                                    .forEach(faults::add);
-                            if (isClear && (!FIRST.isShown() || !SECOND.isShown())) {
-                                faults.add(where + anchor + ": a probe is not shown");
-                            }
-                        });
-            }
+        for (EnumElementAnchor anchor : EnumElementAnchor.values()) {
+            checkPlace(context, where, anchor, MARGIN, MARGIN, SHORT_LINE, faults);
+            checkPlace(context, where, anchor, 0, 0, LONG_LINE, faults);
+            checkPlace(context, where, anchor, FAR_X, FAR_Y, LONG_LINE, faults);
         }
         context.setScreen(HudElementEditor::new);
         context.waitTicks(SETTLE_TICKS);
@@ -165,9 +153,38 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
                 });
     }
 
+    private static void checkPlace(
+            final ClientGameTestContext context,
+            final String where,
+            final EnumElementAnchor anchor,
+            final int x,
+            final int y,
+            final String text,
+            final List<String> faults) {
+        show(context, anchor, anchor.isRight() ? -x : x, anchor.isBottom() ? -y : y, text);
+        final boolean isShort = text.equals(SHORT_LINE);
+        // a text as wide as the window, and one in the middle, cannot miss the crosshair
+        final boolean coversCrosshair =
+                isShort ? anchor == EnumElementAnchor.CENTER : !anchor.isTop() || y != 0;
+        context.runOnClient(
+                _ -> {
+                    final String place = "%s%s %d,%d: ".formatted(where, anchor, x, y);
+                    LayoutChecks.hudFaults().stream()
+                            .filter(fault -> !coversCrosshair || !fault.contains(" overlaps the "))
+                            .map(place::concat)
+                            .forEach(faults::add);
+                    // the game's hotbar may leave no place in the middle of the bottom
+                    if (anchor != EnumElementAnchor.BOTTOM
+                            && (isShort || !coversCrosshair)
+                            && (!FIRST.isShown() || !SECOND.isShown())) {
+                        faults.add(place + "a probe is not shown");
+                    }
+                });
+    }
+
     private static void checkBrokenLayouts(
             final ClientGameTestContext context, final Consumer<String> commands) {
-        show(context, EnumElementAnchor.TOP_LEFT, 5, 5, "Short");
+        show(context, EnumElementAnchor.TOP_LEFT, MARGIN, MARGIN, SHORT_LINE);
         expect(context);
         final HudRendererLibConfig config = context.computeOnClient(_ -> ConfigUtils.getConfig());
         context.runOnClient(_ -> config.textStyle = EnumTextStyle.OUTLINE);
@@ -375,7 +392,7 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
                 HudRenderer.renderElement(font, graphics, lines, this.settings());
             } else if (this.box == null) {
                 final NumberLines lines = new NumberLines(this.settings());
-                lines.line("long").label(LONG_LINE).value("1234");
+                lines.line("second").label(FIRST.text + " ").value("1234");
                 HudRenderer.renderElement(font, graphics, lines.build(), this.settings());
             } else {
                 HudRenderer.setElementBounds(this.settings(), this.box);

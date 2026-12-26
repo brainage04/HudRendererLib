@@ -278,6 +278,12 @@ class LinkedLayoutTest {
         assertBox(root, 45, 5, 95, 25);
         this.layout.arrange(SCREEN_WIDTH, SCREEN_HEIGHT, -MARGIN);
         assertBox(left, 0, 5, 40, 25);
+        // the links turn back to the left below the right one
+        this.node("d", 60, 20, "b", EnumLinkSide.BELOW);
+        final var turned = this.node("e", 130, 20, "d", EnumLinkSide.LEFT);
+        this.arrange();
+        assertBox(turned, 5, 25, 135, 45);
+        assertBox(root, 85, 5, 135, 25);
     }
 
     @Test
@@ -297,6 +303,9 @@ class LinkedLayoutTest {
         assertTrue(first.isLeftOut());
         assertBox(next, 175, 109, 225, 129);
         next.show(50, 40);
+        this.arrange();
+        assertTrue(next.isLeftOut());
+        first.settings().x = 1;
         this.arrange();
         assertTrue(next.isLeftOut());
         first.settings().x = 150;

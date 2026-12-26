@@ -166,7 +166,10 @@ public final class VanillaHud {
 
     private static final Box AIM = new Box();
 
-    /** The game's hearts, armor and food, as it draws them now and as it drew them before. */
+    /**
+     * The game's hearts, armor and food, as it draws them now and as it drew them before. The air
+     * bubbles come where this has no icons, in the row above the food.
+     */
     private static final Box STATUS_DRAWING = new Box();
 
     private static final Box STATUS = new Box();
@@ -219,7 +222,6 @@ public final class VanillaHud {
         STATUS_DRAWING.add(left, top, right, bottom);
     }
 
-    /** Counts the frames of the HUD. */
     static int frame() {
         return frame;
     }

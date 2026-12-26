@@ -12,7 +12,9 @@ import io.github.brainage04.hudrendererlib.util.TextList;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
 import me.shedaniel.clothconfig2.gui.AbstractConfigScreen;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -42,6 +44,9 @@ public class HudRenderer {
     public static final List<ICoreHudElement<? extends ICoreSettingsContainer>>
             REGISTERED_ELEMENTS = new ArrayList<>();
     private static final Set<ICoreHudElement<?>> SKIPPED_ELEMENTS = new HashSet<>();
+
+    /** What each element wrapped last, so that lines that stay the same are not wrapped again. */
+    private static final Map<CoreSettings, WrappedText> WRAPPED_TEXTS = new WeakHashMap<>();
 
     /**
      * What a custom element draws on. One without room draws where nothing is shown, which measures
@@ -252,13 +257,12 @@ public class HudRenderer {
         drawContext.text(renderer, text, x, y, colour, hasShadow);
     }
 
-    /** The widest text that the element's settings and the screen allow. */
     public static int widestText(final CoreSettings coreSettings) {
         final int screenWidth =
                 Math.max(
                         1,
                         getScaledWidth()
-                                - ConfigUtils.getConfig().screenMargin * 2
+                                - Math.max(0, ConfigUtils.getConfig().screenMargin) * 2
                                 - textPadding(coreSettings));
         final int maxWidth = HudRendererLib.getMaxWidth(coreSettings);
         return maxWidth > 0 ? Math.min(maxWidth, screenWidth) : screenWidth;
@@ -268,6 +272,18 @@ public class HudRenderer {
             final Font renderer, final TextList lines, final CoreSettings coreSettings) {
         final int widest = widestText(coreSettings);
         final boolean hasMaxWidth = HudRendererLib.getMaxWidth(coreSettings) > 0;
+        int textWidth = 0;
+        for (int i = 0; i < lines.size(); i++) {
+            textWidth += renderer.width(lines.get(i));
+        }
+        final WrappedText last = WRAPPED_TEXTS.get(coreSettings);
+        if (last != null
+                && last.widest == widest
+                && last.hasMaxWidth == hasMaxWidth
+                && last.textWidth == textWidth
+                && last.lines.equals(lines)) {
+            return last.wrappedLines;
+        }
         final List<WrappedLine> wrappedLines = new ArrayList<>();
 
         for (Component line : lines) {
@@ -291,6 +307,9 @@ public class HudRenderer {
             }
         }
 
+        WRAPPED_TEXTS.put(
+                coreSettings,
+                new WrappedText(List.copyOf(lines), widest, hasMaxWidth, textWidth, wrappedLines));
         return wrappedLines;
     }
 
@@ -528,4 +547,12 @@ public class HudRenderer {
     }
 
     private record WrappedLine(FormattedCharSequence text, int width) {}
+
+    /** The width of the text also changes when a resource pack brings another font. */
+    private record WrappedText(
+            List<Component> lines,
+            int widest,
+            boolean hasMaxWidth,
+            int textWidth,
+            List<WrappedLine> wrappedLines) {}
 }

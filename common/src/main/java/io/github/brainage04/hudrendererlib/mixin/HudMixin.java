@@ -43,6 +43,9 @@ public class HudMixin {
     @Unique private static final int hudrendererlib$STATUS_ROW = 10;
     @Unique private static final int hudrendererlib$STATUS_WIDTH = 81;
 
+    // Hud.java:866-872 and 980-982 (26.3): up two for regeneration, and down or both ways by one
+    @Unique private static final int hudrendererlib$HEART_JUMP = 2;
+
     @Unique private boolean hudrendererlib$asksForTarget;
 
     @Shadow
@@ -154,7 +157,7 @@ public class HudMixin {
         }
     }
 
-    /** Without the wobble of the hearts, so that elements next to them keep still. */
+    /** With the two pixels that a heart jumps, so that elements next to it keep still. */
     @Inject(method = "extractHearts", at = @At("HEAD"))
     private void extractHearts$head(
             final GuiGraphicsExtractor graphics,
@@ -171,7 +174,8 @@ public class HudMixin {
             final CallbackInfo ci) {
         final int hearts = Mth.ceil(maxHealth / 2.0) + Mth.ceil(absorption / 2.0);
         final int rowsAbove = (hearts - 1) / hudrendererlib$STATUS_ICONS;
-        hudrendererlib$addStatusRow(left, bottomRow - rowsAbove * rowHeight, bottomRow);
+        hudrendererlib$addStatusRow(
+                left, bottomRow - rowsAbove * rowHeight - hudrendererlib$HEART_JUMP, bottomRow + 1);
     }
 
     @Inject(method = "extractFood", at = @At("HEAD"))
@@ -181,7 +185,7 @@ public class HudMixin {
             final int row,
             final int right,
             final CallbackInfo ci) {
-        hudrendererlib$addStatusRow(right - hudrendererlib$STATUS_WIDTH, row, row);
+        hudrendererlib$addStatusRow(right - hudrendererlib$STATUS_WIDTH, row - 1, row + 1);
     }
 
     @Unique
