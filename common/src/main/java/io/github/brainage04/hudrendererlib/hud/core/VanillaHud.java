@@ -166,6 +166,18 @@ public final class VanillaHud {
 
     private static final Box AIM = new Box();
 
+    /** The hearts, armor and food that the game draws now. */
+    private static final List<Box> STATUS_ICONS = new ArrayList<>();
+
+    private static int statusIconCount;
+
+    /** Where they end the room of a stack. */
+    private static final Box STATUS = new Box();
+
+    private static final HeldTop STATUS_TOP = new HeldTop();
+
+    private static int frame;
+
     private static final Box[] MIDDLE = {BARS, AIM};
 
     /** The attack indicator below the crosshair, with the space that is kept below it. */
@@ -205,6 +217,19 @@ public final class VanillaHud {
             final int right,
             final int bottom) {
         region.drawing.add(left, top, right, bottom);
+    }
+
+    public static void addStatusIcon(
+            final int left, final int top, final int right, final int bottom) {
+        if (statusIconCount == STATUS_ICONS.size()) {
+            STATUS_ICONS.add(new Box());
+        }
+        STATUS_ICONS.get(statusIconCount).set(left, top, right, bottom);
+        statusIconCount++;
+    }
+
+    static int frame() {
+        return frame;
     }
 
     /** Only elements that start below the crosshair make room for it. */
@@ -253,10 +278,43 @@ public final class VanillaHud {
         }
     }
 
+    /** Adds what the game drew in the last frame, and the place of its crosshair. */
+    static void collectShown(final List<LayoutChecks.Box> boxes) {
+        for (EnumRegion region : EnumRegion.ALL) {
+            final Box box = region.drawing;
+            if (!box.isEmpty()) {
+                boxes.add(
+                        new LayoutChecks.Box(
+                                "the game's " + region, box.left, box.top, box.right, box.bottom));
+            }
+        }
+        final int left = (HudRenderer.getScaledWidth() - LinkedLayout.CROSSHAIR_SIZE) / 2;
+        final int top = (HudRenderer.getScaledHeight() - LinkedLayout.CROSSHAIR_SIZE) / 2;
+        boxes.add(
+                new LayoutChecks.Box(
+                        "the crosshair",
+                        left,
+                        top,
+                        left + LinkedLayout.CROSSHAIR_SIZE,
+                        top + LinkedLayout.CROSSHAIR_END));
+        for (int i = 0; i < statusIconCount; i++) {
+            final Box icon = STATUS_ICONS.get(i);
+            boxes.add(
+                    new LayoutChecks.Box(
+                            "the game's hearts, armor or food",
+                            icon.left,
+                            icon.top,
+                            icon.right,
+                            icon.bottom));
+        }
+    }
+
     /** Before the game draws its HUD: places the elements for what it drew in the last frame. */
     public static void startFrame() {
         final HudRendererLibConfig config = ConfigUtils.getConfig();
         final int margin = config.screenMargin;
+        frame++;
+        takeStatus();
         elementCount = 0;
         obstacleCount = 0;
         final int width = HudRenderer.getScaledWidth();
@@ -289,6 +347,7 @@ public final class VanillaHud {
         }
         LAYOUT.resetLimits();
         LAYOUT.setEdited(Minecraft.getInstance().gui.screen() instanceof HudElementEditor);
+        LAYOUT.setBars(STATUS.left, STATUS.top, STATUS.right);
         LAYOUT.setIndicator(INDICATOR.left, INDICATOR.top, INDICATOR.right, INDICATOR.bottom);
         arrange();
         final boolean isAvoided =
@@ -362,6 +421,18 @@ public final class VanillaHud {
             drawing.clear();
         } else if (!drawing.isEmpty() && !drawn.isEmpty()) {
             drawing.add(drawn.left, drawn.top, drawn.right, drawn.bottom);
+        }
+    }
+
+    private static void takeStatus() {
+        STATUS.clear();
+        for (int i = 0; i < statusIconCount; i++) {
+            final Box icon = STATUS_ICONS.get(i);
+            STATUS.add(icon.left, icon.top, icon.right, icon.bottom);
+        }
+        statusIconCount = 0;
+        if (!STATUS.isEmpty()) {
+            STATUS.top = STATUS_TOP.at(STATUS.top, Minecraft.getInstance().player.tickCount);
         }
     }
 

@@ -26,9 +26,9 @@ public final class LinkedLayout {
             List.of(EnumLinkSide.BELOW, EnumLinkSide.ABOVE, EnumLinkSide.RIGHT, EnumLinkSide.LEFT);
 
     // Hud.java:447 (26.3): the size of the crosshair's texture, whose last three rows are empty
-    private static final int CROSSHAIR_SIZE = 15;
+    static final int CROSSHAIR_SIZE = 15;
 
-    private static final int CROSSHAIR_END = 12;
+    static final int CROSSHAIR_END = 12;
 
     /** Stacks at the top are placed after the others. */
     private static final int LAST_RANK = 3;
@@ -160,11 +160,7 @@ public final class LinkedLayout {
 
         /** Whether the column has room for all of its elements at this height. */
         boolean fitsIn(final int maxHeight) {
-            int leastHeight = 0;
-            for (Node node : this.column.nodes) {
-                leastHeight += node.leastHeight(node.ownHeight);
-            }
-            return leastHeight <= maxHeight;
+            return this.column.leastHeight() <= maxHeight;
         }
 
         /** The column that this element is in while it is drawn. */
@@ -249,6 +245,14 @@ public final class LinkedLayout {
         int raise() {
             return this.raise;
         }
+
+        int leastHeight() {
+            int leastHeight = 0;
+            for (Node node : this.nodes) {
+                leastHeight += node.leastHeight(node.ownHeight);
+            }
+            return leastHeight;
+        }
     }
 
     private final List<Node> nodes = new ArrayList<>();
@@ -272,6 +276,17 @@ public final class LinkedLayout {
     private int indicatorRight;
     private int indicatorBottom;
 
+    // the game's hearts and food above the hotbar
+    private int barsLeft;
+    private int barsTop;
+    private int barsRight;
+
+    private boolean endsAtBars;
+
+    // the sides of a column with all that hangs on it
+    private int spanLeft;
+    private int spanRight;
+
     void setEdited(final boolean isInEditor) {
         this.isEdited = isInEditor;
     }
@@ -283,10 +298,16 @@ public final class LinkedLayout {
         this.indicatorBottom = bottom;
     }
 
+    /** Ends the room of the stacks that start below the crosshair. */
+    void setBars(final int left, final int top, final int right) {
+        this.barsLeft = left;
+        this.barsTop = top;
+        this.barsRight = right;
+    }
+
     /** Whether a box that starts below the crosshair would cover the attack indicator. */
     private boolean isUnderIndicator(final Node root, final Column column) {
-        return root.origin.settings.startsBelowCrosshair
-                && root.origin.settings.elementAnchor == EnumElementAnchor.CENTER
+        return startsBelowCrosshair(root.origin.settings)
                 && column.left < this.indicatorRight
                 && this.indicatorLeft < column.left + column.width
                 && column.top < this.indicatorBottom
@@ -472,13 +493,17 @@ public final class LinkedLayout {
         return anchor.isTop() ? LAST_RANK : anchor.isBottom() ? 2 : 1;
     }
 
+    private static boolean startsBelowCrosshair(final CoreSettings position) {
+        return position.startsBelowCrosshair && position.elementAnchor == EnumElementAnchor.CENTER;
+    }
+
     /** Where a box of this height starts when its Y coordinate is 0. */
     static int startY(
             final CoreSettings position,
             final int height,
             final int screenHeight,
             final int margin) {
-        return position.startsBelowCrosshair && position.elementAnchor == EnumElementAnchor.CENTER
+        return startsBelowCrosshair(position)
                 ? (screenHeight - CROSSHAIR_SIZE) / 2 + CROSSHAIR_END + margin
                 : position.elementAnchor.offsetY(screenHeight - height);
     }
@@ -504,8 +529,7 @@ public final class LinkedLayout {
     private boolean reachesCrosshair(final Column column) {
         for (Node other : this.placed) {
             final CoreSettings position = other.root().origin.settings;
-            if (position.startsBelowCrosshair
-                    && position.elementAnchor == EnumElementAnchor.CENTER
+            if (startsBelowCrosshair(position)
                     && position.x == 0
                     && position.y == 0
                     && other.left < column.left + column.width
@@ -526,17 +550,86 @@ public final class LinkedLayout {
                 position.x
                         + position.offsetX
                         + position.elementAnchor.offsetX(this.screenWidth - column.width);
+        this.spanLeft = column.left;
+        this.spanRight = column.left + column.width;
+        this.span(root, column.left, column.width, position.elementAnchor);
+        final int left = column.left - this.spanLeft;
+        final int width = this.spanRight - this.spanLeft;
+        if (leaves(this.spanLeft, width, this.screenWidth)) {
+            column.left = this.pulledBack(this.spanLeft, width, this.screenWidth) + left;
+        } else if (leaves(column.left, column.width, this.screenWidth)) {
+            column.left = this.pulledBack(column.left, column.width, this.screenWidth);
+        }
         return column;
+    }
+
+    /** Widens the span to all that hangs on a column, wherever its links turn. */
+    private void span(
+            final Node head, final int left, final int width, final EnumElementAnchor anchor) {
+        this.spanLeft = Math.min(this.spanLeft, left);
+        this.spanRight = Math.max(this.spanRight, left + width);
+        for (Node node = head; node != null; node = node.children.get(EnumLinkSide.ABOVE)) {
+            this.spanBeside(node, left, width, anchor);
+        }
+        for (Node node = head.children.get(EnumLinkSide.BELOW);
+                node != null;
+                node = node.children.get(EnumLinkSide.BELOW)) {
+            this.spanBeside(node, left, width, anchor);
+        }
+    }
+
+    private void spanBeside(
+            final Node node, final int left, final int width, final EnumElementAnchor anchor) {
+        final int nodeWidth = node.settings.keepsOwnWidth ? node.ownWidth : width;
+        final int nodeLeft = left + anchor.offsetX(width - nodeWidth);
+        final Node onRight = node.children.get(EnumLinkSide.RIGHT);
+        if (onRight != null) {
+            this.span(onRight, nodeLeft + nodeWidth, widthOf(onRight), anchor);
+        }
+        final Node onLeft = node.children.get(EnumLinkSide.LEFT);
+        if (onLeft != null) {
+            final int leftWidth = widthOf(onLeft);
+            this.span(onLeft, nodeLeft - leftWidth, leftWidth, anchor);
+        }
+    }
+
+    private static int widthOf(final Node head) {
+        int width = 0;
+        for (Node node = head; node != null; node = node.children.get(EnumLinkSide.ABOVE)) {
+            width = Math.max(width, node.ownWidth);
+        }
+        for (Node node = head; node != null; node = node.children.get(EnumLinkSide.BELOW)) {
+            width = Math.max(width, node.ownWidth);
+        }
+        return width;
+    }
+
+    /** Whether a box that has room on the screen is partly outside, at a place of a larger GUI. */
+    private static boolean leaves(final int start, final int size, final int screenSize) {
+        return size <= screenSize && (start < 0 || start + size > screenSize);
+    }
+
+    /** The nearest start that keeps the margin at both ends, or as much of it as there is. */
+    private int pulledBack(final int start, final int size, final int screenSize) {
+        final int space = Math.max(0, Math.min((screenSize - size) / 2, this.margin));
+        return Math.max(space, Math.min(start, screenSize - space - size));
     }
 
     private boolean placeRoot(final Node root) {
         this.below = null;
+        this.endsAtBars = false;
         final CoreSettings position = root.origin.settings;
         final EnumElementAnchor anchor = position.elementAnchor;
         final Column column = this.columnAt(root);
+        final int rootHeight = root.leastHeight(root.ownHeight);
         if (anchor.isBottom()) {
-            column.raise = this.raise(column, this.screenHeight + position.y);
-            final int bottom = this.screenHeight + position.y - column.raise;
+            int end = this.screenHeight + position.y;
+            if (leaves(end - rootHeight, rootHeight, this.screenHeight)) {
+                final int height = column.leastHeight();
+                end = this.pulledBack(end - height, height, this.screenHeight) + height;
+            }
+            column.raise = this.raise(column, end);
+            final int bottom = end - column.raise;
             final int ceiling = this.ceiling(column, bottom);
             if (!this.setHeights(column, bottom - ceiling)) {
                 return false;
@@ -551,6 +644,7 @@ public final class LinkedLayout {
         } else {
             column.top =
                     position.y + startY(position, root.ownHeight, this.screenHeight, this.margin);
+            final boolean isOutside = leaves(column.top, rootHeight, this.screenHeight);
             if (this.isUnderIndicator(root, column)) {
                 column.top = this.indicatorBottom;
             }
@@ -561,6 +655,9 @@ public final class LinkedLayout {
                     }
                     column.top -= node.ownHeight;
                 }
+            }
+            if (isOutside) {
+                column.top = this.pulledBack(column.top, column.leastHeight(), this.screenHeight);
             }
             if (!this.setHeights(column, this.floor(column) - column.top)) {
                 return false;
@@ -674,6 +771,10 @@ public final class LinkedLayout {
         if (!this.setHeights(column, this.floor(column) - column.top)) {
             return false;
         }
+        if (!this.isEdited && leaves(column.left, column.width, this.screenWidth)) {
+            nextToLeaveOut(column).isLeftOut = true;
+            return false;
+        }
         for (Node other : this.placed) {
             if (other.left < column.left + column.width
                     && column.left < other.right()
@@ -690,6 +791,15 @@ public final class LinkedLayout {
     private int floor(final Column column) {
         int floor = this.screenHeight - this.margin;
         this.below = null;
+        this.endsAtBars =
+                !this.isEdited
+                        && startsBelowCrosshair(column.nodes.getFirst().root().origin.settings)
+                        && column.top < this.barsTop
+                        && this.barsLeft < column.left + column.width
+                        && column.left < this.barsRight;
+        if (this.endsAtBars) {
+            floor = Math.min(floor, this.barsTop);
+        }
         for (Node other : this.placed) {
             if (other.left < column.left + column.width
                     && column.left < other.right()
@@ -709,7 +819,7 @@ public final class LinkedLayout {
     private boolean setHeights(final Column column, final int room) {
         int limit = room;
         int leastHeight = 0;
-        boolean isLimited = false;
+        boolean isLimited = this.endsAtBars;
         for (Node node : column.nodes) {
             isLimited |= node.limit != Integer.MAX_VALUE;
             limit = Math.min(limit, Math.min(node.limit, node.heldHeight));

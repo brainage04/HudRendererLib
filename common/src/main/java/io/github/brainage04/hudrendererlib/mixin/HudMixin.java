@@ -130,6 +130,63 @@ public class HudMixin {
         return x;
     }
 
+    @ModifyArg(
+            method = "extractArmor",
+            at =
+                    @At(
+                            value = "INVOKE",
+                            target =
+                                    "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V"),
+            index = 2)
+    private static int extractArmor$icon(
+            final RenderPipeline pipeline,
+            final Identifier sprite,
+            final int x,
+            final int y,
+            final int width,
+            final int height) {
+        VanillaHud.addStatusIcon(x, y, x + width, y + height);
+        return x;
+    }
+
+    @ModifyArg(
+            method = "extractHeart",
+            at =
+                    @At(
+                            value = "INVOKE",
+                            target =
+                                    "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V"),
+            index = 2)
+    private int extractHeart$icon(
+            final RenderPipeline pipeline,
+            final Identifier sprite,
+            final int x,
+            final int y,
+            final int width,
+            final int height) {
+        VanillaHud.addStatusIcon(x, y, x + width, y + height);
+        return x;
+    }
+
+    @ModifyArg(
+            method = "extractFood",
+            at =
+                    @At(
+                            value = "INVOKE",
+                            target =
+                                    "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V"),
+            index = 2)
+    private int extractFood$icon(
+            final RenderPipeline pipeline,
+            final Identifier sprite,
+            final int x,
+            final int y,
+            final int width,
+            final int height) {
+        VanillaHud.addStatusIcon(x, y, x + width, y + height);
+        return x;
+    }
+
     /** The attack indicator comes and goes with every attack, so its place is always taken. */
     @Inject(method = "extractItemHotbar", at = @At("HEAD"))
     private void extractItemHotbar$head(

@@ -1,0 +1,13 @@
+diff --git a/common/src/main/java/io/github/brainage04/hudrendererlib/hud/core/LinkedLayout.java b/common/src/main/java/io/github/brainage04/hudrendererlib/hud/core/LinkedLayout.java
+index 3db2923..bc244b6 100644
+--- a/common/src/main/java/io/github/brainage04/hudrendererlib/hud/core/LinkedLayout.java
++++ b/common/src/main/java/io/github/brainage04/hudrendererlib/hud/core/LinkedLayout.java
+@@ -771,7 +771,7 @@ public final class LinkedLayout {
+         if (!this.setHeights(column, this.floor(column) - column.top)) {
+             return false;
+         }
+-        if (!this.isEdited && leaves(column.left, column.width, this.screenWidth)) {
++        if (this.isEdited && leaves(column.left, column.width, this.screenWidth)) {
+             nextToLeaveOut(column).isLeftOut = true;
+             return false;
+         }
