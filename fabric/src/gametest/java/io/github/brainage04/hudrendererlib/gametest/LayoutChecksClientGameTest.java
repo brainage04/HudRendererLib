@@ -11,6 +11,7 @@ import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
 import io.github.brainage04.hudrendererlib.hud.core.HudElementEditor;
 import io.github.brainage04.hudrendererlib.hud.core.HudRenderer;
 import io.github.brainage04.hudrendererlib.hud.core.ICoreHudElement;
+import io.github.brainage04.hudrendererlib.hud.core.IMeasuredText;
 import io.github.brainage04.hudrendererlib.hud.core.LayoutChecks;
 import io.github.brainage04.hudrendererlib.util.ConfigUtils;
 import io.github.brainage04.hudrendererlib.util.NumberLines;
@@ -33,7 +34,11 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
+import net.minecraft.util.FormattedCharSequence;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -50,6 +55,7 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
     private static final String LONG_LINE = "Biome: The Longest Name of Any Biome ".repeat(4);
     private static final String SHORT_LINE = "Short";
     private static final int MARGIN = 5;
+    private static final int LONG_REPEATS = 80;
     private static final int WIDTH = 60;
     private static final int HEIGHT = 20;
     private static final int ABOVE_HOTBAR = 25;
@@ -143,9 +149,8 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
                 checkPlace(context, where, anchor, MARGIN, MARGIN, SHORT_LINE, faults);
             }
             checkPlace(context, where, anchor, FAR_X, FAR_Y, SHORT_LINE, faults);
-            if (anchor.isTop()) {
-                checkPlace(context, where, anchor, 0, 0, LONG_LINE, faults);
-            }
+            checkPlace(context, where, anchor, 0, 0, LONG_LINE, faults);
+            checkPlace(context, where, anchor, FAR_X, FAR_Y, LONG_LINE, faults);
         }
         context.setScreen(HudElementEditor::new);
         context.waitTicks(SETTLE_TICKS);
@@ -167,11 +172,16 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
             final String text,
             final List<String> faults) {
         show(context, anchor, anchor.isRight() ? -x : x, anchor.isBottom() ? -y : y, text);
+        // text as wide as the window has no place beside the game's own HUD
+        final boolean coversGame = text.equals(LONG_LINE) && (!anchor.isTop() || y != 0);
         context.runOnClient(
                 _ -> {
                     final String place = "%s%s %d,%d: ".formatted(where, anchor, x, y);
-                    LayoutChecks.hudFaults().stream().map(place::concat).forEach(faults::add);
-                    if (!FIRST.isShown() || !SECOND.isShown()) {
+                    LayoutChecks.hudFaults().stream()
+                            .filter(fault -> !coversGame || !fault.contains(" overlaps the "))
+                            .map(place::concat)
+                            .forEach(faults::add);
+                    if (!coversGame && (!FIRST.isShown() || !SECOND.isShown())) {
                         faults.add(place + "a probe is not shown");
                     }
                 });
@@ -221,10 +231,11 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
                         middle[1] * 2 - ABOVE_HOTBAR - HEIGHT,
                         middle[0],
                         middle[1] * 2 - ABOVE_HOTBAR);
-        expect(context, "Second probe", " overlaps the game's HEARTS");
+        expect(context, "Second probe", " overlaps the game's hearts, armor or food");
         commands.accept("gamemode creative @a");
         expect(context);
         commands.accept("gamemode survival @a");
+        context.runOnClient(LayoutChecksClientGameTest::checkOtherLanguage);
         final int width = context.computeOnClient(client -> client.font.width(SCALED));
         SECOND.text = SCALED;
         SECOND.scale = 2;
@@ -251,6 +262,68 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
                         throw new AssertionError("Wrong faults of the broken screen: " + faults);
                     }
                 });
+    }
+
+    /** A language with other words of the same width shows at once. */
+    private static void checkOtherLanguage(final Minecraft client) {
+        final Language original = Language.getInstance();
+        final TextList lines = new TextList();
+        lines.add(Component.translatable("hudrendererlib.test.long"));
+        try {
+            for (String words :
+                    List.of("abc de ".repeat(LONG_REPEATS), "cba ed ".repeat(LONG_REPEATS))) {
+                Language.inject(new OneLine(original, words));
+                final GuiRenderState state = new GuiRenderState();
+                HudRenderer.drawLines(
+                        client.font,
+                        new GuiGraphicsExtractor(client, state, 0, 0),
+                        lines,
+                        new ElementCorners(0, 0, WIDTH, HEIGHT),
+                        FIRST.settings());
+                final StringBuilder drawn = new StringBuilder();
+                state.forEachText(
+                        text ->
+                                drawn.append(((IMeasuredText) (Object) text).hudrendererlib$text())
+                                        .append(' '));
+                if (!drawn.toString().replace(" ", "").equals(words.replace(" ", ""))) {
+                    throw new AssertionError("Expected " + words + ", but found " + drawn);
+                }
+            }
+        } finally {
+            Language.inject(original);
+        }
+    }
+
+    private static final class OneLine extends Language {
+        private final Language original;
+        private final String words;
+
+        private OneLine(final Language original, final String words) {
+            this.original = original;
+            this.words = words;
+        }
+
+        @Override
+        public String getOrDefault(final String key, final String defaultValue) {
+            return key.equals("hudrendererlib.test.long")
+                    ? this.words
+                    : this.original.getOrDefault(key, defaultValue);
+        }
+
+        @Override
+        public boolean has(final String key) {
+            return this.original.has(key);
+        }
+
+        @Override
+        public boolean isDefaultRightToLeft() {
+            return this.original.isDefaultRightToLeft();
+        }
+
+        @Override
+        public FormattedCharSequence getVisualOrder(final FormattedText text) {
+            return this.original.getVisualOrder(text);
+        }
     }
 
     /** One fault with all of these parts, or no fault at all without any. */

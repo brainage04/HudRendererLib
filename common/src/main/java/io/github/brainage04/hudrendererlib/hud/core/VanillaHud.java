@@ -40,16 +40,6 @@ public final class VanillaHud {
         private final ElementCorners kept = new ElementCorners(0, 0, 0, 0);
     }
 
-    public enum EnumStatus {
-        HEARTS,
-        ARMOR,
-        FOOD;
-
-        private static final EnumStatus[] ALL = values();
-
-        private final Box drawing = new Box();
-    }
-
     private static class Box {
         int left;
         int top;
@@ -176,11 +166,15 @@ public final class VanillaHud {
 
     private static final Box AIM = new Box();
 
-    /** Hearts jump by this much (26.3 Hud.java:870), and a stack above them keeps still. */
-    private static final int HEART_JUMP = 2;
+    /** The hearts, armor and food that the game draws now. */
+    private static final List<Box> STATUS_ICONS = new ArrayList<>();
 
-    /** Where the hearts, the armor and the food end the room of a stack. */
+    private static int statusIconCount;
+
+    /** Where they end the room of a stack. */
     private static final Box STATUS = new Box();
+
+    private static final HeldTop STATUS_TOP = new HeldTop();
 
     private static int frame;
 
@@ -225,14 +219,13 @@ public final class VanillaHud {
         region.drawing.add(left, top, right, bottom);
     }
 
-    /** Adds an icon that the game draws now. */
-    public static void addStatus(
-            final EnumStatus status,
-            final int left,
-            final int top,
-            final int right,
-            final int bottom) {
-        status.drawing.add(left, top, right, bottom);
+    public static void addStatusIcon(
+            final int left, final int top, final int right, final int bottom) {
+        if (statusIconCount == STATUS_ICONS.size()) {
+            STATUS_ICONS.add(new Box());
+        }
+        STATUS_ICONS.get(statusIconCount).set(left, top, right, bottom);
+        statusIconCount++;
     }
 
     static int frame() {
@@ -304,13 +297,15 @@ public final class VanillaHud {
                         top,
                         left + LinkedLayout.CROSSHAIR_SIZE,
                         top + LinkedLayout.CROSSHAIR_END));
-        for (EnumStatus status : EnumStatus.ALL) {
-            final Box box = status.drawing;
-            if (!box.isEmpty()) {
-                boxes.add(
-                        new LayoutChecks.Box(
-                                "the game's " + status, box.left, box.top, box.right, box.bottom));
-            }
+        for (int i = 0; i < statusIconCount; i++) {
+            final Box icon = STATUS_ICONS.get(i);
+            boxes.add(
+                    new LayoutChecks.Box(
+                            "the game's hearts, armor or food",
+                            icon.left,
+                            icon.top,
+                            icon.right,
+                            icon.bottom));
         }
     }
 
@@ -430,17 +425,14 @@ public final class VanillaHud {
     }
 
     private static void takeStatus() {
-        final int lastTop = STATUS.isEmpty() ? Integer.MAX_VALUE : STATUS.top;
         STATUS.clear();
-        for (EnumStatus status : EnumStatus.ALL) {
-            final Box box = status.drawing;
-            if (!box.isEmpty()) {
-                STATUS.add(box.left, box.top, box.right, box.bottom);
-            }
-            box.clear();
+        for (int i = 0; i < statusIconCount; i++) {
+            final Box icon = STATUS_ICONS.get(i);
+            STATUS.add(icon.left, icon.top, icon.right, icon.bottom);
         }
-        if (!STATUS.isEmpty() && Math.abs(STATUS.top - lastTop) <= HEART_JUMP) {
-            STATUS.top = Math.min(STATUS.top, lastTop);
+        statusIconCount = 0;
+        if (!STATUS.isEmpty()) {
+            STATUS.top = STATUS_TOP.at(STATUS.top, Minecraft.getInstance().player.tickCount);
         }
     }
 

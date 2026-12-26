@@ -1,13 +1,13 @@
 diff --git a/common/src/main/java/io/github/brainage04/hudrendererlib/hud/core/HudRenderer.java b/common/src/main/java/io/github/brainage04/hudrendererlib/hud/core/HudRenderer.java
-index f88ac1b..4a37421 100644
+index 680f171..3aad467 100644
 --- a/common/src/main/java/io/github/brainage04/hudrendererlib/hud/core/HudRenderer.java
 +++ b/common/src/main/java/io/github/brainage04/hudrendererlib/hud/core/HudRenderer.java
-@@ -273,7 +273,7 @@ public class HudRenderer {
-             if (!hasMaxWidth) {
-                 final FormattedCharSequence text = line.getVisualOrderText();
-                 final int width = renderer.width(text);
--                if (width <= widest) {
-+                if (width >= 0) {
-                     wrappedLines.add(new WrappedLine(text, width));
-                     continue;
-                 }
+@@ -272,7 +272,7 @@ public class HudRenderer {
+         for (Component line : lines) {
+             final FormattedCharSequence text = line.getVisualOrderText();
+             final int width = renderer.width(text);
+-            if (!hasMaxWidth && width <= widest) {
++            if (!hasMaxWidth) {
+                 wrappedLines.add(new WrappedLine(text, width));
+                 continue;
+             }

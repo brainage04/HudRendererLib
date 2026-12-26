@@ -270,15 +270,14 @@ public class HudRenderer {
         final List<WrappedLine> wrappedLines = new ArrayList<>();
 
         for (Component line : lines) {
-            if (!hasMaxWidth) {
-                final FormattedCharSequence text = line.getVisualOrderText();
-                final int width = renderer.width(text);
-                if (width <= widest) {
-                    wrappedLines.add(new WrappedLine(text, width));
-                    continue;
-                }
+            final FormattedCharSequence text = line.getVisualOrderText();
+            final int width = renderer.width(text);
+            if (!hasMaxWidth && width <= widest) {
+                wrappedLines.add(new WrappedLine(text, width));
+                continue;
             }
-            final List<FormattedCharSequence> splitLines = renderer.split(line, widest);
+            final List<FormattedCharSequence> splitLines =
+                    SplitLines.of(renderer, line, width, widest);
 
             if (splitLines.isEmpty()) {
                 wrappedLines.add(new WrappedLine(FormattedCharSequence.EMPTY, 0));

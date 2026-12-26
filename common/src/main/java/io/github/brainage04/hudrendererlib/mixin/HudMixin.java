@@ -145,7 +145,7 @@ public class HudMixin {
             final int y,
             final int width,
             final int height) {
-        VanillaHud.addStatus(VanillaHud.EnumStatus.ARMOR, x, y, x + width, y + height);
+        VanillaHud.addStatusIcon(x, y, x + width, y + height);
         return x;
     }
 
@@ -164,7 +164,7 @@ public class HudMixin {
             final int y,
             final int width,
             final int height) {
-        VanillaHud.addStatus(VanillaHud.EnumStatus.HEARTS, x, y, x + width, y + height);
+        VanillaHud.addStatusIcon(x, y, x + width, y + height);
         return x;
     }
 
@@ -183,7 +183,7 @@ public class HudMixin {
             final int y,
             final int width,
             final int height) {
-        VanillaHud.addStatus(VanillaHud.EnumStatus.FOOD, x, y, x + width, y + height);
+        VanillaHud.addStatusIcon(x, y, x + width, y + height);
         return x;
     }
 
