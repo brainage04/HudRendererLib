@@ -160,11 +160,7 @@ public final class LinkedLayout {
 
         /** Whether the column has room for all of its elements at this height. */
         boolean fitsIn(final int maxHeight) {
-            int leastHeight = 0;
-            for (Node node : this.column.nodes) {
-                leastHeight += node.leastHeight(node.ownHeight);
-            }
-            return leastHeight <= maxHeight;
+            return this.column.leastHeight() <= maxHeight;
         }
 
         /** The column that this element is in while it is drawn. */
@@ -248,6 +244,14 @@ public final class LinkedLayout {
         /** How far it is above its position, because other boxes are there. */
         int raise() {
             return this.raise;
+        }
+
+        int leastHeight() {
+            int leastHeight = 0;
+            for (Node node : this.nodes) {
+                leastHeight += node.leastHeight(node.ownHeight);
+            }
+            return leastHeight;
         }
     }
 
@@ -526,7 +530,21 @@ public final class LinkedLayout {
                 position.x
                         + position.offsetX
                         + position.elementAnchor.offsetX(this.screenWidth - column.width);
+        if (leaves(column.left, column.width, this.screenWidth)) {
+            column.left = this.pulledBack(column.left, column.width, this.screenWidth);
+        }
         return column;
+    }
+
+    /** Whether a box that has room on the screen is partly outside, at a place of a larger GUI. */
+    private static boolean leaves(final int start, final int size, final int screenSize) {
+        return size <= screenSize && (start < 0 || start + size > screenSize);
+    }
+
+    /** The nearest start that keeps the margin at both ends, or as much of it as there is. */
+    private int pulledBack(final int start, final int size, final int screenSize) {
+        final int space = Math.clamp((screenSize - size) / 2, 0, this.margin);
+        return Math.max(space, Math.min(start, screenSize - space - size));
     }
 
     private boolean placeRoot(final Node root) {
@@ -534,9 +552,15 @@ public final class LinkedLayout {
         final CoreSettings position = root.origin.settings;
         final EnumElementAnchor anchor = position.elementAnchor;
         final Column column = this.columnAt(root);
+        final int rootHeight = root.leastHeight(root.ownHeight);
         if (anchor.isBottom()) {
-            column.raise = this.raise(column, this.screenHeight + position.y);
-            final int bottom = this.screenHeight + position.y - column.raise;
+            int end = this.screenHeight + position.y;
+            if (leaves(end - rootHeight, rootHeight, this.screenHeight)) {
+                final int height = column.leastHeight();
+                end = this.pulledBack(end - height, height, this.screenHeight) + height;
+            }
+            column.raise = this.raise(column, end);
+            final int bottom = end - column.raise;
             final int ceiling = this.ceiling(column, bottom);
             if (!this.setHeights(column, bottom - ceiling)) {
                 return false;
@@ -551,6 +575,7 @@ public final class LinkedLayout {
         } else {
             column.top =
                     position.y + startY(position, root.ownHeight, this.screenHeight, this.margin);
+            final boolean isOutside = leaves(column.top, rootHeight, this.screenHeight);
             if (this.isUnderIndicator(root, column)) {
                 column.top = this.indicatorBottom;
             }
@@ -561,6 +586,9 @@ public final class LinkedLayout {
                     }
                     column.top -= node.ownHeight;
                 }
+            }
+            if (isOutside) {
+                column.top = this.pulledBack(column.top, column.leastHeight(), this.screenHeight);
             }
             if (!this.setHeights(column, this.floor(column) - column.top)) {
                 return false;

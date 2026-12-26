@@ -210,6 +210,23 @@ class LinkedLayoutTest {
     }
 
     @Test
+    void aStackFromALargerScreenComesBackWhole() {
+        final var root = this.node("a", EnumElementAnchor.TOP_LEFT, 50, 20);
+        final var below = this.node("b", 60, 30, "a", EnumLinkSide.BELOW);
+        root.settings().x = 900;
+        root.settings().y = 500;
+        this.arrange();
+        assertBox(root, 335, 145, 395, 165);
+        assertBox(below, 335, 165, 395, 195);
+        root.settings().elementAnchor = EnumElementAnchor.BOTTOM_RIGHT;
+        root.settings().x = -900;
+        root.settings().y = -500;
+        this.arrange();
+        assertBox(root, 5, 5, 65, 25);
+        assertBox(below, 5, 25, 65, 55);
+    }
+
+    @Test
     void theGapBelowTheCrosshairDoesNotDependOnTheHeight() {
         final var first = this.node("a", EnumElementAnchor.CENTER, 50, 20);
         final var next = this.node("b", 50, 31, "a", EnumLinkSide.BELOW);

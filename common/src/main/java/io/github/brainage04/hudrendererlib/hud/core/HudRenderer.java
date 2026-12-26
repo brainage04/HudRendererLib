@@ -71,19 +71,15 @@ public class HudRenderer {
             hide(coreSettings);
             return;
         }
-        final ElementCorners box =
-                placeLines(renderer, lines, HudRendererLib.getMaxWidth(coreSettings), coreSettings);
+        final ElementCorners box = placeLines(renderer, lines, coreSettings);
         if (!coreSettings.hasNoRoom) {
             drawLines(renderer, drawContext, lines, box, coreSettings);
         }
     }
 
     private static ElementCorners placeLines(
-            final Font renderer,
-            final TextList lines,
-            final int maxWidth,
-            final CoreSettings coreSettings) {
-        final List<WrappedLine> wrappedLines = wrapLines(renderer, lines, maxWidth);
+            final Font renderer, final TextList lines, final CoreSettings coreSettings) {
+        final List<WrappedLine> wrappedLines = wrapLines(renderer, lines, coreSettings);
         int width = 0;
         for (WrappedLine line : wrappedLines) {
             width = Math.max(width, line.width());
@@ -144,8 +140,7 @@ public class HudRenderer {
         renderBackdrop(drawContext, box, coreSettings);
         final int padding = HudRendererLib.getPadding(coreSettings);
         int posY = box.top + boxPadding(coreSettings);
-        for (WrappedLine line :
-                wrapLines(renderer, lines, HudRendererLib.getMaxWidth(coreSettings))) {
+        for (WrappedLine line : wrapLines(renderer, lines, coreSettings)) {
             drawText(
                     drawContext,
                     renderer,
@@ -245,16 +240,30 @@ public class HudRenderer {
         drawContext.text(renderer, text, x, y, colour, hasShadow);
     }
 
+    /** Lines without a maximum width only wrap where they would leave the screen. */
     private static List<WrappedLine> wrapLines(
-            final Font renderer, final TextList lines, final int maxWidth) {
-        final int wrapWidth = Math.max(1, maxWidth);
+            final Font renderer, final TextList lines, final CoreSettings coreSettings) {
+        final int maxWidth = HudRendererLib.getMaxWidth(coreSettings);
+        final int screenWidth =
+                Math.max(
+                        1,
+                        getScaledWidth()
+                                - ConfigUtils.getConfig().screenMargin * 2
+                                - textPadding(coreSettings));
         final List<WrappedLine> wrappedLines = new ArrayList<>();
 
         for (Component line : lines) {
+            if (maxWidth <= 0) {
+                final FormattedCharSequence text = line.getVisualOrderText();
+                final int width = renderer.width(text);
+                if (width <= screenWidth) {
+                    wrappedLines.add(new WrappedLine(text, width));
+                    continue;
+                }
+            }
             final List<FormattedCharSequence> splitLines =
-                    maxWidth > 0
-                            ? renderer.split(line, wrapWidth)
-                            : List.of(line.getVisualOrderText());
+                    renderer.split(
+                            line, maxWidth > 0 ? Math.min(maxWidth, screenWidth) : screenWidth);
 
             if (splitLines.isEmpty()) {
                 wrappedLines.add(new WrappedLine(FormattedCharSequence.EMPTY, 0));
