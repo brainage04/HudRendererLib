@@ -13,11 +13,12 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import me.shedaniel.clothconfig2.gui.AbstractConfigScreen;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
@@ -339,12 +340,12 @@ public class HudRenderer {
         return coreSettings.y + coreSettings.shiftY + getYOffset(coreSettings, elementHeight);
     }
 
-    /** Draws an element, but not behind a settings screen, whose text it would run into. */
     public static void extract(
             final ICoreHudElement<?> element,
             final GuiGraphicsExtractor graphics,
             final DeltaTracker deltaTracker) {
-        if (!(Minecraft.getInstance().gui.screen() instanceof AbstractConfigScreen)) {
+        final Screen screen = Minecraft.getInstance().gui.screen();
+        if (screen == null || screen instanceof ChatScreen || screen instanceof HudElementEditor) {
             final CoreSettings settings = usableSettings(element);
             if (settings != null) {
                 settings.extractedFrame = VanillaHud.frame();
