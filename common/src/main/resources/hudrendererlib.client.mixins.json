@@ -11,6 +11,7 @@
     "ElementEntryMixin",
     "GuiTextRenderStateMixin",
     "HudMixin",
-    "SubtitleOverlayMixin"
+    "SubtitleOverlayMixin",
+    "ToastInstanceMixin"
   ]
 }

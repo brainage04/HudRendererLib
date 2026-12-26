@@ -11,6 +11,7 @@ import io.github.brainage04.hudrendererlib.config.core.EnumLinkSide;
 import io.github.brainage04.hudrendererlib.config.core.EnumNumberSpacing;
 import io.github.brainage04.hudrendererlib.config.core.EnumTextAlignment;
 import io.github.brainage04.hudrendererlib.config.core.EnumTextStyle;
+import io.github.brainage04.hudrendererlib.config.core.EnumToastAvoidance;
 import io.github.brainage04.hudrendererlib.config.core.HudRendererLibConfig;
 import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
 import io.github.brainage04.hudrendererlib.config.overrides.core.EnumNumberSpacingOverride;
@@ -1682,10 +1683,7 @@ public final class HudClientScenarios {
     private static void vanillaHud(final IDriver driver) {
         driver.onClient(_ -> placeInCorner());
         assertPlaces(driver, "no vanilla HUD", 0, 0);
-        final ToastProbe toast = new ToastProbe(Minecraft.getInstance().font);
-        driver.onClient(client -> client.gui.toastManager().addToast(toast));
-        assertPlaces(driver, "a toast", 0, toast.height());
-        driver.onClient(client -> client.gui.toastManager().clear());
+        toastPlacement(driver);
 
         driver.onClient(client -> addEffects(client, MobEffects.SPEED, MobEffects.LUCK));
         assertPlaces(driver, "a row of effects", 0, EFFECT_ROW_BOTTOM);
@@ -2076,6 +2074,52 @@ public final class HudClientScenarios {
                     upper.y = places[1];
                     lower.x = places[2];
                     lower.y = places[3];
+                });
+    }
+
+    private static void toastPlacement(final IDriver driver) {
+        final List<ToastProbe> toasts = new ArrayList<>();
+        driver.onClient(
+                client -> {
+                    toasts.add(new ToastProbe(client.font));
+                    toasts.add(new ToastProbe(client.font));
+                    client.gui.toastManager().addToast(toasts.getFirst());
+                });
+        final ToastProbe first = toasts.getFirst();
+        final ToastProbe second = toasts.getLast();
+        assertPlaces(driver, "one toast", 0, first.height());
+        driver.onClient(client -> client.gui.toastManager().addToast(second));
+        assertPlaces(driver, "two toasts", 0, first.height() + second.height());
+        driver.onClient(
+                _ -> {
+                    check(first.top == 0 && second.top == first.height(), "Toasts must stay at the top");
+                    ConfigUtils.getConfig().toastAvoidance = EnumToastAvoidance.MOVE_TOASTS;
+                });
+        assertPlaces(driver, "Move Toasts", 0, 0);
+        driver.onClient(
+                _ -> {
+                    final HudRendererLibConfig config = ConfigUtils.getConfig();
+                    final ElementCorners lower = corners(PADDED.getElementConfig().getCoreSettings());
+                    check(first.top == lower.bottom + config.screenMargin
+                                    && second.top == first.top + first.height(),
+                            "Toasts must stack below the lower HUD element");
+                    TEXT.getElementConfig().getCoreSettings().enabled = false;
+                    PADDED.getElementConfig().getCoreSettings().enabled = false;
+                });
+        driver.waitTicks(3);
+        driver.onClient(
+                _ -> {
+                    check(first.top == 0, "Toasts moved without a top-right HUD");
+                    placeInCorner();
+                    ConfigUtils.getConfig().avoidVanillaHud = false;
+                });
+        assertPlaces(driver, "toast avoidance off", 0, 0);
+        driver.onClient(
+                client -> {
+                    check(first.top == 0 && second.top == first.height(), "Disabled avoidance moved toasts");
+                    client.gui.toastManager().clear();
+                    ConfigUtils.getConfig().avoidVanillaHud = true;
+                    ConfigUtils.getConfig().toastAvoidance = EnumToastAvoidance.MOVE_HUD;
                 });
     }
 

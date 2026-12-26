@@ -24,4 +24,6 @@ public class HudRendererLibConfig implements ConfigData {
     @ConfigEntry.Gui.Tooltip() public boolean showVanillaStatusEffects = true;
 
     @ConfigEntry.Gui.Tooltip() public boolean avoidVanillaHud = true;
+
+    @ConfigEntry.Gui.Tooltip() public EnumToastAvoidance toastAvoidance = EnumToastAvoidance.MOVE_HUD;
 }

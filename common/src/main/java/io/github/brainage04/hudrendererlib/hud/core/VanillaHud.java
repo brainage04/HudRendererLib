@@ -1,14 +1,18 @@
 package io.github.brainage04.hudrendererlib.hud.core;
 
 import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
+import io.github.brainage04.hudrendererlib.config.core.CoreSettingsElement;
 import io.github.brainage04.hudrendererlib.config.core.ElementCorners;
 import io.github.brainage04.hudrendererlib.config.core.EnumElementAnchor;
+import io.github.brainage04.hudrendererlib.config.core.EnumToastAvoidance;
 import io.github.brainage04.hudrendererlib.config.core.HudRendererLibConfig;
 import io.github.brainage04.hudrendererlib.util.ConfigUtils;
 import java.util.ArrayList;
 import java.util.List;
+import me.shedaniel.clothconfig2.gui.AbstractConfigScreen;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.toasts.Toast;
 import net.minecraft.client.player.LocalPlayer;
 
 /**
@@ -27,6 +31,7 @@ public final class VanillaHud {
     public enum EnumRegion {
         FIRST_EFFECT_ROW,
         SECOND_EFFECT_ROW,
+        TOASTS,
         BOSS_BARS,
         DEMO_TIME,
         SCOREBOARD,
@@ -207,6 +212,34 @@ public final class VanillaHud {
         region.drawing.add(left, top, right, bottom);
     }
 
+    public static float toastY(final Toast toast, final int screenWidth, final float top) {
+        final HudRendererLibConfig config = ConfigUtils.getConfig();
+        final Minecraft client = Minecraft.getInstance();
+        if (!config.avoidVanillaHud
+                || client.player == null
+                || client.gui.screen() instanceof HudElementEditor
+                || client.gui.screen() instanceof AbstractConfigScreen) {
+            return top;
+        }
+        if (config.toastAvoidance == EnumToastAvoidance.MOVE_HUD) {
+            final int left = (int) toast.xPos(screenWidth, 1.0F);
+            add(EnumRegion.TOASTS, left, (int) top, left + toast.width(), (int) top + toast.height());
+            return top;
+        }
+        int offset = 0;
+        for (int i = 0; i < HudElementEditor.ELEMENTS.size(); i++) {
+            final CoreSettingsElement element = HudElementEditor.ELEMENTS.get(i);
+            final ElementCorners box = element.corners;
+            if (element.node.isDrawn()
+                    && !element.coreSettings.hasNoRoom
+                    && element.coreSettings.drawnAnchor() == EnumElementAnchor.TOP_RIGHT
+                    && box.right > box.left) {
+                offset = Math.max(offset, box.bottom + config.screenMargin);
+            }
+        }
+        return top + offset;
+    }
+
     /** Only elements that start below the crosshair make room for it. */
     public static void addCrosshairIndicator(
             final int left, final int top, final int right, final int bottom) {
@@ -267,6 +300,9 @@ public final class VanillaHud {
             INDICATOR.clear();
         }
         keepSubtitles(width, height);
+        if (config.toastAvoidance != EnumToastAvoidance.MOVE_HUD) {
+            EnumRegion.TOASTS.drawing.clear();
+        }
         for (EnumRegion region : EnumRegion.ALL) {
             region.drawn.set(
                     region.drawing.left,
