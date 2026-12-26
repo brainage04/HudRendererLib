@@ -2113,7 +2113,18 @@ public final class HudClientScenarios {
                             "Toasts must stack below the lower HUD element");
                     TEXT.getElementConfig().getCoreSettings().enabled = false;
                     final CoreSettings padded = PADDED.getElementConfig().getCoreSettings();
-                    padded.y += HudRenderer.getScaledHeight() - config.screenMargin - lower.bottom;
+                    padded.elementAnchor = EnumElementAnchor.TOP_LEFT;
+                    padded.x = lower.left;
+                });
+        driver.waitTicks(3);
+        driver.onClient(
+                _ -> {
+                    final CoreSettings padded = PADDED.getElementConfig().getCoreSettings();
+                    final int margin = ConfigUtils.getConfig().screenMargin;
+                    check(
+                            first.top == corners(padded).bottom + margin,
+                            "Toasts must avoid a panel dragged from the left");
+                    padded.y += HudRenderer.getScaledHeight() - margin - corners(padded).bottom;
                 });
         driver.waitTicks(3);
         driver.onClient(

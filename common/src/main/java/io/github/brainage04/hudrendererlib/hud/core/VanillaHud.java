@@ -241,7 +241,6 @@ public final class VanillaHud {
             final ElementCorners box = element.corners;
             if (element.node.isDrawn()
                     && !element.coreSettings.hasNoRoom
-                    && element.coreSettings.drawnAnchor() == EnumElementAnchor.TOP_RIGHT
                     && box.right > box.left
                     && box.right > stack.left
                     && box.left < stack.right
