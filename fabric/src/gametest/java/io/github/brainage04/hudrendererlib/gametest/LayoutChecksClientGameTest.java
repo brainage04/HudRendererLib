@@ -181,8 +181,10 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
         expect(context, "Second probe [-1,100 to 60,120] leaves the window");
         SECOND.box = new ElementCorners(5, 5, WIDTH, HEIGHT);
         expect(context, "First probe [5,5 to ", " overlaps Second probe");
+        // film-setting: a hidden HUD has no faults, outside recordings
         context.runOnClient(client -> client.gui.hud.toggle());
         expect(context);
+        // film-setting: a hidden HUD has no faults, outside recordings
         context.runOnClient(client -> client.gui.hud.toggle());
         final int[] middle =
                 context.computeOnClient(
