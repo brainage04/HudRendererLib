@@ -2092,18 +2092,33 @@ public final class HudClientScenarios {
         assertPlaces(driver, "two toasts", 0, first.height() + second.height());
         driver.onClient(
                 _ -> {
-                    check(first.top == 0 && second.top == first.height(), "Toasts must stay at the top");
+                    check(
+                            first.top == 0 && second.top == first.height(),
+                            "Toasts must stay at the top");
                     ConfigUtils.getConfig().toastAvoidance = EnumToastAvoidance.MOVE_TOASTS;
                 });
         assertPlaces(driver, "Move Toasts", 0, 0);
         driver.onClient(
                 _ -> {
                     final HudRendererLibConfig config = ConfigUtils.getConfig();
-                    final ElementCorners lower = corners(PADDED.getElementConfig().getCoreSettings());
-                    check(first.top == lower.bottom + config.screenMargin
+                    final ElementCorners lower =
+                            corners(PADDED.getElementConfig().getCoreSettings());
+                    check(
+                            first.top == lower.bottom + config.screenMargin
                                     && second.top == first.top + first.height(),
                             "Toasts must stack below the lower HUD element");
                     TEXT.getElementConfig().getCoreSettings().enabled = false;
+                    final CoreSettings padded = PADDED.getElementConfig().getCoreSettings();
+                    padded.y += HudRenderer.getScaledHeight() - config.screenMargin - lower.bottom;
+                });
+        driver.waitTicks(3);
+        driver.onClient(
+                _ -> {
+                    check(
+                            first.top == 0
+                                    && second.top + second.height() <= HudRenderer.getScaledHeight()
+                                    && second.top == first.top + first.height(),
+                            "A low HUD must not push the toast stack off screen");
                     PADDED.getElementConfig().getCoreSettings().enabled = false;
                 });
         driver.waitTicks(3);
@@ -2116,7 +2131,9 @@ public final class HudClientScenarios {
         assertPlaces(driver, "toast avoidance off", 0, 0);
         driver.onClient(
                 client -> {
-                    check(first.top == 0 && second.top == first.height(), "Disabled avoidance moved toasts");
+                    check(
+                            first.top == 0 && second.top == first.height(),
+                            "Disabled avoidance moved toasts");
                     client.gui.toastManager().clear();
                     ConfigUtils.getConfig().avoidVanillaHud = true;
                     ConfigUtils.getConfig().toastAvoidance = EnumToastAvoidance.MOVE_HUD;
@@ -2132,7 +2149,9 @@ public final class HudClientScenarios {
 
         @Override
         public void extractRenderState(
-                final GuiGraphicsExtractor graphics, final Font font, final long fullyVisibleForMs) {
+                final GuiGraphicsExtractor graphics,
+                final Font font,
+                final long fullyVisibleForMs) {
             this.top = graphics.pose().m21();
             super.extractRenderState(graphics, font, fullyVisibleForMs);
         }

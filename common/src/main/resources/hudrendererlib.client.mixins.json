@@ -12,6 +12,7 @@
     "GuiTextRenderStateMixin",
     "HudMixin",
     "SubtitleOverlayMixin",
-    "ToastInstanceMixin"
+    "ToastInstanceMixin",
+    "ToastManagerMixin"
   ]
 }

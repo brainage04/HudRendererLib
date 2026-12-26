@@ -12,7 +12,6 @@ import java.util.List;
 import me.shedaniel.clothconfig2.gui.AbstractConfigScreen;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.toasts.Toast;
 import net.minecraft.client.player.LocalPlayer;
 
 /**
@@ -187,6 +186,7 @@ public final class VanillaHud {
     private static final LinkedLayout LAYOUT = new LinkedLayout();
     private static int elementCount;
     private static int obstacleCount;
+    private static int toastOffset;
 
     /** When the crosshair was last on a target that the weapon can hit. */
     private static int indicatorTick;
@@ -212,19 +212,28 @@ public final class VanillaHud {
         region.drawing.add(left, top, right, bottom);
     }
 
-    public static float toastY(final Toast toast, final int screenWidth, final float top) {
+    public static int toastOffset() {
+        return toastOffset;
+    }
+
+    public static void placeToasts(
+            final List<IToastBounds> toasts, final int screenWidth, final int screenHeight) {
+        toastOffset = 0;
+        final Box stack = EnumRegion.TOASTS.drawing;
+        stack.clear();
         final HudRendererLibConfig config = ConfigUtils.getConfig();
         final Minecraft client = Minecraft.getInstance();
         if (!config.avoidVanillaHud
                 || client.player == null
                 || client.gui.screen() instanceof HudElementEditor
                 || client.gui.screen() instanceof AbstractConfigScreen) {
-            return top;
+            return;
+        }
+        for (int i = 0; i < toasts.size(); i++) {
+            toasts.get(i).hudrendererlib$addBounds(screenWidth);
         }
         if (config.toastAvoidance == EnumToastAvoidance.MOVE_HUD) {
-            final int left = (int) toast.xPos(screenWidth, 1.0F);
-            add(EnumRegion.TOASTS, left, (int) top, left + toast.width(), (int) top + toast.height());
-            return top;
+            return;
         }
         int offset = 0;
         for (int i = 0; i < HudElementEditor.ELEMENTS.size(); i++) {
@@ -233,11 +242,17 @@ public final class VanillaHud {
             if (element.node.isDrawn()
                     && !element.coreSettings.hasNoRoom
                     && element.coreSettings.drawnAnchor() == EnumElementAnchor.TOP_RIGHT
-                    && box.right > box.left) {
-                offset = Math.max(offset, box.bottom + config.screenMargin);
+                    && box.right > box.left
+                    && box.right > stack.left
+                    && box.left < stack.right
+                    && box.top < stack.bottom + offset + config.screenMargin
+                    && box.bottom + config.screenMargin > offset) {
+                offset = box.bottom + config.screenMargin;
+                i = -1;
             }
         }
-        return top + offset;
+        toastOffset = Math.clamp(offset, 0, Math.max(0, screenHeight - stack.bottom));
+        stack.clear();
     }
 
     /** Only elements that start below the crosshair make room for it. */
