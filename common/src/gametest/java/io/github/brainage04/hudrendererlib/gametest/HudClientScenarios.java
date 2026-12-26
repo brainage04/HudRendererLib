@@ -1,5 +1,6 @@
 package io.github.brainage04.hudrendererlib.gametest;
 
+import com.google.gson.Gson;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Window;
 import io.github.brainage04.hudrendererlib.HudRendererLib;
@@ -11,7 +12,6 @@ import io.github.brainage04.hudrendererlib.config.core.EnumLinkSide;
 import io.github.brainage04.hudrendererlib.config.core.EnumNumberSpacing;
 import io.github.brainage04.hudrendererlib.config.core.EnumTextAlignment;
 import io.github.brainage04.hudrendererlib.config.core.EnumTextStyle;
-import io.github.brainage04.hudrendererlib.config.core.EnumToastAvoidance;
 import io.github.brainage04.hudrendererlib.config.core.HudRendererLibConfig;
 import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
 import io.github.brainage04.hudrendererlib.config.overrides.core.EnumNumberSpacingOverride;
@@ -2078,6 +2078,7 @@ public final class HudClientScenarios {
     }
 
     private static void toastPlacement(final IDriver driver) {
+        final HudRendererLibConfig original = ConfigUtils.getConfig();
         final List<ToastProbe> toasts = new ArrayList<>();
         driver.onClient(
                 client -> {
@@ -2095,7 +2096,10 @@ public final class HudClientScenarios {
                     check(
                             first.top == 0 && second.top == first.height(),
                             "Toasts must stay at the top");
-                    ConfigUtils.getConfig().toastAvoidance = EnumToastAvoidance.MOVE_TOASTS;
+                    final String saved = "{\"toastAvoidance\":\"MOVE_TOASTS\"}";
+                    final HudRendererLibConfig loaded =
+                            new Gson().fromJson(saved, HudRendererLibConfig.class);
+                    AutoConfig.getConfigHolder(HudRendererLibConfig.class).setConfig(loaded);
                 });
         assertPlaces(driver, "Move Toasts", 0, 0);
         driver.onClient(
@@ -2135,8 +2139,7 @@ public final class HudClientScenarios {
                             first.top == 0 && second.top == first.height(),
                             "Disabled avoidance moved toasts");
                     client.gui.toastManager().clear();
-                    ConfigUtils.getConfig().avoidVanillaHud = true;
-                    ConfigUtils.getConfig().toastAvoidance = EnumToastAvoidance.MOVE_HUD;
+                    AutoConfig.getConfigHolder(HudRendererLibConfig.class).setConfig(original);
                 });
     }
 
