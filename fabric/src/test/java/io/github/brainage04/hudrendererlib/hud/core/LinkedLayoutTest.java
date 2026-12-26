@@ -264,6 +264,23 @@ class LinkedLayoutTest {
     }
 
     @Test
+    void whatHangsBesideAnElementFromALargerScreenComesBackToo() {
+        final var root = this.node("a", EnumElementAnchor.TOP_LEFT, 50, 20);
+        final var right = this.node("b", 60, 20, "a", EnumLinkSide.RIGHT);
+        final var left = this.node("c", 40, 20, "a", EnumLinkSide.LEFT);
+        root.settings().x = 900;
+        this.arrange();
+        assertBox(right, 335, 5, 395, 25);
+        assertBox(root, 285, 5, 335, 25);
+        root.settings().x = -900;
+        this.arrange();
+        assertBox(left, 5, 5, 45, 25);
+        assertBox(root, 45, 5, 95, 25);
+        this.layout.arrange(SCREEN_WIDTH, SCREEN_HEIGHT, -MARGIN);
+        assertBox(left, 0, 5, 40, 25);
+    }
+
+    @Test
     void aStackBelowTheCrosshairEndsAboveTheHearts() {
         final var first = this.node("a", EnumElementAnchor.CENTER, 50, 20);
         final var next = this.node("b", 50, 20, "a", EnumLinkSide.BELOW);
@@ -279,6 +296,9 @@ class LinkedLayoutTest {
         this.arrange();
         assertTrue(first.isLeftOut());
         assertBox(next, 175, 109, 225, 129);
+        next.show(50, 40);
+        this.arrange();
+        assertTrue(next.isLeftOut());
         first.settings().x = 150;
         this.arrange();
         assertFalse(first.isLeftOut());

@@ -278,8 +278,11 @@ public final class LinkedLayout {
 
     // the game's hearts and food above the hotbar
     private int barsLeft;
-    private int barsTop = Integer.MAX_VALUE;
+    private int barsTop;
     private int barsRight;
+
+    /** Whether the game's bars end the room of the column that is placed now. */
+    private boolean endsAtBars;
 
     void setEdited(final boolean isInEditor) {
         this.isEdited = isInEditor;
@@ -491,6 +494,11 @@ public final class LinkedLayout {
         return position.startsBelowCrosshair && position.elementAnchor == EnumElementAnchor.CENTER;
     }
 
+    /** Whether the player left it at its place below the crosshair. */
+    private static boolean isAtCrosshair(final CoreSettings position) {
+        return startsBelowCrosshair(position) && position.x == 0 && position.y == 0;
+    }
+
     /** Where a box of this height starts when its Y coordinate is 0. */
     static int startY(
             final CoreSettings position,
@@ -523,9 +531,7 @@ public final class LinkedLayout {
     private boolean reachesCrosshair(final Column column) {
         for (Node other : this.placed) {
             final CoreSettings position = other.root().origin.settings;
-            if (startsBelowCrosshair(position)
-                    && position.x == 0
-                    && position.y == 0
+            if (isAtCrosshair(position)
                     && other.left < column.left + column.width
                     && column.left < other.right()
                     && other.top < column.top + column.height
@@ -544,10 +550,27 @@ public final class LinkedLayout {
                 position.x
                         + position.offsetX
                         + position.elementAnchor.offsetX(this.screenWidth - column.width);
-        if (leaves(column.left, column.width, this.screenWidth)) {
+        final int left = reach(column, EnumLinkSide.LEFT);
+        final int width = left + column.width + reach(column, EnumLinkSide.RIGHT);
+        if (leaves(column.left - left, width, this.screenWidth)) {
+            column.left = this.pulledBack(column.left - left, width, this.screenWidth) + left;
+        } else if (leaves(column.left, column.width, this.screenWidth)) {
             column.left = this.pulledBack(column.left, column.width, this.screenWidth);
         }
         return column;
+    }
+
+    /** How far the columns go that hang on this side of a column. */
+    private static int reach(final Column column, final EnumLinkSide side) {
+        int most = 0;
+        for (Node node : column.nodes) {
+            final Node beside = node.children.get(side);
+            if (beside != null) {
+                final Column next = columnOf(beside);
+                most = Math.max(most, next.width + reach(next, side));
+            }
+        }
+        return most;
     }
 
     /** Whether a box that has room on the screen is partly outside, at a place of a larger GUI. */
@@ -557,12 +580,13 @@ public final class LinkedLayout {
 
     /** The nearest start that keeps the margin at both ends, or as much of it as there is. */
     private int pulledBack(final int start, final int size, final int screenSize) {
-        final int space = Math.clamp((screenSize - size) / 2, 0, this.margin);
+        final int space = Math.max(0, Math.min((screenSize - size) / 2, this.margin));
         return Math.max(space, Math.min(start, screenSize - space - size));
     }
 
     private boolean placeRoot(final Node root) {
         this.below = null;
+        this.endsAtBars = false;
         final CoreSettings position = root.origin.settings;
         final EnumElementAnchor anchor = position.elementAnchor;
         final Column column = this.columnAt(root);
@@ -732,10 +756,13 @@ public final class LinkedLayout {
     private int floor(final Column column) {
         int floor = this.screenHeight - this.margin;
         this.below = null;
-        if (startsBelowCrosshair(column.nodes.getFirst().root().origin.settings)
-                && column.top < this.barsTop
-                && this.barsLeft < column.left + column.width
-                && column.left < this.barsRight) {
+        this.endsAtBars =
+                !this.isEdited
+                        && isAtCrosshair(column.nodes.getFirst().root().origin.settings)
+                        && column.top < this.barsTop
+                        && this.barsLeft < column.left + column.width
+                        && column.left < this.barsRight;
+        if (this.endsAtBars) {
             floor = Math.min(floor, this.barsTop);
         }
         for (Node other : this.placed) {
@@ -757,7 +784,7 @@ public final class LinkedLayout {
     private boolean setHeights(final Column column, final int room) {
         int limit = room;
         int leastHeight = 0;
-        boolean isLimited = false;
+        boolean isLimited = this.endsAtBars;
         for (Node node : column.nodes) {
             isLimited |= node.limit != Integer.MAX_VALUE;
             limit = Math.min(limit, Math.min(node.limit, node.heldHeight));

@@ -6,6 +6,9 @@ import net.minecraft.client.gui.navigation.ScreenRectangle;
 public interface IMeasuredText {
     String hudrendererlib$text();
 
-    /** All of the text, also what a clip area hides. */
-    ScreenRectangle hudrendererlib$bounds();
+    /** Whether it is only the outline around another text. */
+    boolean hudrendererlib$isOutline();
+
+    /** All of its letters, also those that a clip area hides. */
+    ScreenRectangle hudrendererlib$letters();
 }

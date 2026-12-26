@@ -15,7 +15,9 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -34,6 +36,12 @@ public class HudMixin {
 
     /** The rows of the 16 in crosshair_attack_indicator_full.png that are not empty (26.3). */
     @Unique private static final int hudrendererlib$READY_ICON_ROWS = 7;
+
+    // Hud.java:823-829 and 861-868 (26.3): icons of 9 pixels, each 8 after the last
+    @Unique private static final int hudrendererlib$STATUS_ICONS = 10;
+    @Unique private static final int hudrendererlib$STATUS_ICON = 9;
+    @Unique private static final int hudrendererlib$STATUS_ROW = 10;
+    @Unique private static final int hudrendererlib$STATUS_WIDTH = 81;
 
     @Unique private boolean hudrendererlib$asksForTarget;
 
@@ -128,6 +136,62 @@ public class HudMixin {
             final int height) {
         VanillaHud.addEffect(x, y, x + width, y + height);
         return x;
+    }
+
+    @Inject(method = "extractArmor", at = @At("HEAD"))
+    private static void extractArmor$head(
+            final GuiGraphicsExtractor graphics,
+            final Player player,
+            final int bottomRow,
+            final int healthRows,
+            final int rowHeight,
+            final int left,
+            final CallbackInfo ci) {
+        if (player.getArmorValue() > 0) {
+            // Hud.java:823 (26.3)
+            final int top = bottomRow - (healthRows - 1) * rowHeight - hudrendererlib$STATUS_ROW;
+            hudrendererlib$addStatusRow(left, top, top);
+        }
+    }
+
+    /** Without the wobble of the hearts, so that elements next to them keep still. */
+    @Inject(method = "extractHearts", at = @At("HEAD"))
+    private void extractHearts$head(
+            final GuiGraphicsExtractor graphics,
+            final Player player,
+            final int left,
+            final int bottomRow,
+            final int rowHeight,
+            final int offsetHeart,
+            final float maxHealth,
+            final int currentHealth,
+            final int oldHealth,
+            final int absorption,
+            final boolean blinks,
+            final CallbackInfo ci) {
+        final int hearts = Mth.ceil(maxHealth / 2.0) + Mth.ceil(absorption / 2.0);
+        final int rowsAbove = (hearts - 1) / hudrendererlib$STATUS_ICONS;
+        hudrendererlib$addStatusRow(left, bottomRow - rowsAbove * rowHeight, bottomRow);
+    }
+
+    @Inject(method = "extractFood", at = @At("HEAD"))
+    private void extractFood$head(
+            final GuiGraphicsExtractor graphics,
+            final Player player,
+            final int row,
+            final int right,
+            final CallbackInfo ci) {
+        hudrendererlib$addStatusRow(right - hudrendererlib$STATUS_WIDTH, row, row);
+    }
+
+    @Unique
+    private static void hudrendererlib$addStatusRow(
+            final int left, final int topRow, final int bottomRow) {
+        VanillaHud.addStatus(
+                left,
+                topRow,
+                left + hudrendererlib$STATUS_WIDTH,
+                bottomRow + hudrendererlib$STATUS_ICON);
     }
 
     /** The attack indicator comes and goes with every attack, so its place is always taken. */

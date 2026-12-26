@@ -4,18 +4,23 @@ import io.github.brainage04.hudrendererlib.HudRendererLib;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
 import io.github.brainage04.hudrendererlib.config.core.ElementCorners;
 import io.github.brainage04.hudrendererlib.config.core.EnumElementAnchor;
+import io.github.brainage04.hudrendererlib.config.core.EnumLinkSide;
+import io.github.brainage04.hudrendererlib.config.core.EnumTextStyle;
+import io.github.brainage04.hudrendererlib.config.core.HudRendererLibConfig;
 import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
 import io.github.brainage04.hudrendererlib.hud.core.HudElementEditor;
 import io.github.brainage04.hudrendererlib.hud.core.HudRenderer;
 import io.github.brainage04.hudrendererlib.hud.core.ICoreHudElement;
 import io.github.brainage04.hudrendererlib.hud.core.LayoutChecks;
 import io.github.brainage04.hudrendererlib.util.ConfigUtils;
+import io.github.brainage04.hudrendererlib.util.NumberLines;
 import io.github.brainage04.hudrendererlib.util.TextList;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestServers;
 import io.github.brainage04.minecraftmodconventions.GameTestRecorderEnvironment;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Consumer;
 import me.shedaniel.autoconfig.AutoConfig;
 import me.shedaniel.autoconfig.ConfigData;
 import me.shedaniel.autoconfig.annotation.Config;
@@ -24,10 +29,12 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Shows elements with a long line and places from a larger GUI at every scale of two windows, and
@@ -43,6 +50,8 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
     private static final String LONG_LINE = "Biome: The Longest Name of Any Biome ".repeat(4);
     private static final int WIDTH = 60;
     private static final int HEIGHT = 20;
+    private static final int ABOVE_HOTBAR = 25;
+    private static final String SCALED = "Scaled";
 
     /** At the bottom right of a 2560x1440 GUI, and far outside of a smaller one. */
     private static final int FAR_X = 2400;
@@ -61,7 +70,7 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
                 context,
                 ClientGameTestServers.flatServerProperties(),
                 "HudRendererLib layout checks GameTest",
-                _ -> {
+                server -> {
                     ClientGameTestServers.assertClientWorldAndPlayerAvailable(context);
                     final int[] original =
                             context.computeOnClient(
@@ -87,7 +96,7 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
                         if (!faults.isEmpty()) {
                             throw new AssertionError(String.join("\n", faults));
                         }
-                        checkBrokenLayouts(context);
+                        checkBrokenLayouts(context, server::runCommand);
                     } finally {
                         context.runOnClient(
                                 _ -> {
@@ -118,6 +127,7 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
         AutoConfig.getConfigHolder(ProbeConfig.class).setConfig(new ProbeConfig());
         HudRendererLib.registerHudElement(FIRST);
         HudRendererLib.registerHudElement(SECOND);
+        SECOND.settings().linkedTo(FIRST.settings().elementName, EnumLinkSide.BELOW);
         HudElementEditor.populateCoreSettingsElements();
         // closing the editor loads them again
         ConfigUtils.saveConfigClasses();
@@ -130,13 +140,18 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
                 final int x = anchor.isRight() ? -place[0] : place[0];
                 final int y = anchor.isBottom() ? -place[1] : place[1];
                 show(context, anchor, x, y, LONG_LINE);
-                // the far place covers the middle of a large window, where the crosshair is
+                // the library leaves the others where they cover the game's own HUD
+                final boolean isClear = anchor.isTop() && place[1] == 0;
                 context.runOnClient(
-                        _ ->
-                                LayoutChecks.hudFaults().stream()
-                                        .filter(fault -> fault.contains(" leaves "))
-                                        .map(fault -> where + anchor + ": " + fault)
-                                        .forEach(faults::add));
+                        _ -> {
+                            LayoutChecks.hudFaults().stream()
+                                    .filter(fault -> isClear || !fault.contains(" overlaps the "))
+                                    .map(fault -> where + anchor + ": " + fault)
+                                    .forEach(faults::add);
+                            if (isClear && (!FIRST.isShown() || !SECOND.isShown())) {
+                                faults.add(where + anchor + ": a probe is not shown");
+                            }
+                        });
             }
         }
         context.setScreen(HudElementEditor::new);
@@ -150,13 +165,25 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
                 });
     }
 
-    private static void checkBrokenLayouts(final ClientGameTestContext context) {
+    private static void checkBrokenLayouts(
+            final ClientGameTestContext context, final Consumer<String> commands) {
         show(context, EnumElementAnchor.TOP_LEFT, 5, 5, "Short");
         expect(context);
+        final HudRendererLibConfig config = context.computeOnClient(_ -> ConfigUtils.getConfig());
+        context.runOnClient(_ -> config.textStyle = EnumTextStyle.OUTLINE);
+        expect(context);
+        context.runOnClient(
+                _ -> {
+                    config.textStyle = EnumTextStyle.BACKDROP;
+                    SECOND.settings().link.clear();
+                });
         SECOND.box = new ElementCorners(-1, 100, WIDTH, 100 + HEIGHT);
         expect(context, "Second probe [-1,100 to 60,120] leaves the window");
         SECOND.box = new ElementCorners(5, 5, WIDTH, HEIGHT);
         expect(context, "First probe [5,5 to ", " overlaps Second probe");
+        context.runOnClient(client -> client.gui.hud.toggle());
+        expect(context);
+        context.runOnClient(client -> client.gui.hud.toggle());
         final int[] middle =
                 context.computeOnClient(
                         _ ->
@@ -171,8 +198,26 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
                 new ElementCorners(
                         middle[0], middle[1] * 2 - HEIGHT, middle[0] + WIDTH, middle[1] * 2);
         expect(context, "Second probe", " overlaps the game's HOTBAR");
-        SECOND.box = new ElementCorners(100, 100, 100 + WIDTH, 100 + HEIGHT);
+        SECOND.box =
+                new ElementCorners(
+                        middle[0] - WIDTH,
+                        middle[1] * 2 - ABOVE_HOTBAR - HEIGHT,
+                        middle[0],
+                        middle[1] * 2 - ABOVE_HOTBAR);
+        expect(context, "Second probe", " overlaps the game's hearts, armor and food");
+        commands.accept("gamemode creative @a");
         expect(context);
+        commands.accept("gamemode survival @a");
+        final int width = context.computeOnClient(client -> client.font.width(SCALED));
+        SECOND.text = SCALED;
+        SECOND.scale = 2;
+        // the letters are 7 high, and an empty column is behind them
+        SECOND.box = new ElementCorners(100, 100, 100 + width * 2 - 2, 114);
+        expect(context);
+        SECOND.box = new ElementCorners(100, 100, 100 + width * 2 - 2, 113);
+        expect(context, "\"" + SCALED + "\"", " leaves Second probe");
+        SECOND.scale = 1;
+        SECOND.box = new ElementCorners(100, 100, 100 + WIDTH, 100 + HEIGHT);
         SECOND.text = "Wider than its box";
         expect(context, "\"Wider than its box\"", " leaves Second probe");
         SECOND.text = "";
@@ -294,7 +339,10 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
     private static final class Probe implements ICoreHudElement<ProbeSettings> {
         private final boolean isFirst;
         private String text = "";
-        private ElementCorners box = new ElementCorners();
+        private int scale = 1;
+
+        /** Where the second one draws, or null for its place below the first one. */
+        private @Nullable ElementCorners box;
 
         private Probe(final boolean isFirst) {
             this.isFirst = isFirst;
@@ -302,6 +350,12 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
 
         private CoreSettings settings() {
             return this.getElementConfig().getCoreSettings();
+        }
+
+        private boolean isShown() {
+            final ElementCorners corners =
+                    HudElementEditor.CORE_SETTINGS_ELEMENTS.get(this.settings().elementId).corners;
+            return !this.settings().hasNoRoom && corners.right > corners.left;
         }
 
         @Override
@@ -312,15 +366,22 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
 
         @Override
         public void render(final GuiGraphicsExtractor graphics, final DeltaTracker deltaTracker) {
-            final TextList lines = new TextList();
-            lines.add(Component.literal(this.text));
+            final Font font = Minecraft.getInstance().font;
             if (this.isFirst) {
-                HudRenderer.renderElement(
-                        Minecraft.getInstance().font, graphics, lines, this.settings());
+                final TextList lines = new TextList();
+                lines.add(Component.literal(this.text));
+                HudRenderer.renderElement(font, graphics, lines, this.settings());
+            } else if (this.box == null) {
+                final NumberLines lines = new NumberLines(this.settings());
+                lines.line("long").label(LONG_LINE).value("1234");
+                HudRenderer.renderElement(font, graphics, lines.build(), this.settings());
             } else {
                 HudRenderer.setElementBounds(this.settings(), this.box);
-                graphics.text(
-                        Minecraft.getInstance().font, this.text, this.box.left, this.box.top, -1);
+                graphics.pose().pushMatrix();
+                graphics.pose().translate(this.box.left, this.box.top);
+                graphics.pose().scale(this.scale, this.scale);
+                graphics.text(font, this.text, 0, 0, -1);
+                graphics.pose().popMatrix();
             }
         }
     }

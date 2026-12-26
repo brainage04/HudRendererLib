@@ -2,6 +2,7 @@ package io.github.brainage04.hudrendererlib.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import io.github.brainage04.hudrendererlib.hud.core.HudRenderer;
 import io.github.brainage04.hudrendererlib.hud.core.IMeasuredText;
 import io.github.brainage04.hudrendererlib.hud.core.TextOutline;
 import net.minecraft.client.gui.Font;
@@ -61,8 +62,17 @@ public class GuiTextRenderStateMixin implements IMeasuredText {
     }
 
     @Override
-    public ScreenRectangle hudrendererlib$bounds() {
-        return new ScreenRectangle(this.x, this.y, this.font.width(this.text), this.font.lineHeight)
+    public boolean hudrendererlib$isOutline() {
+        return this.hudrendererlib$isOutline;
+    }
+
+    @Override
+    public ScreenRectangle hudrendererlib$letters() {
+        return new ScreenRectangle(
+                        this.x,
+                        this.y,
+                        this.font.width(this.text) - HudRenderer.EMPTY_COLUMNS,
+                        this.font.lineHeight - HudRenderer.EMPTY_ROWS)
                 .transformMaxBounds(this.pose);
     }
 }

@@ -61,14 +61,17 @@ public final class LayoutChecks {
         final Box window = window();
         for (ICoreHudElement<?> element : HudRenderer.REGISTERED_ELEMENTS) {
             final CoreSettings settings = HudRenderer.usableSettings(element);
-            if (settings == null || List.of(ignored).contains(settings.elementName)) {
+            if (settings == null
+                    || !settings.enabled
+                    || settings.extractedFrame != VanillaHud.frame()
+                    || List.of(ignored).contains(settings.elementName)) {
                 continue;
             }
             final CoreSettingsElement drawn =
                     HudElementEditor.CORE_SETTINGS_ELEMENTS.get(settings.elementId);
             final List<Box> texts =
                     texts(graphics -> element.extractRenderState(graphics, DeltaTracker.ZERO));
-            if (drawn == null || !settings.enabled || settings.hasNoRoom) {
+            if (drawn == null || settings.hasNoRoom) {
                 continue;
             }
             final ElementCorners corners = drawn.corners;
@@ -179,7 +182,6 @@ public final class LayoutChecks {
         }
     }
 
-    /** The letters of every text, without the empty column behind and the empty rows below them. */
     private static List<Box> texts(final Consumer<GuiGraphicsExtractor> draw) {
         final GuiRenderState state = new GuiRenderState();
         draw.accept(new GuiGraphicsExtractor(Minecraft.getInstance(), state, NO_MOUSE, NO_MOUSE));
@@ -187,15 +189,15 @@ public final class LayoutChecks {
         state.forEachText(
                 drawn -> {
                     final IMeasuredText text = (IMeasuredText) (Object) drawn;
-                    final ScreenRectangle bounds = text.hudrendererlib$bounds();
-                    if (!text.hudrendererlib$text().isBlank()) {
+                    if (!text.hudrendererlib$isOutline() && !text.hudrendererlib$text().isBlank()) {
+                        final ScreenRectangle letters = text.hudrendererlib$letters();
                         texts.add(
                                 new Box(
                                         "\"" + text.hudrendererlib$text() + "\"",
-                                        bounds.left(),
-                                        bounds.top(),
-                                        bounds.right() - HudRenderer.EMPTY_COLUMNS,
-                                        bounds.bottom() - HudRenderer.EMPTY_ROWS));
+                                        letters.left(),
+                                        letters.top(),
+                                        letters.right(),
+                                        letters.bottom()));
                     }
                 });
         return texts;
