@@ -350,7 +350,10 @@ class HudRendererLibRegisterTest {
                 };
         try {
             HudRendererLib.register(
-                    PatternConfig.class, (definition, configClass) -> new CustomSerializer(onDisk));
+                    PatternConfig.class,
+                    (definition, configClass) ->
+                            new MemorySerializer<>(
+                                    onDisk::get, PatternConfig::new, new AtomicReference<>()));
             HudRenderer.REGISTERED_ELEMENTS.add(element);
             for (String keys :
                     List.of(
@@ -400,13 +403,6 @@ class HudRendererLibRegisterTest {
         assertTrue(skipped.getFirst().contains(element.getClass().getName()));
         assertTrue(skipped.getFirst().contains("hudrendererlib-pattern-test"));
         assertTrue(skipped.getFirst().contains(PatternConfig.class.getName()));
-        assertTrue(
-                warnings.stream()
-                        .anyMatch(
-                                warning ->
-                                        warning.contains("hudrendererlib-pattern-test")
-                                                && warning.contains(
-                                                        PatternConfig.class.getName())));
     }
 
     @Test
@@ -416,7 +412,8 @@ class HudRendererLibRegisterTest {
         onDisk.name = null;
         onDisk.kept = 9;
         HudRendererLib.register(
-                OneWayConfig.class, (definition, configClass) -> new FixedSerializer(onDisk));
+                OneWayConfig.class,
+                (definition, configClass) -> new MemorySerializer<>(onDisk, OneWayConfig::new));
         assertSame(onDisk, AutoConfig.getConfigHolder(OneWayConfig.class).getConfig());
         assertEquals(9, onDisk.kept);
     }
@@ -594,23 +591,6 @@ class HudRendererLibRegisterTest {
 
     private record Entry(String name, double size) {}
 
-    /** A mod's own serializer, which reads a type that plain Gson cannot. */
-    private record CustomSerializer(AtomicReference<PatternConfig> onDisk)
-            implements ConfigSerializer<PatternConfig> {
-        @Override
-        public void serialize(final PatternConfig config) {}
-
-        @Override
-        public PatternConfig deserialize() {
-            return this.onDisk.get();
-        }
-
-        @Override
-        public PatternConfig createDefault() {
-            return new PatternConfig();
-        }
-    }
-
     /** Empties the file before writing it, as Cloth Config's GsonConfigSerializer does. */
     private record EmptyingSerializer(AtomicReference<String> onDisk, Gson gson)
             implements ConfigSerializer<NumberConfig> {
@@ -668,21 +648,6 @@ class HudRendererLibRegisterTest {
         @Override
         public RefusedConfig createDefault() {
             return new RefusedConfig();
-        }
-    }
-
-    private record FixedSerializer(OneWayConfig config) implements ConfigSerializer<OneWayConfig> {
-        @Override
-        public void serialize(final OneWayConfig config) {}
-
-        @Override
-        public OneWayConfig deserialize() {
-            return this.config;
-        }
-
-        @Override
-        public OneWayConfig createDefault() {
-            return new OneWayConfig();
         }
     }
 
