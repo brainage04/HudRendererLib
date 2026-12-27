@@ -5,6 +5,7 @@ import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
 import io.github.brainage04.hudrendererlib.config.core.EnumNumberSpacing;
 import io.github.brainage04.hudrendererlib.config.core.EnumTextAlignment;
 import io.github.brainage04.hudrendererlib.config.overrides.custom.LineSettings;
+import io.github.brainage04.hudrendererlib.hud.core.HudRenderer;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -18,6 +19,7 @@ import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -205,8 +207,9 @@ public final class NumberLines {
         return this.width(font, HudRendererLib.getTextAlignment(this.settings));
     }
 
+    /** Builds the lines of an element that is all text, as wide as its stack. */
     public TextList build() {
-        return this.build(0);
+        return this.build(this.settings.stackWidth);
     }
 
     /** Builds lines that are at least {@code leastWidth} wide. */
@@ -214,7 +217,9 @@ public final class NumberLines {
         final Font font = Minecraft.getInstance().font;
         this.join(font);
         final EnumTextAlignment alignment = HudRendererLib.getTextAlignment(this.settings);
-        final int width = this.limit(Math.max(leastWidth, this.width(font, alignment)));
+        final int ownWidth = this.width(font, alignment);
+        this.settings.ownWidth = ownWidth;
+        final int width = this.limit(Math.max(leastWidth, ownWidth));
         final TextList list = new TextList();
         // every line takes the whole width, so the renderer has nothing left to align or to round
         for (Line line : this.lines) {
@@ -284,8 +289,8 @@ public final class NumberLines {
     }
 
     /**
-     * The width of the line that needs the most room. The renderer wraps lines at the maximum
-     * width, and spacing must not push a line past it.
+     * The width of the line that needs the most room. The renderer wraps lines at the widest text,
+     * and spacing must not push a line past it.
      */
     private int width(final Font font, final EnumTextAlignment alignment) {
         final boolean atEdges = alignment == EnumTextAlignment.EDGES;
@@ -303,8 +308,7 @@ public final class NumberLines {
     }
 
     private int limit(final int width) {
-        final int maxWidth = HudRendererLib.getMaxWidth(this.settings);
-        return maxWidth > 0 ? Math.min(width, maxWidth) : width;
+        return Math.min(width, HudRenderer.widestText(this.settings));
     }
 
     private int filledLength(final Font font, final Line line, final int index) {
@@ -345,7 +349,9 @@ public final class NumberLines {
                 : text;
     }
 
-    private static Component spacing(final int width) {
+    /** Text that is {@code width} pixels wide and draws nothing. */
+    @ApiStatus.Internal
+    public static Component spacing(final int width) {
         final int rest = Math.max(0, width);
         final StringBuilder spaces = new StringBuilder(SPACES);
         spaces.repeat(NARROWEST_SPACE + SPACES - 1, rest / WIDEST_SPACING);

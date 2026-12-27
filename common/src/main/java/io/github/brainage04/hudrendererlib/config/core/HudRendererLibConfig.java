@@ -1,6 +1,5 @@
 package io.github.brainage04.hudrendererlib.config.core;
 
-import com.google.gson.annotations.SerializedName;
 import io.github.brainage04.hudrendererlib.HudRendererLib;
 import me.shedaniel.autoconfig.ConfigData;
 import me.shedaniel.autoconfig.annotation.Config;
@@ -13,21 +12,16 @@ public class HudRendererLibConfig implements ConfigData {
 
     public int elementPadding = 2;
     public int maxElementWidth = 0;
-    public boolean textShadows = true;
+    @ConfigEntry.Gui.Tooltip() public EnumTextStyle textStyle = EnumTextStyle.BACKDROP;
     @ConfigEntry.ColorPicker public int textColour = HudRendererLib.DEFAULT_TEXT_COLOUR;
 
-    @ConfigEntry.BoundedDiscrete(min = 0, max = 255)
-    public int backdropOpacity = 0;
+    @ConfigEntry.BoundedDiscrete(min = 0, max = HudRendererLib.MAX_OPACITY_PERCENT)
+    public int backdropOpacity = HudRendererLib.DEFAULT_BACKDROP_OPACITY_PERCENT;
 
     @ConfigEntry.Gui.Tooltip() public EnumNumberSpacing numberSpacing = EnumNumberSpacing.OFF;
     @ConfigEntry.Gui.Tooltip() public EnumTextAlignment textAlignment = EnumTextAlignment.AUTOMATIC;
 
     @ConfigEntry.Gui.Tooltip() public boolean showVanillaStatusEffects = true;
 
-    // the name in the config files of 1.1.1
-    @SerializedName(
-            value = "avoidVanillaHud",
-            alternate = "adjustTopRightElementsWithStatusEffects")
-    @ConfigEntry.Gui.Tooltip()
-    public boolean avoidVanillaHud = true;
+    @ConfigEntry.Gui.Tooltip() public boolean avoidVanillaHud = true;
 }

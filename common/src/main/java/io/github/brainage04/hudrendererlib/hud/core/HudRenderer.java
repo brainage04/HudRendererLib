@@ -17,12 +17,24 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nullable;
 
 public class HudRenderer {
+    /**
+     * The rows of a line below its letters: {@link Font#lineHeight} is 9 and the letters of the
+     * default font are 7 high. The tail of a letter like g is in the first of them.
+     */
+    public static final int EMPTY_ROWS = 2;
+
+    /** {@link Font#width} counts the empty column behind the last letter. */
+    public static final int EMPTY_COLUMNS = 1;
+
     private static final int ALPHA_SHIFT = 24;
 
     private static final GuiRenderState UNSEEN_STATE = new GuiRenderState();
@@ -38,9 +50,12 @@ public class HudRenderer {
      */
     private static GuiGraphicsExtractor visible(
             final GuiGraphicsExtractor drawContext, final CoreSettings settings) {
-        if (!settings.hasNoRoom) {
-            return drawContext;
-        }
+        return settings.hasNoRoom ? unseen() : drawContext;
+    }
+
+    /** An empty canvas that is never shown. */
+    @ApiStatus.Internal
+    public static GuiGraphicsExtractor unseen() {
         if (unseen == null) {
             unseen = new GuiGraphicsExtractor(Minecraft.getInstance(), UNSEEN_STATE, 0, 0);
         }
@@ -54,72 +69,215 @@ public class HudRenderer {
             final TextList lines,
             final CoreSettings coreSettings) {
         if (lines.isEmpty()) {
-            final CoreSettingsElement element =
-                    HudElementEditor.CORE_SETTINGS_ELEMENTS.get(coreSettings.elementId);
-            if (element != null) {
-                element.corners.left = -1;
-                element.corners.top = -1;
-                element.corners.right = -1;
-                element.corners.bottom = -1;
-            }
+            hide(coreSettings);
             return;
         }
-
-        int elementWidth = 0;
-
-        final int elementPadding = HudRendererLib.getPadding(coreSettings);
-        final List<WrappedLine> wrappedLines =
-                wrapLines(renderer, lines, HudRendererLib.getMaxWidth(coreSettings));
-
-        final int lineHeight = renderer.lineHeight + elementPadding;
-        final int elementHeight = lineHeight * wrappedLines.size() + elementPadding;
-
-        final int posY = getPosY(coreSettings, elementHeight);
-
-        for (WrappedLine line : wrappedLines) {
-            elementWidth = Math.max(elementWidth, line.width());
-        }
-
-        final int posX = getPosX(coreSettings, elementWidth);
-
-        final ElementCorners corners =
-                setElementBounds(
-                        coreSettings,
-                        getCornersWithPadding(
-                                posX,
-                                posY,
-                                posX + elementWidth,
-                                posY + elementHeight,
-                                coreSettings));
-        if (coreSettings.hasNoRoom) {
-            return;
-        }
-        renderBackdrop(drawContext, corners, coreSettings);
-
-        for (int i = 0; i < wrappedLines.size(); i++) {
-            final WrappedLine line = wrappedLines.get(i);
-            final int linePosX = alignContentX(coreSettings, posX, elementWidth, line.width());
-
-            drawContext.text(
-                    renderer,
-                    line.text(),
-                    linePosX,
-                    posY + (lineHeight * i),
-                    HudRendererLib.getTextColour(coreSettings),
-                    HudRendererLib.getTextShadows(coreSettings));
+        final List<WrappedLine> wrappedLines = wrapLines(renderer, lines, coreSettings);
+        final ElementCorners box = placeLines(renderer, wrappedLines, coreSettings);
+        if (!coreSettings.hasNoRoom) {
+            drawWrapped(renderer, drawContext, wrappedLines, box, coreSettings);
         }
     }
 
+    private static ElementCorners placeLines(
+            final Font renderer,
+            final List<WrappedLine> wrappedLines,
+            final CoreSettings coreSettings) {
+        int width = 0;
+        for (WrappedLine line : wrappedLines) {
+            width = Math.max(width, line.width());
+        }
+        // lines that share the width of a stack say how wide they are without it
+        if (coreSettings.ownWidth > 0
+                && width <= Math.max(coreSettings.ownWidth, coreSettings.stackWidth)) {
+            width = coreSettings.ownWidth;
+        }
+        coreSettings.ownWidth = 0;
+        return place(
+                coreSettings,
+                width + textPadding(coreSettings),
+                textBoxHeight(renderer, wrappedLines.size(), coreSettings));
+    }
+
+    /** The space between the text of an element and each side of its box. */
+    public static int boxPadding(final CoreSettings coreSettings) {
+        return HudRendererLib.getPadding(coreSettings) * 2;
+    }
+
+    /**
+     * What a box is wider than {@link Font#width} of its widest text, so that both sides have the
+     * same space.
+     */
+    public static int textPadding(final CoreSettings coreSettings) {
+        return boxPadding(coreSettings) * 2 - EMPTY_COLUMNS;
+    }
+
+    /**
+     * The height of the box around {@code lineCount} lines of text, with as much space below the
+     * letters as above them.
+     */
+    public static int textBoxHeight(
+            final Font renderer, final int lineCount, final CoreSettings coreSettings) {
+        final int padding = HudRendererLib.getPadding(coreSettings);
+        return (renderer.lineHeight + padding) * lineCount
+                - padding
+                - EMPTY_ROWS
+                + boxPadding(coreSettings) * 2;
+    }
+
+    /** The most lines of text that a box of {@code boxHeight} has room for. */
+    public static int linesWithin(
+            final Font renderer, final int boxHeight, final CoreSettings coreSettings) {
+        final int padding = HudRendererLib.getPadding(coreSettings);
+        return (boxHeight - boxPadding(coreSettings) * 2 + padding + EMPTY_ROWS)
+                / (renderer.lineHeight + padding);
+    }
+
+    /** Draws lines and their backdrop in a box from {@link #place}. */
+    public static void drawLines(
+            final Font renderer,
+            final GuiGraphicsExtractor drawContext,
+            final TextList lines,
+            final ElementCorners box,
+            final CoreSettings coreSettings) {
+        drawWrapped(
+                renderer, drawContext, wrapLines(renderer, lines, coreSettings), box, coreSettings);
+    }
+
+    private static void drawWrapped(
+            final Font renderer,
+            final GuiGraphicsExtractor drawContext,
+            final List<WrappedLine> wrappedLines,
+            final ElementCorners box,
+            final CoreSettings coreSettings) {
+        renderBackdrop(drawContext, box, coreSettings);
+        final int padding = HudRendererLib.getPadding(coreSettings);
+        int posY = box.top + boxPadding(coreSettings);
+        for (WrappedLine line : wrappedLines) {
+            drawText(
+                    drawContext,
+                    renderer,
+                    line.text(),
+                    alignContentX(
+                            coreSettings,
+                            box.left + boxPadding(coreSettings),
+                            box.right - box.left - textPadding(coreSettings),
+                            line.width()),
+                    posY,
+                    HudRendererLib.getTextColour(coreSettings),
+                    coreSettings);
+            posY += renderer.lineHeight + padding;
+        }
+    }
+
+    /**
+     * Where the element's box is in this frame. A custom element calls this once in every frame,
+     * and draws in the box that it returns. That box can be wider than {@code width}, because
+     * elements above each other in a stack are equally wide, and it is lower than {@code height}
+     * when the element allows it ({@link ICoreHudElement#heightWithin}).
+     *
+     * @param width the width of the box, with the space around its content
+     * @param height the height of the box when it shows everything
+     */
+    public static ElementCorners place(
+            final CoreSettings coreSettings, final int width, final int height) {
+        final CoreSettingsElement element =
+                HudElementEditor.CORE_SETTINGS_ELEMENTS.get(coreSettings.elementId);
+        if (element == null) {
+            return keepBounds(coreSettings, new ElementCorners(0, 0, width, height));
+        }
+        final LinkedLayout.Node node = element.node;
+        if (node.show(width, height)) {
+            VanillaHud.arrange();
+        }
+        if (node.isLeftOut()) {
+            element.corners = new ElementCorners();
+            // off the screen, for an element that has begun to draw
+            return new ElementCorners(-width, -height, 0, 0);
+        }
+        element.corners =
+                new ElementCorners(
+                        node.left() + coreSettings.shiftX,
+                        node.top() + coreSettings.shiftY,
+                        node.right() + coreSettings.shiftX,
+                        node.bottom() + coreSettings.shiftY);
+        return element.corners;
+    }
+
+    /**
+     * For an element that grows from its place into the free room around it: says where it is
+     * drawn. The others keep their places, so it has to stay clear of them itself.
+     */
+    public static void setGrownBounds(final CoreSettings coreSettings, final ElementCorners box) {
+        keepBounds(coreSettings, box);
+    }
+
+    /** Whether both elements are drawn above each other in one stack. */
+    public static boolean areStacked(final CoreSettings first, final CoreSettings second) {
+        final CoreSettingsElement element =
+                HudElementEditor.CORE_SETTINGS_ELEMENTS.get(first.elementId);
+        final CoreSettingsElement other =
+                HudElementEditor.CORE_SETTINGS_ELEMENTS.get(second.elementId);
+        return element != null
+                && other != null
+                && element.node.isDrawn()
+                && other.node.isDrawn()
+                && element.node.column() == other.node.column();
+    }
+
+    /** Says that the element has nothing to show in this frame, which closes its gap. */
+    public static void hide(final CoreSettings coreSettings) {
+        final CoreSettingsElement element =
+                HudElementEditor.CORE_SETTINGS_ELEMENTS.get(coreSettings.elementId);
+        if (element != null) {
+            element.corners = new ElementCorners();
+            if (element.node.hide()) {
+                VanillaHud.arrange();
+            }
+        }
+    }
+
+    /** Draws text in the element's text style. {@link #renderBackdrop} belongs to it. */
+    public static void drawText(
+            final GuiGraphicsExtractor drawContext,
+            final Font renderer,
+            final FormattedCharSequence text,
+            final int x,
+            final int y,
+            final int colour,
+            final CoreSettings coreSettings) {
+        final boolean hasShadow = HudRendererLib.getTextShadows(coreSettings);
+        if (!hasShadow) {
+            TextOutline.draw(drawContext, renderer, text, x, y, colour);
+        }
+        drawContext.text(renderer, text, x, y, colour, hasShadow);
+    }
+
+    public static int widestText(final CoreSettings coreSettings) {
+        final int screenWidth =
+                Math.max(
+                        1,
+                        getScaledWidth()
+                                - Math.max(0, ConfigUtils.getConfig().screenMargin) * 2
+                                - textPadding(coreSettings));
+        final int maxWidth = HudRendererLib.getMaxWidth(coreSettings);
+        return maxWidth > 0 ? Math.min(maxWidth, screenWidth) : screenWidth;
+    }
+
     private static List<WrappedLine> wrapLines(
-            final Font renderer, final TextList lines, final int maxWidth) {
-        final int wrapWidth = Math.max(1, maxWidth);
+            final Font renderer, final TextList lines, final CoreSettings coreSettings) {
+        final int widest = widestText(coreSettings);
+        final boolean hasMaxWidth = HudRendererLib.getMaxWidth(coreSettings) > 0;
         final List<WrappedLine> wrappedLines = new ArrayList<>();
 
         for (Component line : lines) {
-            final List<FormattedCharSequence> splitLines =
-                    maxWidth > 0
-                            ? renderer.split(line, wrapWidth)
-                            : List.of(line.getVisualOrderText());
+            final FormattedCharSequence text = line.getVisualOrderText();
+            final int width = renderer.width(text);
+            if (!hasMaxWidth && width <= widest) {
+                wrappedLines.add(new WrappedLine(text, width));
+                continue;
+            }
+            final List<FormattedCharSequence> splitLines = renderer.split(line, widest);
 
             if (splitLines.isEmpty()) {
                 wrappedLines.add(new WrappedLine(FormattedCharSequence.EMPTY, 0));
@@ -180,6 +338,20 @@ public class HudRenderer {
 
     public static int getPosY(final CoreSettings coreSettings, final int elementHeight) {
         return coreSettings.y + coreSettings.shiftY + getYOffset(coreSettings, elementHeight);
+    }
+
+    public static void extract(
+            final ICoreHudElement<?> element,
+            final GuiGraphicsExtractor graphics,
+            final DeltaTracker deltaTracker) {
+        final Screen screen = Minecraft.getInstance().gui.screen();
+        if (screen == null || screen instanceof ChatScreen || screen instanceof HudElementEditor) {
+            final CoreSettings settings = usableSettings(element);
+            if (settings != null) {
+                settings.extractedFrame = VanillaHud.frame();
+            }
+            element.extractRenderState(graphics, deltaTracker);
+        }
     }
 
     static CoreSettings usableSettings(
@@ -253,7 +425,25 @@ public class HudRenderer {
         return setElementBounds(coreSettings, new ElementCorners(left, top, right, bottom));
     }
 
+    /**
+     * For an element that finds its own place, for example with {@link #getPosX}. It cannot be
+     * linked to others: {@link #place} is for one that can.
+     */
     public static ElementCorners setElementBounds(
+            final CoreSettings coreSettings, final ElementCorners corners) {
+        final CoreSettingsElement element =
+                HudElementEditor.CORE_SETTINGS_ELEMENTS.get(coreSettings.elementId);
+        if (element != null) {
+            element.node.showAt(
+                    corners.left - coreSettings.shiftX,
+                    corners.top - coreSettings.shiftY,
+                    corners.right - corners.left,
+                    corners.bottom - corners.top);
+        }
+        return keepBounds(coreSettings, corners);
+    }
+
+    private static ElementCorners keepBounds(
             final CoreSettings coreSettings, final ElementCorners corners) {
         final CoreSettingsElement coreSettingsElement =
                 HudElementEditor.CORE_SETTINGS_ELEMENTS.get(coreSettings.elementId);

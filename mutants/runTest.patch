@@ -1,0 +1,13 @@
+diff --git a/common/src/main/java/io/github/brainage04/hudrendererlib/hud/core/HudElementEditor.java b/common/src/main/java/io/github/brainage04/hudrendererlib/hud/core/HudElementEditor.java
+index 9688d7c..28dc974 100644
+--- a/common/src/main/java/io/github/brainage04/hudrendererlib/hud/core/HudElementEditor.java
++++ b/common/src/main/java/io/github/brainage04/hudrendererlib/hud/core/HudElementEditor.java
+@@ -433,7 +433,7 @@ public class HudElementEditor extends Screen {
+         final int buttonWidth =
+                 Math.min(textWidth + textPadding * 2, (this.width - BUTTON_GAP) / 2);
+         final int width = buttonWidth * 2 + BUTTON_GAP;
+-        final int left = (this.width - width) / 2;
++        final int left = (this.width - width) / 4;
+         final int helpY = this.height - BUTTON_BOTTOM_OFFSET;
+         final int closeY = helpY - BUTTON_GAP - Button.DEFAULT_HEIGHT;
+         this.button1.setRectangle(buttonWidth, Button.DEFAULT_HEIGHT, left, closeY);

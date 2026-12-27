@@ -7,12 +7,15 @@ import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
 import io.github.brainage04.hudrendererlib.config.core.CoreSettingsIdAssigner;
 import io.github.brainage04.hudrendererlib.config.core.ElementCorners;
 import io.github.brainage04.hudrendererlib.config.core.EnumElementAnchor;
+import io.github.brainage04.hudrendererlib.config.core.EnumLinkSide;
 import io.github.brainage04.hudrendererlib.config.core.EnumNumberSpacing;
 import io.github.brainage04.hudrendererlib.config.core.EnumTextAlignment;
+import io.github.brainage04.hudrendererlib.config.core.EnumTextStyle;
 import io.github.brainage04.hudrendererlib.config.core.HudRendererLibConfig;
 import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
 import io.github.brainage04.hudrendererlib.config.overrides.core.EnumNumberSpacingOverride;
 import io.github.brainage04.hudrendererlib.config.overrides.core.EnumTextAlignmentOverride;
+import io.github.brainage04.hudrendererlib.config.overrides.core.EnumTextStyleOverride;
 import io.github.brainage04.hudrendererlib.config.overrides.core.IntegerOverride;
 import io.github.brainage04.hudrendererlib.hud.core.HudElementEditor;
 import io.github.brainage04.hudrendererlib.hud.core.HudRenderer;
@@ -32,10 +35,13 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 import me.shedaniel.autoconfig.AutoConfig;
 import me.shedaniel.autoconfig.AutoConfigClient;
@@ -51,20 +57,28 @@ import net.minecraft.client.AttackIndicatorStatus;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.LerpingBossEvent;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.protocol.game.ClientboundBossEventPacket;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -77,6 +91,8 @@ import net.minecraft.world.scores.DisplaySlot;
 import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.ScoreHolder;
 import net.minecraft.world.scores.criteria.ObjectiveCriteria;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Vector2ic;
 
 public final class HudClientScenarios {
     public interface IDriver {
@@ -93,9 +109,14 @@ public final class HudClientScenarios {
     private static boolean collectOrder;
     private static final TextProbe TEXT = new TextProbe();
     private static final PaddedProbe PADDED = new PaddedProbe();
+    private static final List<LinkedProbe> LINKED =
+            List.of(
+                    new LinkedProbe(config -> config.linkedFirst, 60, 20),
+                    new LinkedProbe(config -> config.linkedSecond, 90, 30),
+                    new LinkedProbe(config -> config.linkedThird, 50, 20));
 
-    /** Longer than the widest single pixel space, 256. */
-    private static final String WIDE_HEADING = "The longest heading of them all ".repeat(4).strip();
+    /** Longer than the widest single pixel space, 256, and no wider than the smallest GUI. */
+    private static final String WIDE_HEADING = "The longest heading of them all ".repeat(2).strip();
 
     private static final int PROBE_WIDTH = 80;
     private static final String FIXTURE_CONFIG_NAME = "hudrendererlib-gametest";
@@ -131,7 +152,26 @@ public final class HudClientScenarios {
     /** The game's own 170 (26.3 Tooltip.java:17) and the shadow. */
     private static final int WIDEST_TOOLTIP = 171;
 
+    private static final int EDITOR_SIDE_PADDING = 3;
+
+    /** They show for three seconds after their sound (26.3 SubtitleOverlay.java:51). */
+    private static final int SUBTITLE_TICKS = 110;
+
+    private static final int SUBTITLE_STEP = 5;
+    private static final int SHORT_SUBTITLE_TICK = 30;
+
+    /** The four elements in two frames. */
+    private static final int ORDERED_ELEMENTS = 8;
+
+    private static final int MOST_FRAME_TICKS = 200;
+
     private HudClientScenarios() {}
+
+    private static boolean hasOrder(final IDriver driver) {
+        final boolean[] hasOrder = new boolean[1];
+        driver.onClient(client -> hasOrder[0] = ORDER.size() >= ORDERED_ELEMENTS);
+        return hasOrder[0];
+    }
 
     public static void run(final IDriver driver) {
         driver.onClient(
@@ -153,6 +193,7 @@ public final class HudClientScenarios {
                     HudRendererLib.registerHudElement(AFTER_SECOND);
                     HudRendererLib.registerHudElement(TEXT);
                     HudRendererLib.registerHudElement(PADDED);
+                    LINKED.forEach(HudRendererLib::registerHudElement);
                     // A mod whose own serializer hides a missing HUD section from the repair.
                     HudRendererLib.register(
                             UnrepairedConfig.class,
@@ -170,10 +211,15 @@ public final class HudClientScenarios {
                     collectOrder = true;
                 });
         try {
-            driver.waitTicks(8);
+            // a slow machine draws fewer frames than ticks
+            for (int tick = 0; tick < MOST_FRAME_TICKS && !hasOrder(driver); tick++) {
+                driver.waitTicks(1);
+            }
             driver.onClient(
                     client -> {
-                        check(ORDER.size() >= 8, "Late-registered elements must actually render");
+                        check(
+                                ORDER.size() >= ORDERED_ELEMENTS,
+                                "Late-registered elements must actually render");
                         final List<String> expected =
                                 List.of(
                                         "before-first",
@@ -201,14 +247,18 @@ public final class HudClientScenarios {
             configSaveAndUndo(driver);
             nestedSettings(driver);
             longTooltip(driver);
+            editorTexts(driver);
+            hiddenBehindSettings(driver);
             textWrapping(driver);
             numberSpacing(driver);
             textAlignment(driver);
             driver.onClient(HudClientScenarios::leastGap);
+            driver.onClient(HudClientScenarios::textStyles);
             anchorCycles(driver);
             editorLifecycle(driver);
             editorReplacement(driver);
             oversizedDrags(driver);
+            links(driver);
             missingElementName(driver);
             statusEffects(driver);
             vanillaHud(driver);
@@ -314,7 +364,7 @@ public final class HudClientScenarios {
         check(
                 Math.abs(help.getX() + help.getWidth() / 2 - editor.width / 2) <= 1
                         && help.getBottom() == editor.height - 20,
-                "The editor buttons must be centred above the hotbar");
+                "The editor buttons must be centered above the hotbar");
     }
 
     private static MouseButtonEvent mouse(final double x, final double y) {
@@ -581,6 +631,130 @@ public final class HudClientScenarios {
         client.setScreenAndShow(null);
     }
 
+    private static void hiddenBehindSettings(final IDriver driver) {
+        driver.onClient(
+                client ->
+                        client.setScreenAndShow(
+                                AutoConfigClient.getConfigScreen(HudRendererLibConfig.class, null)
+                                        .get()));
+        driver.waitTicks(5);
+        assertStopped(driver, BEFORE_FIRST, "A settings screen must hide the elements behind it");
+        driver.onClient(client -> client.setScreenAndShow(new HudElementEditor()));
+        assertRendering(driver, BEFORE_FIRST, "The element editor must show the elements");
+        driver.onClient(client -> ((HudElementEditor) client.gui.screen()).closeWithoutSaving());
+    }
+
+    private static void editorTexts(final IDriver driver) {
+        driver.onClient(client -> client.setScreenAndShow(new HudElementEditor()));
+        driver.waitTicks(5);
+        driver.onClient(
+                client -> {
+                    final HudElementEditor editor = (HudElementEditor) client.gui.screen();
+                    final Button help = editor.helpButton;
+                    checkCentred(
+                            client,
+                            editor,
+                            "help",
+                            List.of(
+                                    "HUD Element Editor",
+                                    "Click to select",
+                                    "Hold click and drag to move",
+                                    "Drop beside another to link",
+                                    "Drag away to unlink",
+                                    "Arrow keys for precise movement",
+                                    "Ctrl = x5, Shift = x10",
+                                    "Space to cycle anchor",
+                                    "Escape to close without saving"),
+                            help.getX() + 1,
+                            help.getY() + 1);
+                    final CoreSettings settings = PADDED.getElementConfig().getCoreSettings();
+                    final ElementCorners bounds =
+                            HudElementEditor.CORE_SETTINGS_ELEMENTS.get(settings.elementId).corners;
+                    checkCentred(
+                            client,
+                            editor,
+                            "details",
+                            null,
+                            (bounds.left + bounds.right) / 2,
+                            (bounds.top + bounds.bottom) / 2);
+                    editor.closeWithoutSaving();
+                });
+    }
+
+    /**
+     * Checks the lines and the box around them that the editor hands to the game's tooltip. The box
+     * stands in the middle above the buttons, also over an element.
+     */
+    private static void checkCentred(
+            final Minecraft client,
+            final HudElementEditor editor,
+            final String name,
+            final @Nullable List<String> expected,
+            final int mouseX,
+            final int mouseY) {
+        final List<FormattedCharSequence> rows = new ArrayList<>();
+        final int width = 100;
+        final int height = 60;
+        final int left = (editor.width - width) / 2;
+        final int bottom = editor.button1.getY() - 6;
+        final CoreSettings covered = TEXT.getElementConfig().getCoreSettings();
+        HudElementEditor.CORE_SETTINGS_ELEMENTS.get(covered.elementId).corners =
+                new ElementCorners(left, bottom - height, left + width, bottom);
+        final GuiGraphicsExtractor graphics =
+                new GuiGraphicsExtractor(client, new GuiRenderState(), mouseX, mouseY) {
+                    @Override
+                    public void setTooltipForNextFrame(
+                            final Font font,
+                            final List<FormattedCharSequence> tooltip,
+                            final ClientTooltipPositioner positioner,
+                            final int x,
+                            final int y,
+                            final boolean replaceExisting) {
+                        rows.addAll(tooltip);
+                        final Vector2ic place =
+                                positioner.positionTooltip(
+                                        editor.width, editor.height, x, y, width, height);
+                        check(
+                                place.x() == left && place.y() == bottom - height,
+                                "The editor's %s must stand in the middle above the buttons, at %d,%d, got %d,%d"
+                                        .formatted(
+                                                name, left, bottom - height, place.x(), place.y()));
+                    }
+                };
+        editor.extractRenderState(graphics, mouseX, mouseY, 0);
+        final List<String> texts = new ArrayList<>();
+        final Set<Integer> widths = new HashSet<>();
+        for (FormattedCharSequence row : rows) {
+            final StringBuilder text = new StringBuilder();
+            final int[] sides = new int[2];
+            row.accept(
+                    (_, style, character) -> {
+                        if (character >= '\u2000' && character <= '\u2008') {
+                            sides[text.isEmpty() ? 0 : 1] +=
+                                    client.font.width(
+                                            FormattedCharSequence.codepoint(character, style));
+                        } else {
+                            text.appendCodePoint(character);
+                        }
+                        return true;
+                    });
+            texts.add(text.toString());
+            widths.add(client.font.width(row));
+            check(
+                    sides[0] >= EDITOR_SIDE_PADDING && Math.abs(sides[0] - sides[1]) <= 1,
+                    "The editor's %s must be centered, \"%s\" has %d and %d pixels beside it"
+                            .formatted(name, text, sides[0], sides[1]));
+        }
+        check(
+                widths.size() == 1,
+                "The lines of the editor's %s must fill its box, they are %s wide"
+                        .formatted(name, widths));
+        check(
+                expected == null || texts.equals(expected),
+                "The editor's %s must break its lines like %s, got %s"
+                        .formatted(name, expected, texts));
+    }
+
     private static AbstractWidget textAlignmentReset(final Screen screen) {
         final Component name =
                 Component.translatable("text.autoconfig.hudrendererlib.option.textAlignment");
@@ -728,7 +902,7 @@ public final class HudClientScenarios {
                                             && before
                                                     == (width - client.font.width("X: " + value))
                                                             / 2,
-                                    "Center must keep the width of %s and centre %s in it"
+                                    "Center must keep the width of %s and center %s in it"
                                             .formatted(widest, value));
                         }
                     }
@@ -898,6 +1072,66 @@ public final class HudClientScenarios {
         }
     }
 
+    /** Each style draws what it names, for all elements and for one. */
+    private static void textStyles(final Minecraft client) {
+        final HudRendererLibConfig config = ConfigUtils.getConfig();
+        final CoreSettings settings = TEXT.getElementConfig().getCoreSettings();
+        final EnumTextStyle original = config.textStyle;
+        try {
+            for (EnumTextStyle style : EnumTextStyle.values()) {
+                config.textStyle = style;
+                settings.elementOverrides.textStyle = EnumTextStyleOverride.GLOBAL;
+                checkTextStyle(client, settings, style);
+                config.textStyle = EnumTextStyle.SHADOW;
+                settings.elementOverrides.textStyle = EnumTextStyleOverride.valueOf(style.name());
+                checkTextStyle(client, settings, style);
+            }
+        } finally {
+            config.textStyle = original;
+            settings.elementOverrides.textStyle = EnumTextStyleOverride.GLOBAL;
+        }
+    }
+
+    private static void checkTextStyle(
+            final Minecraft client, final CoreSettings settings, final EnumTextStyle style) {
+        final GuiRenderState drawn = new GuiRenderState();
+        final TextList lines = new TextList();
+        lines.add("Style");
+        HudRenderer.renderElement(
+                client.font, new GuiGraphicsExtractor(client, drawn, 0, 0), lines, settings);
+        final List<ScreenRectangle> texts = new ArrayList<>();
+        drawn.forEachText(text -> texts.add(text.bounds()));
+        final List<GuiElementRenderState> boxes = new ArrayList<>();
+        drawn.forEachElement(boxes::add, GuiRenderState.TraverseRange.ALL);
+        check(
+                boxes.size() == (style == EnumTextStyle.BACKDROP ? 1 : 0),
+                style + " must not draw " + boxes.size() + " boxes");
+        final ScreenRectangle text = texts.getLast();
+        final Font.PreparedText plain =
+                client.font.prepareText(
+                        Component.literal("Style").getVisualOrderText(),
+                        text.left(),
+                        text.top(),
+                        0,
+                        false,
+                        false,
+                        0);
+        if (style == EnumTextStyle.OUTLINE) {
+            check(
+                    texts.size() == 2
+                            && text.width() == plain.bounds().width()
+                            && texts.getFirst().left() == text.left() - 1
+                            && texts.getFirst().top() == text.top() - 1
+                            && texts.getFirst().right() == text.right() + 1
+                            && texts.getFirst().bottom() == text.bottom() + 1,
+                    "The outline must reach one pixel around the text: " + texts);
+        } else {
+            check(
+                    texts.size() == 1 && text.width() == plain.bounds().width() + 1,
+                    style + " must draw the text once, with its shadow: " + texts);
+        }
+    }
+
     /** Compares where each line of text starts and ends. */
     private static void checkSides(
             final Minecraft client, final CoreSettings settings, final List<Integer> expected) {
@@ -1000,6 +1234,157 @@ public final class HudClientScenarios {
                     editor.closeWithoutSaving();
                     TEXT.empty = false;
                 });
+    }
+
+    /** Links three elements with the mouse, puts one between two others, and takes one out. */
+    private static void links(final IDriver driver) {
+        final List<Boolean> wereEnabled = new ArrayList<>();
+        final List<Probe> others = List.of(BEFORE_FIRST, BEFORE_SECOND, AFTER_FIRST, AFTER_SECOND);
+        driver.onClient(
+                client -> {
+                    for (Probe probe : others) {
+                        wereEnabled.add(settings(probe).enabled);
+                        settings(probe).enabled = false;
+                    }
+                    settings(TEXT).enabled = false;
+                    settings(PADDED).enabled = false;
+                    LINKED.forEach(probe -> settings(probe).enabled = true);
+                    client.setScreenAndShow(new HudElementEditor());
+                });
+        driver.waitTicks(4);
+        // near the bottom of the first one, so that it snaps
+        dragTo(driver, 1, 222, 43);
+        driver.onClient(
+                _ -> {
+                    checkLink(1, "Linked first", EnumLinkSide.BELOW);
+                    checkBox(0, 220, 20, 310, 40);
+                    checkBox(1, 220, 40, 310, 70);
+                });
+        dragTo(driver, 2, 218, 72);
+        driver.onClient(_ -> checkBox(2, 220, 70, 310, 90));
+        driver.onClient(
+                _ -> {
+                    settings(LINKED.get(1)).enabled = false;
+                });
+        driver.waitTicks(2);
+        driver.onClient(
+                _ -> {
+                    checkBox(0, 220, 20, 280, 40);
+                    checkBox(2, 220, 40, 280, 60);
+                    settings(LINKED.get(1)).enabled = true;
+                });
+        driver.waitTicks(2);
+        // the first one moves all three
+        dragTo(driver, 0, 200, 30);
+        driver.onClient(
+                _ -> {
+                    checkBox(0, 200, 30, 290, 50);
+                    checkBox(1, 200, 50, 290, 80);
+                    checkBox(2, 200, 80, 290, 100);
+                });
+        // away from the stack, whose gap closes
+        dragTo(driver, 1, 60, 150);
+        driver.onClient(
+                _ -> {
+                    checkLink(1, "", EnumLinkSide.NONE);
+                    checkLink(2, "Linked first", EnumLinkSide.BELOW);
+                    checkBox(0, 200, 30, 260, 50);
+                    checkBox(1, 60, 150, 150, 180);
+                    checkBox(2, 200, 50, 260, 70);
+                });
+        // onto the edge between the other two
+        dragTo(driver, 1, 201, 52);
+        driver.onClient(
+                _ -> {
+                    checkLink(1, "Linked first", EnumLinkSide.BELOW);
+                    checkLink(2, "Linked second", EnumLinkSide.BELOW);
+                    checkBox(1, 200, 50, 290, 80);
+                });
+        dragTo(driver, 2, 60, 150);
+        dragTo(driver, 2, 292, 31);
+        driver.onClient(
+                _ -> {
+                    checkLink(2, "Linked first", EnumLinkSide.RIGHT);
+                    checkBox(2, 290, 30, 340, 50);
+                });
+        driver.onClient(
+                client -> {
+                    ((HudElementEditor) client.gui.screen()).closeWithoutSaving();
+                    for (int i = 0; i < LINKED.size(); i++) {
+                        checkLink(i, "", EnumLinkSide.NONE);
+                        settings(LINKED.get(i)).enabled = false;
+                    }
+                    for (int i = 0; i < others.size(); i++) {
+                        settings(others.get(i)).enabled = wereEnabled.get(i);
+                    }
+                    settings(TEXT).enabled = true;
+                    settings(PADDED).enabled = true;
+                });
+    }
+
+    /** Drags the box of an element with the mouse, so that its corner ends at a place. */
+    private static void dragTo(
+            final IDriver driver, final int index, final int left, final int top) {
+        final double[] grab = new double[4];
+        driver.onClient(
+                client -> {
+                    final HudElementEditor editor = (HudElementEditor) client.gui.screen();
+                    final ElementCorners corners = corners(settings(LINKED.get(index)));
+                    grab[0] = corners.left + 3;
+                    grab[1] = corners.top + 3;
+                    grab[2] = left + 3;
+                    grab[3] = top + 3;
+                    editor.mouseClicked(mouse(grab[0], grab[1]), false);
+                    // far away first: an element that starts at an edge has to leave it
+                    editor.mouseDragged(mouse(grab[2] + 20, grab[3] + 20), 0, 0);
+                });
+        driver.waitTicks(2);
+        driver.onClient(
+                client -> {
+                    final HudElementEditor editor = (HudElementEditor) client.gui.screen();
+                    editor.mouseDragged(mouse(grab[2], grab[3]), 0, 0);
+                });
+        driver.waitTicks(2);
+        driver.onClient(
+                client ->
+                        ((HudElementEditor) client.gui.screen())
+                                .mouseReleased(mouse(grab[2], grab[3])));
+        driver.waitTicks(2);
+    }
+
+    private static void checkLink(final int index, final String element, final EnumLinkSide side) {
+        final CoreSettings settings = settings(LINKED.get(index));
+        check(
+                settings.link.element.equals(element) && settings.link.side == side,
+                "%s must be %s \"%s\", is %s \"%s\""
+                        .formatted(
+                                settings.elementName,
+                                side,
+                                element,
+                                settings.link.side,
+                                settings.link.element));
+    }
+
+    private static void checkBox(
+            final int index, final int left, final int top, final int right, final int bottom) {
+        final CoreSettings settings = settings(LINKED.get(index));
+        final ElementCorners corners = corners(settings);
+        check(
+                corners.left == left
+                        && corners.top == top
+                        && corners.right == right
+                        && corners.bottom == bottom,
+                "%s must be at %d,%d to %d,%d, is at %d,%d to %d,%d"
+                        .formatted(
+                                settings.elementName,
+                                left,
+                                top,
+                                right,
+                                bottom,
+                                corners.left,
+                                corners.top,
+                                corners.right,
+                                corners.bottom));
     }
 
     private static void editorReplacement(final IDriver driver) {
@@ -1378,6 +1763,7 @@ public final class HudClientScenarios {
                                         .enabled =
                                 false);
         everythingAtOnce(driver);
+        subtitles(driver);
         hotbar(driver);
     }
 
@@ -1417,6 +1803,118 @@ public final class HudClientScenarios {
                     removeScoreboard(client);
                 });
         assertPlaces(driver, "nothing after everything", 0, 0);
+    }
+
+    private static void playSounds(final Minecraft client, final SoundEvent... sounds) {
+        for (SoundEvent sound : sounds) {
+            client.level.playLocalSound(client.player, sound, SoundSource.NEUTRAL, 1.0F, 1.0F);
+        }
+    }
+
+    /** Null without subtitles. The hotbar is always drawn, and comes after them. */
+    private static @Nullable ElementCorners subtitlesPlace() {
+        final List<ElementCorners> drawn = new ArrayList<>();
+        VanillaHud.collectDrawn(drawn);
+        return drawn.size() < 2 ? null : drawn.getFirst();
+    }
+
+    /** Elements at the bottom right make room for subtitles, and keep still while they change. */
+    private static void subtitles(final IDriver driver) {
+        final CoreSettings text = TEXT.getElementConfig().getCoreSettings();
+        final CoreSettings padded = PADDED.getElementConfig().getCoreSettings();
+        driver.onClient(
+                client -> {
+                    for (CoreSettings settings : List.of(text, padded)) {
+                        settings.elementAnchor = EnumElementAnchor.BOTTOM_RIGHT;
+                        settings.x = -5;
+                    }
+                    TEXT.isShort = true;
+                    text.y = -5;
+                    padded.y = -45;
+                    client.options.showSubtitles().set(true);
+                });
+        driver.waitTicks(3);
+        final ElementCorners[] before = new ElementCorners[2];
+        driver.onClient(
+                client -> {
+                    before[0] = corners(text);
+                    before[1] = corners(padded);
+                    playSounds(
+                            client,
+                            SoundEvents.BAT_AMBIENT,
+                            SoundEvents.ENDERMAN_AMBIENT,
+                            SoundEvents.GENERIC_EXPLODE.value());
+                });
+        driver.waitTicks(5);
+        final int[] shift = new int[2];
+        driver.onClient(
+                _ -> {
+                    final List<ElementCorners> drawn = new ArrayList<>();
+                    VanillaHud.collectDrawn(drawn);
+                    check(drawn.size() == 2, "The game must draw subtitles and the hotbar");
+                    for (CoreSettings settings : List.of(text, padded)) {
+                        check(!settings.hasNoRoom, settings.elementName + " must have a place");
+                        for (ElementCorners other : drawn) {
+                            check(
+                                    isApart(corners(settings), other),
+                                    settings.elementName + " lies under the subtitles");
+                        }
+                    }
+                    shift[0] = padded.shiftX;
+                    shift[1] = padded.shiftY;
+                });
+        for (int tick = 0; tick < SUBTITLE_TICKS; tick += SUBTITLE_STEP) {
+            // after the longer lines are gone, this short one is left
+            if (tick == SHORT_SUBTITLE_TICK) {
+                driver.onClient(
+                        client -> {
+                            // on a stalled computer they are gone already, by real time
+                            if (subtitlesPlace() != null) {
+                                playSounds(client, SoundEvents.BAT_AMBIENT);
+                            }
+                        });
+            }
+            driver.waitTicks(SUBTITLE_STEP);
+            driver.onClient(
+                    _ -> {
+                        final boolean isShown = subtitlesPlace() != null;
+                        check(
+                                padded.shiftX == (isShown ? shift[0] : 0)
+                                        && padded.shiftY == (isShown ? shift[1] : 0),
+                                "Elements must keep still until the last subtitle is gone");
+                    });
+        }
+        driver.onClient(client -> playSounds(client, SoundEvents.ENDERMAN_AMBIENT));
+        driver.waitTicks(3);
+        final int[] size = new int[2];
+        driver.onClient(
+                client -> {
+                    size[0] = subtitlesPlace().right - subtitlesPlace().left;
+                    size[1] = client.options.guiScale().get();
+                    client.options.guiScale().set(client.getWindow().getGuiScale() == 1 ? 2 : 1);
+                    client.resizeGui();
+                });
+        driver.waitTicks(3);
+        driver.onClient(
+                client -> {
+                    check(
+                            subtitlesPlace().right - subtitlesPlace().left == size[0],
+                            "The place of the subtitles must follow the size of the screen");
+                    client.options.guiScale().set(size[1]);
+                    client.resizeGui();
+                });
+        driver.waitTicks(SUBTITLE_TICKS);
+        driver.onClient(
+                client -> {
+                    check(
+                            corners(text).top == before[0].top
+                                    && corners(padded).left == before[1].left,
+                            "Elements must go back when the subtitles are gone");
+                    client.options.showSubtitles().set(false);
+                    TEXT.isShort = false;
+                    placeInCorner();
+                });
+        assertPlaces(driver, "no subtitles", 0, 0);
     }
 
     /** An element just clear of the hotbar makes room for what comes beside it. */
@@ -1684,13 +2182,20 @@ public final class HudClientScenarios {
         public Settings fourth = new Settings("Fourth", 16, 90);
         public Settings text = new Settings("Text", 130, 18);
         public Settings padded = new Settings("Padded custom", 16, 116);
+        public Settings linkedFirst = new Settings("Linked first", 220, 20, false);
+        public Settings linkedSecond = new Settings("Linked second", 220, 90, false);
+        public Settings linkedThird = new Settings("Linked third", 220, 150, false);
     }
 
     public static final class Settings implements ICoreSettingsContainer {
         private CoreSettings coreSettings;
 
         public Settings(final String name, final int x, final int y) {
-            this.coreSettings = new CoreSettings(name, true, x, y, EnumElementAnchor.TOP_LEFT);
+            this(name, x, y, true);
+        }
+
+        public Settings(final String name, final int x, final int y, final boolean enabled) {
+            this.coreSettings = new CoreSettings(name, enabled, x, y, EnumElementAnchor.TOP_LEFT);
         }
 
         @Override
@@ -1727,6 +2232,26 @@ public final class HudClientScenarios {
             lines.addEmpty();
             return lines;
         }
+    }
+
+    /** A custom element that can be linked. */
+    private record LinkedProbe(Function<FixtureConfig, Settings> config, int width, int height)
+            implements ICoreHudElement<Settings> {
+        @Override
+        public Settings getElementConfig() {
+            return this.config.apply(AutoConfig.getConfigHolder(FixtureConfig.class).getConfig());
+        }
+
+        @Override
+        public void render(final GuiGraphicsExtractor graphics, final DeltaTracker deltaTracker) {
+            final CoreSettings settings = settings(this);
+            HudRenderer.renderBackdrop(
+                    graphics, HudRenderer.place(settings, this.width, this.height), settings);
+        }
+    }
+
+    private static CoreSettings settings(final ICoreHudElement<Settings> element) {
+        return element.getElementConfig().getCoreSettings();
     }
 
     private static final class PaddedProbe implements ICoreHudElement<Settings> {

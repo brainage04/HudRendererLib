@@ -1,8 +1,11 @@
 package io.github.brainage04.hudrendererlib.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import io.github.brainage04.hudrendererlib.HudRendererLib;
+import io.github.brainage04.hudrendererlib.hud.core.HudRenderer;
 import io.github.brainage04.hudrendererlib.hud.core.VanillaHud;
+import io.github.brainage04.hudrendererlib.util.ConfigUtils;
 import net.minecraft.client.AttackIndicatorStatus;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -14,6 +17,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.HumanoidArm;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -27,6 +31,27 @@ public class HudMixin {
     @Unique private static final int hudrendererlib$INDICATOR_RIGHT = 97;
     @Unique private static final int hudrendererlib$INDICATOR_BOTTOM = 20;
     @Unique private static final int hudrendererlib$INDICATOR_SIZE = 18;
+
+    /** The rows of the 16 in crosshair_attack_indicator_full.png that are not empty (26.3). */
+    @Unique private static final int hudrendererlib$READY_ICON_ROWS = 7;
+
+    @Unique private boolean hudrendererlib$asksForTarget;
+
+    @Shadow
+    private void extractCrosshair(
+            final GuiGraphicsExtractor graphics, final DeltaTracker deltaTracker) {}
+
+    /**
+     * The game shows the ready icon when a charged weapon with a cooldown can hit the target (26.3
+     * Hud.java:449-461). This lets it draw the crosshair where nothing is shown, as if the weapon
+     * were charged. The bar alone moves nothing, as it only covers the padding of a box.
+     */
+    @Unique
+    private void hudrendererlib$askForTarget(final DeltaTracker deltaTracker) {
+        this.hudrendererlib$asksForTarget = true;
+        this.extractCrosshair(HudRenderer.unseen(), deltaTracker);
+        this.hudrendererlib$asksForTarget = false;
+    }
 
     @Inject(method = "extractEffects", at = @At("HEAD"), cancellable = true)
     private void extractEffects$head(
@@ -43,7 +68,47 @@ public class HudMixin {
             final GuiGraphicsExtractor graphics,
             final DeltaTracker deltaTracker,
             final CallbackInfo ci) {
+        if (Minecraft.getInstance().player != null) {
+            this.hudrendererlib$askForTarget(deltaTracker);
+        }
         VanillaHud.startFrame();
+    }
+
+    @ModifyExpressionValue(
+            method = "extractCrosshair",
+            at =
+                    @At(
+                            value = "INVOKE",
+                            target =
+                                    "Lnet/minecraft/client/player/LocalPlayer;getAttackStrengthScale(F)F"))
+    private float extractCrosshair$charge(final float charge) {
+        return this.hudrendererlib$asksForTarget ? 1 : charge;
+    }
+
+    @ModifyArg(
+            method = "extractCrosshair",
+            at =
+                    @At(
+                            value = "INVOKE",
+                            target =
+                                    "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V",
+                            ordinal = 1),
+            index = 2)
+    private int extractCrosshair$readyIcon(
+            final RenderPipeline pipeline,
+            final Identifier sprite,
+            final int x,
+            final int y,
+            final int width,
+            final int height) {
+        if (this.hudrendererlib$asksForTarget) {
+            VanillaHud.addCrosshairIndicator(
+                    x,
+                    y,
+                    x + width,
+                    y + hudrendererlib$READY_ICON_ROWS + ConfigUtils.getConfig().screenMargin);
+        }
+        return x;
     }
 
     @ModifyArg(
@@ -62,6 +127,63 @@ public class HudMixin {
             final int width,
             final int height) {
         VanillaHud.addEffect(x, y, x + width, y + height);
+        return x;
+    }
+
+    @ModifyArg(
+            method = "extractArmor",
+            at =
+                    @At(
+                            value = "INVOKE",
+                            target =
+                                    "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V"),
+            index = 2)
+    private static int extractArmor$icon(
+            final RenderPipeline pipeline,
+            final Identifier sprite,
+            final int x,
+            final int y,
+            final int width,
+            final int height) {
+        VanillaHud.addStatusIcon(x, y, x + width, y + height);
+        return x;
+    }
+
+    @ModifyArg(
+            method = "extractHeart",
+            at =
+                    @At(
+                            value = "INVOKE",
+                            target =
+                                    "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V"),
+            index = 2)
+    private int extractHeart$icon(
+            final RenderPipeline pipeline,
+            final Identifier sprite,
+            final int x,
+            final int y,
+            final int width,
+            final int height) {
+        VanillaHud.addStatusIcon(x, y, x + width, y + height);
+        return x;
+    }
+
+    @ModifyArg(
+            method = "extractFood",
+            at =
+                    @At(
+                            value = "INVOKE",
+                            target =
+                                    "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V"),
+            index = 2)
+    private int extractFood$icon(
+            final RenderPipeline pipeline,
+            final Identifier sprite,
+            final int x,
+            final int y,
+            final int width,
+            final int height) {
+        VanillaHud.addStatusIcon(x, y, x + width, y + height);
         return x;
     }
 

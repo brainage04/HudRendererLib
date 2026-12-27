@@ -19,6 +19,7 @@ import io.github.brainage04.hudrendererlib.config.core.EnumElementAnchor;
 import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
 import io.github.brainage04.hudrendererlib.config.overrides.core.EnumNumberSpacingOverride;
 import io.github.brainage04.hudrendererlib.config.overrides.core.EnumTextAlignmentOverride;
+import io.github.brainage04.hudrendererlib.config.overrides.core.EnumTextStyleOverride;
 import io.github.brainage04.hudrendererlib.hud.core.HudElementEditor;
 import io.github.brainage04.hudrendererlib.hud.core.HudRenderer;
 import io.github.brainage04.hudrendererlib.hud.core.ICoreHudElement;
@@ -362,7 +363,6 @@ class HudRendererLibRegisterTest {
                             withOverrides("null"),
                             withOverrides("{ \"padding\": null }"),
                             withOverrides("{ \"maxWidth\": null }"),
-                            withOverrides("{ \"textShadows\": null }"),
                             withOverrides("{ \"textColour\": null }"),
                             withOverrides("{ \"backdropOpacity\": null }"))) {
                 final String json = "{ \"hidden\": \"zombie\", \"keys\": " + keys + " }";
@@ -442,7 +442,7 @@ class HudRendererLibRegisterTest {
     }
 
     @Test
-    void aFileFromBeforeNumberSpacingLoadsTheElementsOwnDefault() {
+    void aFileWithoutAnOverrideLoadsTheElementsOwnDefault() {
         final HudConfig config =
                 load(
                         """
@@ -456,6 +456,7 @@ class HudRendererLibRegisterTest {
         final CoreSettings settings = config.keys.coreSettings;
         assertEquals(EnumNumberSpacingOverride.SPACES, settings.elementOverrides.numberSpacing);
         assertEquals(EnumTextAlignmentOverride.GLOBAL, settings.elementOverrides.textAlignment);
+        assertEquals(EnumTextStyleOverride.GLOBAL, settings.elementOverrides.textStyle);
         assertEquals(-12, settings.x);
         assertEquals(90, settings.elementOverrides.maxWidth.value);
     }

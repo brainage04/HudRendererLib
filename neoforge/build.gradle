@@ -32,3 +32,8 @@ publishing {
 		}
 	}
 }
+
+tasks.matching { it.name == 'runClientGameTest' }.configureEach {
+	// without a sound device the game switches sound off, and then it draws no subtitles
+	environment 'ALSOFT_DRIVERS', 'null'
+}

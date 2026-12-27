@@ -9,6 +9,8 @@
     "AbstractConfigEntryMixin",
     "BossHealthOverlayMixin",
     "ElementEntryMixin",
-    "HudMixin"
+    "GuiTextRenderStateMixin",
+    "HudMixin",
+    "SubtitleOverlayMixin"
   ]
 }
