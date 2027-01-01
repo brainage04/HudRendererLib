@@ -1,7 +1,7 @@
 {
   "mod": "HudRendererLib",
   "source_folder": "round3/blender-z",
-  "source_folder_absolute": "/home/thomas/01_TM/Coding/Websites/brainage04.github.io/.local-icon-variants/round3/blender-z",
+  "source_folder_absolute": "<local-icon-variants>/round3/blender-z",
   "icon_source": "blender-z/hudrendererlib-06-library-mosaic.png",
   "icon_sha256_source": "f2c61f3a4a5e7d6207644dee3e8da58fe5b989553ae435a7ee65336c071ed328",
   "icon_sha256_copy": "f2c61f3a4a5e7d6207644dee3e8da58fe5b989553ae435a7ee65336c071ed328",
