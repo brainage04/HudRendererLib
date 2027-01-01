@@ -1,0 +1,5 @@
+{
+  "depends": {
+    "cloth-config": ">=26.3.159"
+  }
+}

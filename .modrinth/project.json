@@ -1,0 +1,12 @@
+{
+  "categories": [
+    "library"
+  ],
+  "additional_categories": [],
+  "dependency_overrides": {
+    "cloth-config": {
+      "project_slug": "cloth-config"
+    }
+  },
+  "wiki_url": "https://github.com/brainage04/HudRendererLib#readme"
+}

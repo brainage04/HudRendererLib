@@ -1,0 +1,923 @@
+package io.github.brainage04.hudrendererlib.hud.core;
+
+import static io.github.brainage04.hudrendererlib.config.core.CoreSettingsIdAssigner.INVALID_ID;
+import static io.github.brainage04.hudrendererlib.util.ConfigUtils.getConfig;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import io.github.brainage04.hudrendererlib.config.core.CoreSettings;
+import io.github.brainage04.hudrendererlib.config.core.CoreSettingsElement;
+import io.github.brainage04.hudrendererlib.config.core.ElementCorners;
+import io.github.brainage04.hudrendererlib.config.core.EnumElementAnchor;
+import io.github.brainage04.hudrendererlib.config.core.EnumLinkSide;
+import io.github.brainage04.hudrendererlib.config.core.ICoreSettingsContainer;
+import io.github.brainage04.hudrendererlib.util.ConfigUtils;
+import io.github.brainage04.hudrendererlib.util.NumberLines;
+import io.github.brainage04.hudrendererlib.util.TextList;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.OptionInstance;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.Mth;
+import net.minecraft.util.Util;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Vector2i;
+
+public class HudElementEditor extends Screen {
+    private static final int BUTTON_GAP = 4;
+    private static final int BUTTON_BOTTOM_OFFSET = 40;
+    public static final int TOOLTIP_TEXT_WIDTH = 170;
+
+    /**
+     * A tooltip's frame shows 4 pixels around its text: TooltipRenderUtil.java:12-17 (26.3) draws
+     * it 12 wide, and the outer 8 of its sprite are transparent. This keeps 2 more free.
+     */
+    private static final int TOOLTIP_MARGIN = 6;
+
+    /** Added to the game's own 3 pixels (26.3 TooltipRenderUtil.java:13-14). */
+    private static final int TOOLTIP_SIDE_PADDING = 3;
+
+    private static final int SHIFT_STEP_MULTIPLIER = 10;
+    private static final int CONTROL_STEP_MULTIPLIER = 5;
+    private static final int HIGHLIGHT_COLOUR = 0x7fffffff;
+    private static final int LINK_COLOUR = 0xff7fd4ff;
+    private static final int SNAP_FILL_COLOUR = 0x307fd4ff;
+
+    /** What half the chain and the tail of a letter like g take of an element's padding. */
+    private static final int CHAIN_SPACE = 4;
+
+    /** How close to an edge a dragged element has to be to snap to it. */
+    private static final int SNAP_DISTANCE = 6;
+
+    private static final int UNLINK_DISTANCE = 4;
+    public static final Map<Integer, CoreSettingsElement> CORE_SETTINGS_ELEMENTS = new HashMap<>();
+
+    /** The same elements, to go through without an iterator in every frame. */
+    static final List<CoreSettingsElement> ELEMENTS = new ArrayList<>();
+
+    static {
+        populateCoreSettingsElements();
+    }
+
+    public int selectedElementIndex = INVALID_ID;
+
+    public double selectedElementX = -1;
+    public double selectedElementY = -1;
+
+    public double selectedMouseX = -1;
+    public double selectedMouseY = -1;
+
+    public int highlightedElementIndex = INVALID_ID;
+
+    /** Whether the mouse has moved the selected element since the click on it. */
+    private boolean isDragged;
+
+    /** Where the dragged stack is linked when the mouse button is released. */
+    private @Nullable Snap snap;
+
+    private final ChainSign chain = new ChainSign();
+    private final ChainSign pulledChain = new ChainSign();
+    private boolean isPulled;
+
+    /** The elements that got another neighbour at {@link #linkedMillis}. */
+    private final List<LinkedLayout.Node> newlyLinked = new ArrayList<>();
+
+    private long linkedMillis;
+
+    private Integer previousMenuBackgroundBlurriness;
+    private List<Placement> unsavedPlacements = List.of();
+
+    public HudElementEditor() {
+        super(Component.literal("HUD Element Editor"));
+
+        populateCoreSettingsElements();
+    }
+
+    public static void populateCoreSettingsElements() {
+        // their sizes stay known, so that opening the editor moves nothing
+        final Map<Integer, CoreSettingsElement> previous = Map.copyOf(CORE_SETTINGS_ELEMENTS);
+        CORE_SETTINGS_ELEMENTS.clear();
+        ELEMENTS.clear();
+
+        for (ICoreHudElement<? extends ICoreSettingsContainer> coreHudElement :
+                HudRenderer.REGISTERED_ELEMENTS) {
+            final CoreSettings settings = HudRenderer.usableSettings(coreHudElement);
+            if (settings == null) {
+                continue;
+            }
+            settings.listsNamesAndValues = coreHudElement.listsNamesAndValues();
+            settings.placesItself = coreHudElement.placesItself();
+            settings.movesAsRow = coreHudElement.movesAsRow();
+            settings.keepsOwnWidth = coreHudElement.keepsOwnWidth();
+            settings.startsBelowCrosshair = coreHudElement.startsBelowCrosshair();
+            settings.leaveOutOrder = coreHudElement.leaveOutOrder();
+            final CoreSettingsElement known = previous.get(settings.elementId);
+            final CoreSettingsElement element =
+                    new CoreSettingsElement(
+                            new ElementCorners(),
+                            known != null && known.coreSettings == settings
+                                    ? known.node
+                                    : new ElementNode(settings, coreHudElement));
+            CORE_SETTINGS_ELEMENTS.put(settings.elementId, element);
+            ELEMENTS.add(element);
+        }
+    }
+
+    private static final class ElementNode extends LinkedLayout.Node {
+        private final ICoreHudElement<?> element;
+
+        private ElementNode(final CoreSettings settings, final ICoreHudElement<?> element) {
+            super(settings);
+            this.element = element;
+        }
+
+        @Override
+        protected int leastHeight(final int fullHeight) {
+            return this.element.leastHeight(fullHeight);
+        }
+
+        @Override
+        protected int heightWithin(final int fullHeight, final int maxHeight) {
+            return maxHeight >= fullHeight
+                    ? fullHeight
+                    : this.element.heightWithin(fullHeight, maxHeight);
+        }
+    }
+
+    /** A free edge that the dragged stack is close to. */
+    private record Snap(LinkedLayout.Node target, EnumLinkSide side) {}
+
+    public static boolean mouseInRect(
+            final int x1,
+            final int y1,
+            final int x2,
+            final int y2,
+            final double mouseX,
+            final double mouseY) {
+        return (x1 <= mouseX && mouseX <= x2 && y1 <= mouseY && mouseY <= y2);
+    }
+
+    public void disableBlur() {
+        final OptionInstance<Integer> menuBackgroundBlurriness =
+                Minecraft.getInstance().options.menuBackgroundBlurriness();
+        if (this.previousMenuBackgroundBlurriness == null) {
+            this.previousMenuBackgroundBlurriness = menuBackgroundBlurriness.get();
+        }
+        menuBackgroundBlurriness.set(0);
+    }
+
+    public void revertBlur() {
+        if (this.previousMenuBackgroundBlurriness != null) {
+            Minecraft.getInstance()
+                    .options
+                    .menuBackgroundBlurriness()
+                    .set(this.previousMenuBackgroundBlurriness);
+            this.previousMenuBackgroundBlurriness = null;
+        }
+    }
+
+    public int mouseInElement(final double mouseX, final double mouseY) {
+        for (int i : CORE_SETTINGS_ELEMENTS.keySet()) {
+            final CoreSettingsElement element = CORE_SETTINGS_ELEMENTS.get(i);
+            final ElementCorners corners = element.corners;
+            if (!element.coreSettings.enabled || corners.right <= corners.left) {
+                continue;
+            }
+
+            if (mouseInRect(
+                    corners.left, corners.top, corners.right, corners.bottom, mouseX, mouseY)) {
+                return i;
+            }
+        }
+
+        return INVALID_ID;
+    }
+
+    public final Button button1 =
+            Button.builder(Component.literal("Undo & Close"), button -> this.closeWithoutSaving())
+                    .tooltip(
+                            Tooltip.create(
+                                    Component.literal(
+                                            "Reverts the current positions to what they were before and closes the screen.")))
+                    .build();
+    public final Button button2 =
+            Button.builder(Component.literal("Save & Close"), button -> this.onClose())
+                    .tooltip(
+                            Tooltip.create(
+                                    Component.literal(
+                                            "Saves the current positions and closes the screen.")))
+                    .build();
+
+    public final Button helpButton = Button.builder(Component.literal("Help"), _ -> {}).build();
+
+    /** Moves the stack that the selected element is in. */
+    public void updateElementPosition(final int deltaX, final int deltaY) {
+        final CoreSettingsElement element = CORE_SETTINGS_ELEMENTS.get(this.selectedElementIndex);
+        final ElementCorners corners = element.corners;
+        final LinkedLayout.Column column = column(element);
+        final int width = column == null ? corners.right - corners.left : column.width();
+        final int height = column == null ? corners.bottom - corners.top : column.height();
+        final CoreSettings position = position(element);
+        final int margin = getConfig().screenMargin;
+        final int left = column == null ? corners.left : column.left();
+        final int top = column == null ? corners.top : column.top() + column.raise();
+        final int minX = position.x + margin - left;
+        final int minY = position.y + margin - top;
+        final int freeX = HudRenderer.getScaledWidth() - margin * 2 - width;
+        final int freeY = HudRenderer.getScaledHeight() - margin * 2 - height;
+        position.x = (int) Mth.clamp(this.selectedElementX - deltaX, minX, minX + freeX);
+        position.y = (int) Mth.clamp(this.selectedElementY - deltaY, minY, minY + freeY);
+    }
+
+    /** The settings with the position of the element, which are those of the first in its stack. */
+    private static CoreSettings position(final CoreSettingsElement element) {
+        return element.node.isLinked() && element.node.isDrawn()
+                ? element.node.origin().settings()
+                : element.coreSettings;
+    }
+
+    /** The column that the position is for, or null for an element that places itself. */
+    private static @Nullable LinkedLayout.Column column(final CoreSettingsElement element) {
+        return element.node.isDrawn() && !element.node.isFixed()
+                ? element.node.root().column()
+                : null;
+    }
+
+    private static void cycleAnchor(final CoreSettingsElement element) {
+        final CoreSettings position = position(element);
+        final EnumElementAnchor before = position.elementAnchor;
+        final EnumElementAnchor[] anchors = EnumElementAnchor.values();
+        final EnumElementAnchor after = anchors[(before.ordinal() + 1) % anchors.length];
+        final LinkedLayout.Column column = column(element);
+        if (column == null) {
+            final ElementCorners corners = element.corners;
+            final int beforeX = HudRenderer.getEditorPosX(position, corners);
+            final int beforeY = HudRenderer.getEditorPosY(position, corners);
+            position.elementAnchor = after;
+            position.x += beforeX - HudRenderer.getEditorPosX(position, corners);
+            position.y += beforeY - HudRenderer.getEditorPosY(position, corners);
+            return;
+        }
+        position.elementAnchor = after;
+        moveTo(position, element.node.root(), column.left(), column.top());
+    }
+
+    /** Sets the position that puts the column of {@code root} at a place on the screen. */
+    private static void moveTo(
+            final CoreSettings position,
+            final LinkedLayout.Node root,
+            final int left,
+            final int top) {
+        final EnumElementAnchor anchor = position.elementAnchor;
+        final LinkedLayout.Column column = root.column();
+        position.x =
+                left
+                        - position.offsetX
+                        - anchor.offsetX(HudRenderer.getScaledWidth() - column.width());
+        // in the middle the position is that of the first element, without those above it
+        final boolean isMiddle = !anchor.isTop() && !anchor.isBottom();
+        position.y =
+                top
+                        + (isMiddle ? root.top() - column.top() : 0)
+                        - LinkedLayout.startY(
+                                position,
+                                isMiddle ? root.bottom() - root.top() : column.height(),
+                                HudRenderer.getScaledHeight(),
+                                getConfig().screenMargin);
+    }
+
+    /** Gives the element its own position, and its place in the stack to the next one. */
+    private static void unlink(final CoreSettingsElement element) {
+        final LinkedLayout.Node node = element.node;
+        final CoreSettings settings = element.coreSettings;
+        final CoreSettings next =
+                linkedTo(
+                        settings.elementName,
+                        settings.link.side == EnumLinkSide.ABOVE
+                                ? EnumLinkSide.ABOVE
+                                : EnumLinkSide.BELOW);
+        if (next != null) {
+            next.link.set(settings.link.element, settings.link.side);
+        }
+        settings.link.clear();
+        settings.elementAnchor = node.origin().settings().elementAnchor;
+        settings.x =
+                node.left()
+                        - settings.elementAnchor.offsetX(
+                                HudRenderer.getScaledWidth() - (node.right() - node.left()));
+        settings.y =
+                node.top()
+                        - LinkedLayout.startY(
+                                settings,
+                                node.bottom() - node.top(),
+                                HudRenderer.getScaledHeight(),
+                                getConfig().screenMargin);
+        VanillaHud.arrange();
+    }
+
+    /** The settings of the element that is linked to this side of {@code name}, or null. */
+    private static @Nullable CoreSettings linkedTo(final String name, final EnumLinkSide side) {
+        for (CoreSettingsElement element : ELEMENTS) {
+            final CoreSettings settings = element.coreSettings;
+            if (settings.link.side == side && settings.link.element.equals(name)) {
+                return settings;
+            }
+        }
+        return null;
+    }
+
+    /** Links a stack to an element. One that is there already goes to the end of the stack. */
+    private static void link(final CoreSettings stack, final Snap snap) {
+        final CoreSettings target = snap.target.settings();
+        final boolean isBetween = target.link.side == snap.side.opposite();
+        final EnumLinkSide side = isBetween ? target.link.side : snap.side;
+        final CoreSettings next = isBetween ? target : linkedTo(target.elementName, side);
+        final String to = isBetween ? target.link.element : target.elementName;
+        if (next != null) {
+            String last = stack.elementName;
+            for (CoreSettings behind = linkedTo(last, side);
+                    behind != null;
+                    behind = linkedTo(last, side)) {
+                last = behind.elementName;
+            }
+            next.link.set(last, side);
+        }
+        stack.link.set(to, side);
+        VanillaHud.arrange();
+    }
+
+    /** What every element hangs on, as it is drawn: without those that are hidden. */
+    private static Map<LinkedLayout.Node, LinkedLayout.Node> neighbours() {
+        final Map<LinkedLayout.Node, LinkedLayout.Node> neighbours = new IdentityHashMap<>();
+        for (CoreSettingsElement element : ELEMENTS) {
+            if (element.node.isDrawn() && element.node.isFollower()) {
+                neighbours.put(element.node, element.node.parent());
+            }
+        }
+        return neighbours;
+    }
+
+    private void startLinking(final Map<LinkedLayout.Node, LinkedLayout.Node> before) {
+        this.linkedMillis = this.millis();
+        this.newlyLinked.clear();
+        neighbours()
+                .forEach(
+                        (node, other) -> {
+                            if (before.get(node) != other && before.get(other) != node) {
+                                this.newlyLinked.add(node);
+                            }
+                        });
+    }
+
+    /** The nearest edge of another stack within reach of the dragged one. */
+    private static @Nullable Snap findSnap(final CoreSettingsElement dragged) {
+        final LinkedLayout.Column own = column(dragged);
+        if (own == null) {
+            return null;
+        }
+        final int right = own.left() + own.width();
+        final int bottom = own.top() + own.height();
+        Snap best = null;
+        int bestDistance = SNAP_DISTANCE + 1;
+        int bestLevel = Integer.MAX_VALUE;
+        for (CoreSettingsElement element : ELEMENTS) {
+            final LinkedLayout.Node node = element.node;
+            if (!node.isDrawn() || node.isFixed() || node.origin() == dragged.node.origin()) {
+                continue;
+            }
+            final boolean isAbove = own.left() < node.right() && node.left() < right;
+            final boolean isBeside = own.top() < node.bottom() && node.top() < bottom;
+            for (EnumLinkSide side : EnumLinkSide.values()) {
+                final int distance =
+                        switch (side) {
+                            case NONE -> Integer.MAX_VALUE;
+                            case ABOVE -> Math.abs(node.top() - bottom);
+                            case BELOW -> Math.abs(node.bottom() - own.top());
+                            case LEFT -> Math.abs(node.left() - right);
+                            case RIGHT -> Math.abs(node.right() - own.left());
+                        };
+                // of elements above each other, the one that it is level with
+                final int level = side.isVertical() ? 0 : Math.abs(node.top() - own.top());
+                if ((distance < bestDistance || distance == bestDistance && level < bestLevel)
+                        && (side.isVertical() ? isAbove : isBeside)) {
+                    best = new Snap(node, side);
+                    bestDistance = distance;
+                    bestLevel = level;
+                }
+            }
+        }
+        return best;
+    }
+
+    @Override
+    protected void init() {
+        this.disableBlur();
+        // it has its place in pixels of the screen
+        this.isPulled = false;
+        // init() runs again on every resize and GUI scale change, so place the buttons here.
+        final int textPadding = (Button.DEFAULT_HEIGHT - this.font.lineHeight + 1) / 2;
+        final int textWidth =
+                Math.max(
+                        this.font.width(this.button1.getMessage()),
+                        this.font.width(this.button2.getMessage()));
+        final int buttonWidth =
+                Math.min(textWidth + textPadding * 2, (this.width - BUTTON_GAP) / 2);
+        final int width = buttonWidth * 2 + BUTTON_GAP;
+        final int left = (this.width - width) / 2;
+        final int helpY = this.height - BUTTON_BOTTOM_OFFSET;
+        final int closeY = helpY - BUTTON_GAP - Button.DEFAULT_HEIGHT;
+        this.button1.setRectangle(buttonWidth, Button.DEFAULT_HEIGHT, left, closeY);
+        this.button2.setRectangle(
+                buttonWidth, Button.DEFAULT_HEIGHT, left + buttonWidth + BUTTON_GAP, closeY);
+        this.helpButton.setRectangle(width, Button.DEFAULT_HEIGHT, left, helpY);
+        this.addRenderableWidget(this.button1);
+        this.addRenderableWidget(this.button2);
+        this.addRenderableWidget(this.helpButton);
+    }
+
+    @Override
+    public void added() {
+        this.unsavedPlacements =
+                CORE_SETTINGS_ELEMENTS.values().stream()
+                        .map(element -> new Placement(element.coreSettings))
+                        .toList();
+        // Undo reloads the configs, which gives every element a new ID, so when another screen
+        // returns to this editor its old selection would point at no element.
+        this.selectedElementIndex = INVALID_ID;
+        this.highlightedElementIndex = INVALID_ID;
+        super.added();
+    }
+
+    @Override
+    public void onClose() {
+        ConfigUtils.saveConfigClasses();
+        this.unsavedPlacements = List.of();
+        this.revertBlur();
+        super.onClose();
+    }
+
+    @Override
+    public void removed() {
+        this.unsavedPlacements.forEach(Placement::restore);
+        this.unsavedPlacements = List.of();
+        this.revertBlur();
+        super.removed();
+    }
+
+    public void closeWithoutSaving() {
+        ConfigUtils.loadConfigClasses();
+        this.unsavedPlacements = List.of();
+        this.revertBlur();
+        super.onClose();
+    }
+
+    private record Placement(
+            CoreSettings settings,
+            int x,
+            int y,
+            EnumElementAnchor anchor,
+            String linkedTo,
+            EnumLinkSide side) {
+        private Placement(final CoreSettings settings) {
+            this(
+                    settings,
+                    settings.x,
+                    settings.y,
+                    settings.elementAnchor,
+                    settings.link.element,
+                    settings.link.side);
+        }
+
+        private void restore() {
+            this.settings.x = this.x;
+            this.settings.y = this.y;
+            this.settings.elementAnchor = this.anchor;
+            this.settings.link.set(this.linkedTo, this.side);
+        }
+    }
+
+    @Override
+    public boolean keyPressed(final KeyEvent event) {
+        final int scancode = event.key();
+
+        if (event.isEscape() && this.shouldCloseOnEsc()) {
+            this.closeWithoutSaving();
+            return true;
+        }
+
+        if (this.selectedElementIndex != INVALID_ID) {
+            final CoreSettingsElement coreSettingsElement =
+                    CORE_SETTINGS_ELEMENTS.get(this.selectedElementIndex);
+            final CoreSettings coreSettings = position(coreSettingsElement);
+
+            if (scancode == InputConstants.KEY_SPACE) {
+                cycleAnchor(coreSettingsElement);
+
+                this.selectedElementX = coreSettings.x;
+                this.selectedElementY = coreSettings.y;
+            } else {
+                int xDirection = 0;
+                int yDirection = 0;
+
+                switch (scancode) {
+                    case InputConstants.KEY_UP:
+                        yDirection = 1;
+                        break;
+                    case InputConstants.KEY_DOWN:
+                        yDirection = -1;
+                        break;
+                    case InputConstants.KEY_LEFT:
+                        xDirection = 1;
+                        break;
+                    case InputConstants.KEY_RIGHT:
+                        xDirection = -1;
+                        break;
+                }
+
+                if (xDirection == 0 && yDirection == 0) {
+                    return super.keyPressed(event);
+                }
+
+                // shift moves 10 times as far, control 5 times (both: 50)
+                if (event.hasShiftDown()) {
+                    xDirection *= SHIFT_STEP_MULTIPLIER;
+                    yDirection *= SHIFT_STEP_MULTIPLIER;
+                }
+                if (event.hasControlDown()) {
+                    xDirection *= CONTROL_STEP_MULTIPLIER;
+                    yDirection *= CONTROL_STEP_MULTIPLIER;
+                }
+
+                this.selectedElementX = coreSettings.x;
+                this.selectedElementY = coreSettings.y;
+
+                this.updateElementPosition(xDirection, yDirection);
+                VanillaHud.arrange();
+            }
+            return true;
+        }
+
+        return super.keyPressed(event);
+    }
+
+    @Override
+    public void extractRenderState(
+            final GuiGraphicsExtractor context,
+            final int mouseX,
+            final int mouseY,
+            final float delta) {
+        this.highlightedElementIndex = this.mouseInElement(mouseX, mouseY);
+
+        if (this.highlightedElementIndex != INVALID_ID
+                && this.highlightedElementIndex == this.selectedElementIndex) {
+            final ElementCorners corners =
+                    CORE_SETTINGS_ELEMENTS.get(this.highlightedElementIndex).corners;
+            context.fill(
+                    corners.left, corners.top, corners.right, corners.bottom, HIGHLIGHT_COLOUR);
+        } else {
+            if (this.highlightedElementIndex != INVALID_ID) {
+                final ElementCorners corners =
+                        CORE_SETTINGS_ELEMENTS.get(this.highlightedElementIndex).corners;
+                context.fill(
+                        corners.left, corners.top, corners.right, corners.bottom, HIGHLIGHT_COLOUR);
+            }
+
+            if (this.selectedElementIndex != INVALID_ID) {
+                final ElementCorners corners =
+                        CORE_SETTINGS_ELEMENTS.get(this.selectedElementIndex).corners;
+                context.fill(
+                        corners.left, corners.top, corners.right, corners.bottom, HIGHLIGHT_COLOUR);
+            }
+        }
+
+        this.drawLinks(context);
+
+        super.extractRenderState(context, mouseX, mouseY, delta);
+
+        context.nextStratum();
+        this.drawChains(context);
+
+        final TextList lines = this.helpButton.isHovered() ? this.help() : this.details();
+        context.setTooltipForNextFrame(
+                this.font,
+                this.centred(lines),
+                (screenWidth, _, _, _, width, height) ->
+                        new Vector2i(
+                                (screenWidth - width) / 2,
+                                this.button1.getY() - TOOLTIP_MARGIN - height),
+                mouseX,
+                mouseY,
+                false);
+    }
+
+    private void drawLinks(final GuiGraphicsExtractor context) {
+        final CoreSettingsElement highlighted =
+                CORE_SETTINGS_ELEMENTS.get(this.highlightedElementIndex);
+        if (highlighted != null && highlighted.node.isLinked() && !highlighted.node.isFollower()) {
+            for (CoreSettingsElement element : ELEMENTS) {
+                final LinkedLayout.Node node = element.node;
+                if (node.isDrawn()
+                        && node.origin() == highlighted.node.origin()
+                        && node.column().nodes().getFirst() == node) {
+                    final LinkedLayout.Column column = node.column();
+                    outline(
+                            context,
+                            column.left() - 1,
+                            column.top() - 1,
+                            column.left() + column.width() + 1,
+                            column.top() + column.height() + 1);
+                }
+            }
+        }
+        final CoreSettingsElement selected = CORE_SETTINGS_ELEMENTS.get(this.selectedElementIndex);
+        if (this.snap != null && selected != null && column(selected) != null) {
+            drawSnap(context, this.snap, column(selected));
+        }
+    }
+
+    private void drawChains(final GuiGraphicsExtractor context) {
+        final long now = this.millis();
+        final long sinceLink = now - this.linkedMillis;
+        if (sinceLink >= ChainSign.LINK_MILLIS) {
+            this.newlyLinked.clear();
+        }
+        for (CoreSettingsElement element : ELEMENTS) {
+            if (!placeChain(element, this.chain)) {
+                continue;
+            }
+            if (this.newlyLinked.contains(element.node)) {
+                this.chain.drawLinking(context, sinceLink);
+            } else {
+                this.chain.draw(context);
+            }
+        }
+        this.isPulled = this.isPulled && this.pulledChain.drawPulled(context, now);
+    }
+
+    /** For the motion of the signs. */
+    protected long millis() {
+        return Util.getMillis();
+    }
+
+    /** Whether the link of this element has a sign, and where. */
+    private static boolean placeChain(final CoreSettingsElement element, final ChainSign sign) {
+        final LinkedLayout.Node node = element.node;
+        if (!node.isDrawn() || !node.isFollower()) {
+            return false;
+        }
+        final LinkedLayout.Node other = node.parent();
+        final CoreSettingsElement linked = CORE_SETTINGS_ELEMENTS.get(other.settings().elementId);
+        final int space =
+                Math.min(
+                        HudRenderer.boxPadding(node.settings()),
+                        HudRenderer.boxPadding(other.settings()));
+        // with F1, elements that have a place in the layout have no box
+        if (space < CHAIN_SPACE || !hasBox(element) || !hasBox(linked)) {
+            return false;
+        }
+        sign.place(element.corners, linked.corners, node.column() == other.column());
+        return true;
+    }
+
+    /** The edge that the stack links to, and the box that it gets there. */
+    private static void drawSnap(
+            final GuiGraphicsExtractor context, final Snap snap, final LinkedLayout.Column own) {
+        final LinkedLayout.Node target = snap.target;
+        final boolean isVertical = snap.side.isVertical();
+        final int width =
+                isVertical ? Math.max(own.width(), target.right() - target.left()) : own.width();
+        final int left =
+                switch (snap.side) {
+                    case LEFT -> target.left() - width;
+                    case RIGHT -> target.right();
+                    default ->
+                            target.left()
+                                    + target.origin()
+                                            .settings()
+                                            .elementAnchor
+                                            .offsetX(target.right() - target.left() - width);
+                };
+        final int top =
+                switch (snap.side) {
+                    case ABOVE -> target.top() - own.height();
+                    case BELOW -> target.bottom();
+                    default -> target.top();
+                };
+        context.fill(left, top, left + width, top + own.height(), SNAP_FILL_COLOUR);
+        outline(context, left, top, left + width, top + own.height());
+        switch (snap.side) {
+            case ABOVE ->
+                    context.fill(
+                            target.left(),
+                            target.top() - 1,
+                            target.right(),
+                            target.top() + 1,
+                            LINK_COLOUR);
+            case BELOW ->
+                    context.fill(
+                            target.left(),
+                            target.bottom() - 1,
+                            target.right(),
+                            target.bottom() + 1,
+                            LINK_COLOUR);
+            case LEFT ->
+                    context.fill(
+                            target.left() - 1,
+                            target.top(),
+                            target.left() + 1,
+                            target.bottom(),
+                            LINK_COLOUR);
+            default ->
+                    context.fill(
+                            target.right() - 1,
+                            target.top(),
+                            target.right() + 1,
+                            target.bottom(),
+                            LINK_COLOUR);
+        }
+    }
+
+    private static boolean hasBox(final CoreSettingsElement element) {
+        final ElementCorners corners = element.corners;
+        return corners.right > corners.left && corners.bottom > corners.top;
+    }
+
+    private static void outline(
+            final GuiGraphicsExtractor context,
+            final int left,
+            final int top,
+            final int right,
+            final int bottom) {
+        context.fill(left, top, right, top + 1, LINK_COLOUR);
+        context.fill(left, bottom - 1, right, bottom, LINK_COLOUR);
+        context.fill(left, top + 1, left + 1, bottom - 1, LINK_COLOUR);
+        context.fill(right - 1, top + 1, right, bottom - 1, LINK_COLOUR);
+    }
+
+    private List<FormattedCharSequence> centred(final TextList lines) {
+        final List<FormattedCharSequence> rows = new ArrayList<>();
+        int widest = 0;
+        for (Component line : lines) {
+            for (FormattedCharSequence row : this.font.split(line, TOOLTIP_TEXT_WIDTH)) {
+                rows.add(row);
+                widest = Math.max(widest, this.font.width(row));
+            }
+        }
+        final int boxWidth = widest + TOOLTIP_SIDE_PADDING * 2;
+        rows.replaceAll(
+                row -> {
+                    final int spare = boxWidth - this.font.width(row);
+                    final int before = spare / 2;
+                    return FormattedCharSequence.composite(
+                            NumberLines.spacing(before).getVisualOrderText(),
+                            row,
+                            NumberLines.spacing(spare - before).getVisualOrderText());
+                });
+        return rows;
+    }
+
+    private TextList help() {
+        final TextList lines = new TextList();
+        lines.addHeader(this.title);
+        lines.add("Click to select");
+        lines.add("Hold click and drag to move");
+        lines.add("Drop beside another to link");
+        lines.add("Drag away to unlink");
+        lines.add("Arrow keys for precise movement");
+        lines.add("Ctrl = x5, Shift = x10");
+        lines.add("Space to cycle anchor");
+        lines.add("Escape to close without saving");
+        return lines;
+    }
+
+    private TextList details() {
+        final TextList lines = new TextList();
+        final boolean highlighted = this.highlightedElementIndex != INVALID_ID;
+        final int shown =
+                highlighted && this.snap == null
+                        ? this.highlightedElementIndex
+                        : this.selectedElementIndex;
+        if (shown == INVALID_ID) {
+            return lines;
+        }
+        final CoreSettingsElement element = CORE_SETTINGS_ELEMENTS.get(shown);
+        lines.add(element.coreSettings.elementName);
+        if (this.snap != null) {
+            lines.add(
+                    "Release to link %s %s"
+                            .formatted(this.snap.side, this.snap.target.settings().elementName));
+            return lines;
+        }
+        if (element.node.isDrawn() && element.node.isFollower()) {
+            lines.add(
+                    "Linked %s %s"
+                            .formatted(
+                                    element.node.side(),
+                                    element.node.parent().settings().elementName));
+        } else {
+            final CoreSettings position = position(element);
+            lines.add("X: %d Y: %d".formatted(position.x, position.y));
+            lines.add("Anchor: %s".formatted(position.elementAnchor.toString()));
+        }
+        if (!highlighted) {
+            lines.add("Selected");
+        } else if (shown == this.selectedElementIndex) {
+            lines.add("Highlighted & Selected");
+        } else {
+            lines.add("Highlighted");
+        }
+        return lines;
+    }
+
+    @Override
+    public boolean mouseClicked(final MouseButtonEvent event, final boolean doubleClick) {
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
+            return super.mouseClicked(event, doubleClick);
+        }
+
+        final double mouseX = event.x();
+        final double mouseY = event.y();
+
+        this.selectedElementIndex = this.mouseInElement(mouseX, mouseY);
+        this.snap = null;
+
+        if (this.selectedElementIndex != INVALID_ID) {
+            this.isDragged = false;
+            this.selectPosition();
+
+            this.selectedMouseX = mouseX;
+            this.selectedMouseY = mouseY;
+        }
+
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean mouseDragged(
+            final MouseButtonEvent event, final double deltaX, final double deltaY) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT
+                && this.selectedElementIndex != INVALID_ID) {
+            final double mouseX = event.x();
+            final double mouseY = event.y();
+            final CoreSettingsElement element =
+                    CORE_SETTINGS_ELEMENTS.get(this.selectedElementIndex);
+            if (!this.isDragged && element.node.isDrawn() && element.node.isFollower()) {
+                // an unsteady click must not unlink the element
+                if (Math.abs(mouseX - this.selectedMouseX) < UNLINK_DISTANCE
+                        && Math.abs(mouseY - this.selectedMouseY) < UNLINK_DISTANCE) {
+                    return super.mouseDragged(event, deltaX, deltaY);
+                }
+                this.isPulled = placeChain(element, this.pulledChain);
+                this.pulledChain.grab(this.millis());
+                final Map<LinkedLayout.Node, LinkedLayout.Node> before = neighbours();
+                unlink(element);
+                this.startLinking(before);
+                this.selectPosition();
+            }
+            this.isDragged = true;
+            if (this.isPulled) {
+                this.pulledChain.pull(
+                        this.millis(), mouseX - this.selectedMouseX, mouseY - this.selectedMouseY);
+            }
+            this.updateElementPosition(
+                    (int) (this.selectedMouseX - mouseX), (int) (this.selectedMouseY - mouseY));
+            VanillaHud.arrange();
+            this.snap = findSnap(element);
+        }
+
+        return super.mouseDragged(event, deltaX, deltaY);
+    }
+
+    @Override
+    public boolean mouseReleased(final MouseButtonEvent event) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && this.snap != null) {
+            final CoreSettings stack =
+                    position(CORE_SETTINGS_ELEMENTS.get(this.selectedElementIndex));
+            final Map<LinkedLayout.Node, LinkedLayout.Node> before = neighbours();
+            link(stack, this.snap);
+            this.isPulled = false;
+            this.startLinking(before);
+            this.snap = null;
+        } else if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && this.isPulled) {
+            this.pulledChain.breakApart(this.millis());
+        }
+        return super.mouseReleased(event);
+    }
+
+    private void selectPosition() {
+        final CoreSettings position =
+                position(CORE_SETTINGS_ELEMENTS.get(this.selectedElementIndex));
+        this.selectedElementX = position.x;
+        this.selectedElementY = position.y;
+    }
+}

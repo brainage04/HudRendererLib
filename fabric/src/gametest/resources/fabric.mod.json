@@ -1,0 +1,16 @@
+{
+	"schemaVersion": 1,
+	"id": "${mod_id}-gametest",
+	"version": "${mod_version}",
+	"name": "${mod_name} Game Tests",
+	"icon": "assets/hudrendererlib/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"fabric-client-gametest": [
+			"io.github.brainage04.hudrendererlib.gametest.HudRendererLibClientGameTest",
+			"io.github.brainage04.hudrendererlib.gametest.TextBoxClientGameTest",
+			"io.github.brainage04.hudrendererlib.gametest.GridlinesClientGameTest",
+			"io.github.brainage04.hudrendererlib.gametest.LayoutChecksClientGameTest"
+		]
+	}
+}

@@ -1,0 +1,16 @@
+{
+  "required": true,
+  "package": "io.github.brainage04.hudrendererlib.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "client": [
+    "AbstractConfigEntryMixin",
+    "BossHealthOverlayMixin",
+    "ElementEntryMixin",
+    "GuiTextRenderStateMixin",
+    "HudMixin",
+    "SubtitleOverlayMixin"
+  ]
+}
