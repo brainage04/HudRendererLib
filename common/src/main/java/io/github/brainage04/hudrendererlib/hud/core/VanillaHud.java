@@ -235,8 +235,13 @@ public final class VanillaHud {
     /** Only elements that start below the crosshair make room for it. */
     public static void addCrosshairIndicator(
             final int left, final int top, final int right, final int bottom) {
+        final LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) {
+            INDICATOR.clear();
+            return;
+        }
         INDICATOR.set(left, top, right, bottom);
-        indicatorTick = Minecraft.getInstance().player.tickCount;
+        indicatorTick = player.tickCount;
     }
 
     private static boolean keepsIndicator(final int width, final int height) {
@@ -432,7 +437,10 @@ public final class VanillaHud {
         }
         statusIconCount = 0;
         if (!STATUS.isEmpty()) {
-            STATUS.top = STATUS_TOP.at(STATUS.top, Minecraft.getInstance().player.tickCount);
+            final LocalPlayer player = Minecraft.getInstance().player;
+            if (player != null) {
+                STATUS.top = STATUS_TOP.at(STATUS.top, player.tickCount);
+            }
         }
     }
 

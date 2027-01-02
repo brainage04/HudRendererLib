@@ -183,11 +183,23 @@ final class RepairingSerializer<T extends ConfigData> implements ConfigSerialize
     }
 
     private static boolean isNotFinite(final JsonElement value) {
-        return value instanceof JsonPrimitive primitive
-                && primitive.isNumber()
-                && (primitive.getAsNumber() instanceof Double
-                        || primitive.getAsNumber() instanceof Float)
-                && !Double.isFinite(primitive.getAsDouble());
+        if (!(value instanceof JsonPrimitive primitive) || !primitive.isNumber()) {
+            return false;
+        }
+        final Number number = primitive.getAsNumber();
+        if (number instanceof Double doubleValue) {
+            return !Double.isFinite(doubleValue);
+        }
+        if (number instanceof Float floatValue) {
+            return !Float.isFinite(floatValue);
+        }
+        // Number fields read by Gson hold a LazilyParsedNumber, which has to be checked as text
+        // so that a finite value too large for a double is not mistaken for an infinite one.
+        final String text = number.toString();
+        return text.equals("NaN")
+                || text.equals("Infinity")
+                || text.equals("-Infinity")
+                || text.equals("+Infinity");
     }
 
     /** Entries of a list move, so a null in one is kept instead of taking another entry's value. */
