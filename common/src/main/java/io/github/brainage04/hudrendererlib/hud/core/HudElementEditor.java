@@ -15,9 +15,11 @@ import io.github.brainage04.hudrendererlib.util.NumberLines;
 import io.github.brainage04.hudrendererlib.util.TextList;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -155,7 +157,7 @@ public class HudElementEditor extends Screen {
     }
 
     /** A free edge that the dragged stack is close to. */
-    private record Snap(LinkedLayout.Node target, EnumLinkSide side) {}
+    record Snap(LinkedLayout.Node target, EnumLinkSide side) {}
 
     public static boolean mouseInRect(
             final int x1,
@@ -190,7 +192,9 @@ public class HudElementEditor extends Screen {
         for (int i : CORE_SETTINGS_ELEMENTS.keySet()) {
             final CoreSettingsElement element = CORE_SETTINGS_ELEMENTS.get(i);
             final ElementCorners corners = element.corners;
-            if (!element.coreSettings.enabled || corners.right <= corners.left) {
+            if (!element.coreSettings.enabled
+                    || corners.right <= corners.left
+                    || corners.bottom <= corners.top) {
                 continue;
             }
 
@@ -300,16 +304,7 @@ public class HudElementEditor extends Screen {
     private static void unlink(final CoreSettingsElement element) {
         final LinkedLayout.Node node = element.node;
         final CoreSettings settings = element.coreSettings;
-        final CoreSettings next =
-                linkedTo(
-                        settings.elementName,
-                        settings.link.side == EnumLinkSide.ABOVE
-                                ? EnumLinkSide.ABOVE
-                                : EnumLinkSide.BELOW);
-        if (next != null) {
-            next.link.set(settings.link.element, settings.link.side);
-        }
-        settings.link.clear();
+        givePlaceToNext(settings);
         settings.elementAnchor = node.origin().settings().elementAnchor;
         settings.x =
                 node.left()
@@ -323,6 +318,15 @@ public class HudElementEditor extends Screen {
                                 HudRenderer.getScaledHeight(),
                                 getConfig().screenMargin);
         VanillaHud.arrange();
+    }
+
+    /** Gives the place of {@code settings} to the element hanging on it on the same side. */
+    static void givePlaceToNext(final CoreSettings settings) {
+        final CoreSettings next = linkedTo(settings.elementName, settings.link.side);
+        if (next != null) {
+            next.link.set(settings.link.element, settings.link.side);
+        }
+        settings.link.clear();
     }
 
     /** The settings of the element that is linked to this side of {@code name}, or null. */
@@ -344,16 +348,24 @@ public class HudElementEditor extends Screen {
         final CoreSettings next = isBetween ? target : linkedTo(target.elementName, side);
         final String to = isBetween ? target.link.element : target.elementName;
         if (next != null) {
-            String last = stack.elementName;
-            for (CoreSettings behind = linkedTo(last, side);
-                    behind != null;
-                    behind = linkedTo(last, side)) {
-                last = behind.elementName;
-            }
-            next.link.set(last, side);
+            next.link.set(lastLinked(stack.elementName, side), side);
         }
         stack.link.set(to, side);
         VanillaHud.arrange();
+    }
+
+    /** The end of the elements already linked on {@code side}, without looping on a bad config. */
+    static String lastLinked(final String first, final EnumLinkSide side) {
+        String last = first;
+        final Set<String> seen = new HashSet<>();
+        while (seen.add(last)) {
+            final CoreSettings behind = linkedTo(last, side);
+            if (behind == null) {
+                break;
+            }
+            last = behind.elementName;
+        }
+        return last;
     }
 
     /** What every element hangs on, as it is drawn: without those that are hidden. */
@@ -380,7 +392,7 @@ public class HudElementEditor extends Screen {
     }
 
     /** The nearest edge of another stack within reach of the dragged one. */
-    private static @Nullable Snap findSnap(final CoreSettingsElement dragged) {
+    static @Nullable Snap findSnap(final CoreSettingsElement dragged) {
         final LinkedLayout.Column own = column(dragged);
         if (own == null) {
             return null;
@@ -408,7 +420,9 @@ public class HudElementEditor extends Screen {
                         };
                 // of elements above each other, the one that it is level with
                 final int level = side.isVertical() ? 0 : Math.abs(node.top() - own.top());
-                if ((distance < bestDistance || distance == bestDistance && level < bestLevel)
+                if (distance <= SNAP_DISTANCE
+                        && (distance < bestDistance
+                                || distance == bestDistance && level < bestLevel)
                         && (side.isVertical() ? isAbove : isBeside)) {
                     best = new Snap(node, side);
                     bestDistance = distance;

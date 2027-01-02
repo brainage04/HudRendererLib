@@ -68,6 +68,37 @@ class HudRendererLibRegisterTest {
     }
 
     @Test
+    void registrationBeforeLoaderInitializationDoesNotLeaveAnEditorEntry() {
+        final ICoreHudElement<ICoreSettingsContainer> element = () -> null;
+        try {
+            assertThrows(
+                    IllegalStateException.class, () -> HudRendererLib.registerHudElement(element));
+            assertFalse(HudRenderer.REGISTERED_ELEMENTS.contains(element));
+        } finally {
+            HudRenderer.REGISTERED_ELEMENTS.remove(element);
+        }
+    }
+
+    @Test
+    void registrationDuringAnEditorScanTakesEffectOnTheNextScan() {
+        final ICoreHudElement<ICoreSettingsContainer> first = () -> null;
+        final ICoreHudElement<ICoreSettingsContainer> next = () -> null;
+        HudRenderer.REGISTERED_ELEMENTS.add(first);
+        try {
+            final var scan = HudRenderer.REGISTERED_ELEMENTS.iterator();
+            HudRenderer.REGISTERED_ELEMENTS.addFirst(next);
+            final List<ICoreHudElement<?>> seen = new ArrayList<>();
+            scan.forEachRemaining(seen::add);
+            assertTrue(seen.contains(first));
+            assertFalse(seen.contains(next));
+            assertSame(next, HudRenderer.REGISTERED_ELEMENTS.getFirst());
+        } finally {
+            HudRenderer.REGISTERED_ELEMENTS.remove(first);
+            HudRenderer.REGISTERED_ELEMENTS.remove(next);
+        }
+    }
+
+    @Test
     void anEmptyFileLoadsTheDefaults() {
         assertDefaults(load(""));
     }

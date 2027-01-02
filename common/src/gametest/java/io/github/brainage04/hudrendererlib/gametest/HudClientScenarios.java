@@ -2278,7 +2278,6 @@ public final class HudClientScenarios {
             final ElementCorners bounds =
                     HudRenderer.getCornersWithPadding(
                             x, y, x + probeWidth, y + probeHeight, settings);
-            bounds.bottom += padding * 2;
             HudRenderer.setElementBounds(settings, bounds);
             graphics.fill(bounds.left, bounds.top, bounds.right, bounds.bottom, 0x80000000);
         }

@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -41,7 +42,7 @@ public class HudRenderer {
     private static @Nullable GuiGraphicsExtractor unseen;
 
     public static final List<ICoreHudElement<? extends ICoreSettingsContainer>>
-            REGISTERED_ELEMENTS = new ArrayList<>();
+            REGISTERED_ELEMENTS = new CopyOnWriteArrayList<>();
     private static final Set<ICoreHudElement<?>> SKIPPED_ELEMENTS = new HashSet<>();
 
     /**
@@ -484,7 +485,7 @@ public class HudRenderer {
                 left - elementPadding * 2,
                 top - elementPadding * 2,
                 right + elementPadding * 2,
-                bottom);
+                bottom + elementPadding * 2);
     }
 
     static int getEditorPosX(final CoreSettings settings, final ElementCorners corners) {

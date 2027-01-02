@@ -52,7 +52,7 @@ public class HudRendererLib {
     private static final Map<String, KeyMapping.Category> KEY_CATEGORIES = new HashMap<>();
     private static final List<BooleanSupplier> VANILLA_STATUS_EFFECTS_HIDERS =
             new CopyOnWriteArrayList<>();
-    private static IHudRendererPlatform platform;
+    private static volatile IHudRendererPlatform platform;
 
     public static synchronized void initialize(final IHudRendererPlatform loaderPlatform) {
         final IHudRendererPlatform requestedPlatform =
@@ -159,7 +159,7 @@ public class HudRendererLib {
      * @throws IllegalArgumentException if the element's layer info names no vanilla HUD layer
      */
     @SuppressWarnings("unused")
-    public static void registerHudElement(
+    public static synchronized void registerHudElement(
             final ICoreHudElement<? extends ICoreSettingsContainer> coreHudElement) {
         final LayerInfo layerInfo;
         try {
@@ -174,9 +174,9 @@ public class HudRendererLib {
                 Identifier.fromNamespaceAndPath(
                         MOD_ID, "hud-layer-%d".formatted(HudRenderer.REGISTERED_ELEMENTS.size()));
 
-        HudRenderer.REGISTERED_ELEMENTS.add(coreHudElement);
         platform()
                 .registerHudElement(layerInfo.layer(), layerInfo.before(), layerId, coreHudElement);
+        HudRenderer.REGISTERED_ELEMENTS.add(coreHudElement);
     }
 
     /**
@@ -233,10 +233,14 @@ public class HudRendererLib {
 
     public static int getTextColour(final CoreSettings coreSettings) {
         if (coreSettings.elementOverrides.textColour.enabled) {
-            return OPAQUE_ALPHA + coreSettings.elementOverrides.textColour.value;
+            return opaque(coreSettings.elementOverrides.textColour.value);
         } else {
-            return OPAQUE_ALPHA + ConfigUtils.getConfig().textColour;
+            return opaque(ConfigUtils.getConfig().textColour);
         }
+    }
+
+    private static int opaque(final int colour) {
+        return OPAQUE_ALPHA | (colour & 0xFFFFFF);
     }
 
     public static EnumNumberSpacing getNumberSpacing(final CoreSettings coreSettings) {
@@ -266,6 +270,7 @@ public class HudRendererLib {
 
     /** The alpha from 0 to 255 for an opacity in percent. */
     public static int opacityOf(final int percent) {
-        return Math.round(percent * OPAQUE / (float) MAX_OPACITY_PERCENT);
+        return Math.round(
+                Math.clamp(percent, 0, MAX_OPACITY_PERCENT) * OPAQUE / (float) MAX_OPACITY_PERCENT);
     }
 }
