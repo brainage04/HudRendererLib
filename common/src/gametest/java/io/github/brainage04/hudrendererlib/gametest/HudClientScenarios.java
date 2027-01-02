@@ -482,7 +482,8 @@ public final class HudClientScenarios {
                     };
                     for (int[] step : steps) {
                         settings.x = 20;
-                        editor.keyPressed(new KeyEvent(InputConstants.KEY_RIGHT, 0, step[0]));
+                        editor.keyPressed(
+                                new KeyEvent(InputConstants.KEY_RIGHT, 0, step[0], false));
                         check(
                                 settings.x == 20 + step[1] && settings.y == 24,
                                 "Right with modifiers 0x%x must move %d pixels, moved %d"
@@ -490,7 +491,7 @@ public final class HudClientScenarios {
                     }
                     final int x = HudRenderer.getPosX(settings, 80);
                     final int y = HudRenderer.getPosY(settings, 16);
-                    editor.keyPressed(new KeyEvent(InputConstants.KEY_SPACE, 0, 0));
+                    editor.keyPressed(new KeyEvent(InputConstants.KEY_SPACE, 0, 0, false));
                     check(
                             settings.elementAnchor == EnumElementAnchor.TOP,
                             "Space must cycle the anchor");
@@ -721,7 +722,7 @@ public final class HudClientScenarios {
                                                 name, left, bottom - height, place.x(), place.y()));
                     }
                 };
-        editor.extractRenderState(graphics, mouseX, mouseY, 0);
+        editor.extractRenderState(graphics);
         final List<String> texts = new ArrayList<>();
         final Set<Integer> widths = new HashSet<>();
         for (FormattedCharSequence row : rows) {
@@ -775,7 +776,7 @@ public final class HudClientScenarios {
             final Minecraft client, final Screen screen, final int mouseX, final int mouseY) {
         final GuiRenderState drawn = new GuiRenderState();
         screen.extractRenderStateWithTooltipAndSubtitles(
-                new GuiGraphicsExtractor(client, drawn, mouseX, mouseY), mouseX, mouseY, 0);
+                new GuiGraphicsExtractor(client, drawn, mouseX, mouseY));
         final List<Integer> widths = new ArrayList<>();
         drawn.forEachText(
                 text -> {
@@ -1434,7 +1435,7 @@ public final class HudClientScenarios {
                 client -> {
                     final HudElementEditor editor = (HudElementEditor) client.gui.screen();
                     nudgeFirstElement(editor);
-                    editor.keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0));
+                    editor.keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0, false));
                     client.setScreenAndShow(editor);
                 });
         driver.waitTicks(4);
@@ -1444,7 +1445,7 @@ public final class HudClientScenarios {
                     check(
                             editor.selectedElementIndex == CoreSettingsIdAssigner.INVALID_ID,
                             "An editor reopened after Undo must start without a selection");
-                    editor.keyPressed(new KeyEvent(InputConstants.KEY_RIGHT, 0, 0));
+                    editor.keyPressed(new KeyEvent(InputConstants.KEY_RIGHT, 0, 0, false));
                     editor.closeWithoutSaving();
                 });
     }
@@ -1455,7 +1456,7 @@ public final class HudClientScenarios {
                 HudElementEditor.CORE_SETTINGS_ELEMENTS.get(settings.elementId).corners;
         final int oldX = settings.x;
         editor.mouseClicked(mouse(bounds.left + 1, bounds.top + 1), false);
-        editor.keyPressed(new KeyEvent(InputConstants.KEY_RIGHT, 0, 0));
+        editor.keyPressed(new KeyEvent(InputConstants.KEY_RIGHT, 0, 0, false));
         check(settings.x != oldX, "The arrow key must move the clicked element");
     }
 
@@ -1628,7 +1629,8 @@ public final class HudClientScenarios {
                                 final HudElementEditor editor =
                                         (HudElementEditor) client.gui.screen();
                                 editor.selectedElementIndex = settings.elementId;
-                                editor.keyPressed(new KeyEvent(InputConstants.KEY_SPACE, 0, 0));
+                                editor.keyPressed(
+                                        new KeyEvent(InputConstants.KEY_SPACE, 0, 0, false));
                             });
                     driver.waitTicks(3);
                     driver.onClient(

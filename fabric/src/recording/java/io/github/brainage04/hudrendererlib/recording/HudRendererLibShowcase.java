@@ -140,7 +140,7 @@ public final class HudRendererLibShowcase {
                     server.runOnServer(HudRendererLibShowcase::buildScenery);
                     context.runOnClient(
                             client -> {
-                                HudElementRegistry.addLast(FRAME_COUNTER, (_, _) -> drawnFrames++);
+                                HudElementRegistry.addLast(FRAME_COUNTER, _ -> drawnFrames++);
                                 DemoElements.register();
                             });
                 },
@@ -287,7 +287,7 @@ public final class HudRendererLibShowcase {
                         client.keyboardHandler.keyPress(
                                 client.getWindow().handle(),
                                 action,
-                                new KeyEvent(key, 0, modifiers)));
+                                new KeyEvent(key, 0, modifiers, false)));
     }
 
     private void styles() {

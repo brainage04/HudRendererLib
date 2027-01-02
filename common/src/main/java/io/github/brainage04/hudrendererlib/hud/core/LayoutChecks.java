@@ -107,10 +107,7 @@ public final class LayoutChecks {
         final List<String> faults = new ArrayList<>();
         final Box window = window();
         for (Box text :
-                texts(
-                        graphics ->
-                                screen.extractRenderStateWithTooltipAndSubtitles(
-                                        graphics, NO_MOUSE, NO_MOUSE, 1))) {
+                texts(graphics -> screen.extractRenderStateWithTooltipAndSubtitles(graphics))) {
             checkInside(window, text, faults);
         }
         checkParts(screen, faults);
@@ -127,11 +124,9 @@ public final class LayoutChecks {
                                 row.getContentY(),
                                 row.getContentRight(),
                                 row.getContentBottom()),
-                        texts(
-                                graphics ->
-                                        row.extractContent(graphics, NO_MOUSE, NO_MOUSE, false, 1)),
+                        texts(graphics -> row.extractContent(graphics, false)),
                         faults);
-            } else if (child instanceof AbstractButton button && button.visible) {
+            } else if (child instanceof AbstractButton button && button.isVisible()) {
                 final Box box =
                         new Box(
                                 "a button",
@@ -140,12 +135,7 @@ public final class LayoutChecks {
                                 button.getRight(),
                                 button.getBottom());
                 checkInside(window(), box, faults);
-                checkTexts(
-                        box,
-                        texts(
-                                graphics ->
-                                        button.extractRenderState(graphics, NO_MOUSE, NO_MOUSE, 1)),
-                        faults);
+                checkTexts(box, texts(button::extractRenderState), faults);
             } else if (child instanceof ContainerEventHandler container) {
                 checkParts(container, faults);
             }

@@ -1,17 +1,16 @@
 package io.github.brainage04.hudrendererlib.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import io.github.brainage04.hudrendererlib.HudRendererLib;
 import io.github.brainage04.hudrendererlib.hud.core.HudRenderer;
 import io.github.brainage04.hudrendererlib.hud.core.VanillaHud;
 import io.github.brainage04.hudrendererlib.util.ConfigUtils;
 import net.minecraft.client.AttackIndicatorStatus;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -38,8 +37,7 @@ public class HudMixin {
     @Unique private boolean hudrendererlib$asksForTarget;
 
     @Shadow
-    private void extractCrosshair(
-            final GuiGraphicsExtractor graphics, final DeltaTracker deltaTracker) {}
+    private void extractCrosshair(final GuiGraphicsExtractor graphics) {}
 
     /**
      * The game shows the ready icon when a charged weapon with a cooldown can hit the target (26.3
@@ -47,17 +45,14 @@ public class HudMixin {
      * were charged. The bar alone moves nothing, as it only covers the padding of a box.
      */
     @Unique
-    private void hudrendererlib$askForTarget(final DeltaTracker deltaTracker) {
+    private void hudrendererlib$askForTarget() {
         this.hudrendererlib$asksForTarget = true;
-        this.extractCrosshair(HudRenderer.unseen(), deltaTracker);
+        this.extractCrosshair(HudRenderer.unseen());
         this.hudrendererlib$asksForTarget = false;
     }
 
     @Inject(method = "extractEffects", at = @At("HEAD"), cancellable = true)
-    private void extractEffects$head(
-            final GuiGraphicsExtractor graphics,
-            final DeltaTracker deltaTracker,
-            final CallbackInfo ci) {
+    private void extractEffects$head(final GuiGraphicsExtractor graphics, final CallbackInfo ci) {
         if (HudRendererLib.shouldHideVanillaStatusEffects()) {
             ci.cancel();
         }
@@ -65,11 +60,9 @@ public class HudMixin {
 
     @Inject(method = "extractRenderState", at = @At("HEAD"))
     private void extractRenderState$head(
-            final GuiGraphicsExtractor graphics,
-            final DeltaTracker deltaTracker,
-            final CallbackInfo ci) {
+            final GuiGraphicsExtractor graphics, final CallbackInfo ci) {
         if (Minecraft.getInstance().player != null) {
-            this.hudrendererlib$askForTarget(deltaTracker);
+            this.hudrendererlib$askForTarget();
         }
         VanillaHud.startFrame();
     }
@@ -91,11 +84,11 @@ public class HudMixin {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V",
+                                    "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIII)V",
                             ordinal = 1),
             index = 2)
     private int extractCrosshair$readyIcon(
-            final RenderPipeline pipeline,
+            final GuiPipeline pipeline,
             final Identifier sprite,
             final int x,
             final int y,
@@ -117,10 +110,10 @@ public class HudMixin {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V"),
+                                    "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIII)V"),
             index = 2)
     private int extractEffects$background(
-            final RenderPipeline pipeline,
+            final GuiPipeline pipeline,
             final Identifier sprite,
             final int x,
             final int y,
@@ -136,10 +129,10 @@ public class HudMixin {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V"),
+                                    "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIII)V"),
             index = 2)
     private static int extractArmor$icon(
-            final RenderPipeline pipeline,
+            final GuiPipeline pipeline,
             final Identifier sprite,
             final int x,
             final int y,
@@ -155,10 +148,10 @@ public class HudMixin {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V"),
+                                    "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIII)V"),
             index = 2)
     private int extractHeart$icon(
-            final RenderPipeline pipeline,
+            final GuiPipeline pipeline,
             final Identifier sprite,
             final int x,
             final int y,
@@ -174,10 +167,10 @@ public class HudMixin {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V"),
+                                    "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIII)V"),
             index = 2)
     private int extractFood$icon(
-            final RenderPipeline pipeline,
+            final GuiPipeline pipeline,
             final Identifier sprite,
             final int x,
             final int y,
@@ -190,9 +183,7 @@ public class HudMixin {
     /** The attack indicator comes and goes with every attack, so its place is always taken. */
     @Inject(method = "extractItemHotbar", at = @At("HEAD"))
     private void extractItemHotbar$head(
-            final GuiGraphicsExtractor graphics,
-            final DeltaTracker deltaTracker,
-            final CallbackInfo ci) {
+            final GuiGraphicsExtractor graphics, final CallbackInfo ci) {
         final Options options = Minecraft.getInstance().options;
         if (options.attackIndicator().get() == AttackIndicatorStatus.HOTBAR) {
             final int middle = graphics.guiWidth() / 2;
@@ -217,10 +208,10 @@ public class HudMixin {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V"),
+                                    "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIII)V"),
             index = 2)
     private int extractItemHotbar$slots(
-            final RenderPipeline pipeline,
+            final GuiPipeline pipeline,
             final Identifier sprite,
             final int x,
             final int y,

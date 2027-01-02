@@ -171,7 +171,8 @@ final class ScreenMouse {
                                         new KeyEvent(
                                                 key,
                                                 letter,
-                                                InputQuirks.EDIT_SHORTCUT_KEY_MODIFIER)));
+                                                InputQuirks.EDIT_SHORTCUT_KEY_MODIFIER,
+                                                false)));
     }
 
     /** Drags the slider of a setting to a share of its width. */

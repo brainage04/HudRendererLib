@@ -30,7 +30,6 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
-import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector2i;
@@ -239,8 +238,16 @@ public class HudElementEditor extends Screen {
         final int minY = position.y + margin - top;
         final int freeX = HudRenderer.getScaledWidth() - margin * 2 - width;
         final int freeY = HudRenderer.getScaledHeight() - margin * 2 - height;
-        position.x = (int) Mth.clamp(this.selectedElementX - deltaX, minX, minX + freeX);
-        position.y = (int) Mth.clamp(this.selectedElementY - deltaY, minY, minY + freeY);
+        position.x = clampToEdge(this.selectedElementX - deltaX, minX, minX + freeX);
+        position.y = clampToEdge(this.selectedElementY - deltaY, minY, minY + freeY);
+    }
+
+    /**
+     * Clamps {@code value} to {@code [min, max]}, snapping an oversized element ({@code min > max})
+     * to whichever margin edge it sits on without triggering {@link Math#clamp}'s bounds check.
+     */
+    private static int clampToEdge(final double value, final double min, final double max) {
+        return (int) (value < min ? min : Math.min(value, max));
     }
 
     /** The settings with the position of the element, which are those of the first in its stack. */
@@ -585,11 +592,9 @@ public class HudElementEditor extends Screen {
     }
 
     @Override
-    public void extractRenderState(
-            final GuiGraphicsExtractor context,
-            final int mouseX,
-            final int mouseY,
-            final float delta) {
+    public void extractRenderState(final GuiGraphicsExtractor context) {
+        final int mouseX = context.mouseX();
+        final int mouseY = context.mouseY();
         this.highlightedElementIndex = this.mouseInElement(mouseX, mouseY);
 
         if (this.highlightedElementIndex != INVALID_ID
@@ -616,7 +621,7 @@ public class HudElementEditor extends Screen {
 
         this.drawLinks(context);
 
-        super.extractRenderState(context, mouseX, mouseY, delta);
+        super.extractRenderState(context);
 
         context.nextStratum();
         this.drawChains(context);

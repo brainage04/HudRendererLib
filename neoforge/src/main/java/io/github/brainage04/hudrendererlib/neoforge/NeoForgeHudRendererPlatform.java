@@ -22,10 +22,10 @@ import net.minecraft.world.level.GameType;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
-import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.RegisterHudLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
-import net.neoforged.neoforge.client.gui.GuiLayer;
-import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import net.neoforged.neoforge.client.gui.HudLayer;
+import net.neoforged.neoforge.client.gui.VanillaHudLayers;
 import net.neoforged.neoforge.common.NeoForge;
 
 public final class NeoForgeHudRendererPlatform implements IHudRendererPlatform {
@@ -43,7 +43,7 @@ public final class NeoForgeHudRendererPlatform implements IHudRendererPlatform {
             this.hudElements.put(anchor, new ElementLayers());
         }
         modBus.addListener(this::onRegisterKeyMappings);
-        modBus.addListener(this::onRegisterGuiLayers);
+        modBus.addListener(this::onRegisterHudLayers);
         NeoForge.EVENT_BUS.addListener(this::onRegisterClientCommands);
         NeoForge.EVENT_BUS.addListener(this::onEndClientTick);
     }
@@ -87,7 +87,7 @@ public final class NeoForgeHudRendererPlatform implements IHudRendererPlatform {
         this.keyMappings.forEach(event::register);
     }
 
-    private void onRegisterGuiLayers(final RegisterGuiLayersEvent event) {
+    private void onRegisterHudLayers(final RegisterHudLayersEvent event) {
         // Install both attachment points even when empty. Mods can register elements after this
         // one-shot event, just as they can with Fabric's HUD registry.
         for (EnumVanillaHudLayer anchor : EnumVanillaHudLayer.values()) {
@@ -104,45 +104,45 @@ public final class NeoForgeHudRendererPlatform implements IHudRendererPlatform {
         }
     }
 
-    private static GuiLayer elementLayer(
+    private static HudLayer elementLayer(
             final EnumVanillaHudLayer anchor, final List<ICoreHudElement<?>> elements) {
-        return (graphics, deltaTracker) -> {
+        return graphics -> {
             if (!isDrawn(anchor, Minecraft.getInstance())) {
                 return;
             }
             // A late attachment (including addFirst) takes effect next frame.
             for (ICoreHudElement<?> element : elements) {
-                HudRenderer.extract(element, graphics, deltaTracker);
+                HudRenderer.extract(element, graphics, graphics.deltaTracker());
             }
         };
     }
 
     private static Identifier layerId(final EnumVanillaHudLayer layer) {
         return switch (layer) {
-            case CAMERA_OVERLAYS -> VanillaGuiLayers.CAMERA_OVERLAYS;
-            case CROSSHAIR -> VanillaGuiLayers.CROSSHAIR;
+            case CAMERA_OVERLAYS -> VanillaHudLayers.CAMERA_OVERLAYS;
+            case CROSSHAIR -> VanillaHudLayers.CROSSHAIR;
             // NeoForge draws the spectator menu in its hotbar layer.
-            case SPECTATOR_MENU, HOTBAR -> VanillaGuiLayers.HOTBAR;
-            case ARMOR_BAR -> VanillaGuiLayers.ARMOR_LEVEL;
-            case HEALTH_BAR -> VanillaGuiLayers.PLAYER_HEALTH;
-            case FOOD_BAR -> VanillaGuiLayers.FOOD_LEVEL;
-            case AIR_BAR -> VanillaGuiLayers.AIR_LEVEL;
-            case MOUNT_HEALTH -> VanillaGuiLayers.VEHICLE_HEALTH;
-            case INFO_BAR -> VanillaGuiLayers.CONTEXTUAL_INFO_BAR_BACKGROUND;
-            case EXPERIENCE_LEVEL -> VanillaGuiLayers.EXPERIENCE_LEVEL;
-            case INFO_BAR_FOREGROUND -> VanillaGuiLayers.CONTEXTUAL_INFO_BAR;
-            case HELD_ITEM_TOOLTIP -> VanillaGuiLayers.SELECTED_ITEM_NAME;
-            case SPECTATOR_TOOLTIP -> VanillaGuiLayers.SPECTATOR_TOOLTIP;
-            case STATUS_EFFECTS -> VanillaGuiLayers.EFFECTS;
-            case BOSS_BAR -> VanillaGuiLayers.BOSS_OVERLAY;
-            case SLEEP -> VanillaGuiLayers.SLEEP_OVERLAY;
-            case DEMO_TIMER -> VanillaGuiLayers.DEMO_OVERLAY;
-            case SCOREBOARD -> VanillaGuiLayers.SCOREBOARD_SIDEBAR;
-            case OVERLAY_MESSAGE -> VanillaGuiLayers.OVERLAY_MESSAGE;
-            case TITLE -> VanillaGuiLayers.TITLE;
-            case CHAT -> VanillaGuiLayers.CHAT;
-            case PLAYER_LIST -> VanillaGuiLayers.TAB_LIST;
-            case SUBTITLES -> VanillaGuiLayers.SUBTITLE_OVERLAY;
+            case SPECTATOR_MENU, HOTBAR -> VanillaHudLayers.HOTBAR;
+            case ARMOR_BAR -> VanillaHudLayers.ARMOR_LEVEL;
+            case HEALTH_BAR -> VanillaHudLayers.PLAYER_HEALTH;
+            case FOOD_BAR -> VanillaHudLayers.FOOD_LEVEL;
+            case AIR_BAR -> VanillaHudLayers.AIR_LEVEL;
+            case MOUNT_HEALTH -> VanillaHudLayers.VEHICLE_HEALTH;
+            case INFO_BAR -> VanillaHudLayers.CONTEXTUAL_INFO_BAR_BACKGROUND;
+            case EXPERIENCE_LEVEL -> VanillaHudLayers.EXPERIENCE_LEVEL;
+            case INFO_BAR_FOREGROUND -> VanillaHudLayers.CONTEXTUAL_INFO_BAR;
+            case HELD_ITEM_TOOLTIP -> VanillaHudLayers.SELECTED_ITEM_NAME;
+            case SPECTATOR_TOOLTIP -> VanillaHudLayers.SPECTATOR_TOOLTIP;
+            case STATUS_EFFECTS -> VanillaHudLayers.EFFECTS;
+            case BOSS_BAR -> VanillaHudLayers.BOSS_OVERLAY;
+            case SLEEP -> VanillaHudLayers.SLEEP_OVERLAY;
+            case DEMO_TIMER -> VanillaHudLayers.DEMO_OVERLAY;
+            case SCOREBOARD -> VanillaHudLayers.SCOREBOARD_SIDEBAR;
+            case OVERLAY_MESSAGE -> VanillaHudLayers.OVERLAY_MESSAGE;
+            case TITLE -> VanillaHudLayers.TITLE;
+            case CHAT -> VanillaHudLayers.CHAT;
+            case PLAYER_LIST -> VanillaHudLayers.TAB_LIST;
+            case SUBTITLES -> VanillaHudLayers.SUBTITLE_OVERLAY;
         };
     }
 
