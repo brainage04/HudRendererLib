@@ -44,6 +44,7 @@ public class HudRendererLib {
     public static final int MAX_OPACITY_PERCENT = 100;
     public static final int DEFAULT_BACKDROP_OPACITY_PERCENT = 40;
     private static final int OPAQUE = 255;
+    private static final int RGB_MASK = 0xFFFFFF;
 
     public static final int DEFAULT_SCREEN_MARGIN = 5;
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
@@ -240,7 +241,7 @@ public class HudRendererLib {
     }
 
     private static int opaque(final int colour) {
-        return OPAQUE_ALPHA | (colour & 0xFFFFFF);
+        return OPAQUE_ALPHA | (colour & RGB_MASK);
     }
 
     public static EnumNumberSpacing getNumberSpacing(final CoreSettings coreSettings) {
