@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -110,8 +111,9 @@ public final class ForgeHudRendererPlatform implements IHudRendererPlatform {
             if (!isDrawn(anchor, Minecraft.getInstance())) {
                 return;
             }
-            for (int i = 0; i < elements.size(); i++) {
-                HudRenderer.extract(elements.get(i), graphics, deltaTracker);
+            // A late attachment (including addFirst) takes effect next frame.
+            for (ICoreHudElement<?> element : elements) {
+                HudRenderer.extract(element, graphics, deltaTracker);
             }
         };
     }
@@ -260,7 +262,7 @@ public final class ForgeHudRendererPlatform implements IHudRendererPlatform {
     private record StackTarget(Identifier stack, Identifier layer) {}
 
     private static final class ElementLayers {
-        private final List<ICoreHudElement<?>> before = new ArrayList<>();
-        private final List<ICoreHudElement<?>> after = new ArrayList<>();
+        private final List<ICoreHudElement<?>> before = new CopyOnWriteArrayList<>();
+        private final List<ICoreHudElement<?>> after = new CopyOnWriteArrayList<>();
     }
 }
