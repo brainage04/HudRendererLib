@@ -238,8 +238,16 @@ public class HudElementEditor extends Screen {
         final int minY = position.y + margin - top;
         final int freeX = HudRenderer.getScaledWidth() - margin * 2 - width;
         final int freeY = HudRenderer.getScaledHeight() - margin * 2 - height;
-        position.x = (int) Math.clamp(this.selectedElementX - deltaX, minX, minX + freeX);
-        position.y = (int) Math.clamp(this.selectedElementY - deltaY, minY, minY + freeY);
+        position.x = clampToEdge(this.selectedElementX - deltaX, minX, minX + freeX);
+        position.y = clampToEdge(this.selectedElementY - deltaY, minY, minY + freeY);
+    }
+
+    /**
+     * Clamps {@code value} to {@code [min, max]}, snapping an oversized element ({@code min > max})
+     * to whichever margin edge it sits on without triggering {@link Math#clamp}'s bounds check.
+     */
+    private static int clampToEdge(final double value, final double min, final double max) {
+        return (int) (value < min ? min : Math.min(value, max));
     }
 
     /** The settings with the position of the element, which are those of the first in its stack. */

@@ -9,7 +9,8 @@ tasks.register('publishAllToMavenCentral') {
 }
 
 multiLoaderModConventions {
-	// Client-only mod: NeoForge GameTests run on a dedicated server, where this mod does nothing.
+	// Client-only mod: NeoForge/Forge GameTests run on a dedicated server, where this mod does nothing.
 	neoForgeGameTests = false
+	forgeGameTests = false
 	neoForgeClientGameTest = true
 }

@@ -1,0 +1,76 @@
+plugins {
+	id 'io.github.brainage04.maven-central-publishing' version "${minecraftmodconventions_version}"
+}
+
+repositories {
+	maven { url = "https://maven.shedaniel.me/" }
+}
+
+mavenCentralPublishing {
+	repository.set('brainage04/HudRendererLib')
+	publicationName.set(rootProject.mod_name)
+	description.set('A library for rendering Heads-Up Display (HUD) elements in Forge mods for Minecraft.')
+	localRepository.set(rootProject.layout.buildDirectory.dir('local-repo'))
+}
+
+dependencies { implementation "me.shedaniel.cloth:cloth-config-forge:${rootProject.cloth_config_version}" }
+
+tasks.register('javadocJar', Jar) {
+	archiveClassifier = 'javadoc'
+	from rootProject.file('README.md')
+}
+
+publishing {
+	publications {
+		create('mavenJava', MavenPublication) {
+			artifactId = "${rootProject.archives_base_name}-forge"
+			from components.java
+			artifact tasks.named('javadocJar')
+		}
+	}
+}
+
+def forgeClientGameTestDir = rootProject.file('run/clientGameTest/forge')
+def forgeClientGameTestWorld = new File(forgeClientGameTestDir, "saves/${rootProject.mod_id}-client-gametest")
+def forgeClientGameTestLog = new File(forgeClientGameTestDir, 'logs/latest.log')
+def forgeClientGameTestFmlConfig = new File(forgeClientGameTestDir, 'config/fml.toml')
+
+loom {
+	runs {
+		clientGameTest {
+			client()
+			name 'Forge Client GameTest'
+			source sourceSets.gametest
+			runDir forgeClientGameTestDir.absolutePath
+			property 'minecraftmodconventions.forgeClientGameTest', 'true'
+			property 'devauth.enabled', 'false'
+			programArgs '--username', 'GameTest'
+		}
+	}
+}
+
+tasks.matching { it.name == 'runClientGameTest' }.configureEach {
+	useXvfb.set(true)
+	// without a sound device the game switches sound off, and then it draws no subtitles
+	environment 'ALSOFT_DRIVERS', 'null'
+	doFirst('prepareForgeClientGameTestRun') {
+		delete forgeClientGameTestWorld, forgeClientGameTestLog
+		forgeClientGameTestFmlConfig.parentFile.mkdirs()
+		forgeClientGameTestFmlConfig.text = 'earlyWindowControl = false\n'
+		def optionsFile = new File(forgeClientGameTestDir, 'options.txt')
+		optionsFile.text = [
+			'tutorialStep:none',
+			'onboardAccessibility:false',
+			'joinedFirstServer:true',
+			'skipMultiplayerWarning:true',
+			'pauseOnLostFocus:false',
+			'soundCategory_master:0.0',
+		].join('\n') + '\n'
+	}
+	doLast('requireForgeClientGameTestPass') {
+		if (!forgeClientGameTestLog.isFile() || !forgeClientGameTestLog.text.contains('FORGE_CLIENT_GAMETEST_PASS')) {
+			throw new GradleException(
+					"The Forge client GameTest did not log FORGE_CLIENT_GAMETEST_PASS, so an assertion failed or the client stopped early. See ${forgeClientGameTestLog}")
+		}
+	}
+}
