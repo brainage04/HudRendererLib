@@ -440,12 +440,8 @@ public final class LayoutChecksClientGameTest implements FabricClientGameTest {
         }
 
         @Override
-        public void extractRenderState(
-                final GuiGraphicsExtractor graphics,
-                final int mouseX,
-                final int mouseY,
-                final float partialTick) {
-            super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        public void extractRenderState(final GuiGraphicsExtractor graphics) {
+            super.extractRenderState(graphics);
             graphics.text(this.font, "Cut", this.width - 1, 1, -1);
         }
     }

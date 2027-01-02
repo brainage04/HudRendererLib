@@ -1,6 +1,6 @@
 # HudRendererLib
 
-HudRendererLib is a client-side Fabric and NeoForge mod for Minecraft 26.3 that renders configurable heads-up display (HUD) elements for other mods, using Cloth Config's AutoConfig.
+HudRendererLib is a client-side Fabric and NeoForge mod for Minecraft 26.4.1 that renders configurable heads-up display (HUD) elements for other mods, using Cloth Config's AutoConfig.
 
 ## Features
 
@@ -13,10 +13,10 @@ HudRendererLib is a client-side Fabric and NeoForge mod for Minecraft 26.3 that 
 
 ## Requirements
 
-- Minecraft 26.3
+- Minecraft 26.4.1
 - Java 25+
-- [Fabric Loader](https://fabricmc.net/use/) 0.19.5+ with [Fabric API](https://modrinth.com/mod/fabric-api) ([download the latest release](https://modrinth.com/mod/fabric-api/versions)), or [NeoForge](https://neoforged.net/) 26.3.0.99+
-- [Cloth Config](https://modrinth.com/mod/cloth-config) 26.3.159+ ([download the latest release](https://modrinth.com/mod/cloth-config/versions))
+- [Fabric Loader](https://fabricmc.net/use/) 0.20.0+ with [Fabric API](https://modrinth.com/mod/fabric-api) ([download the latest release](https://modrinth.com/mod/fabric-api/versions)), or [NeoForge](https://neoforged.net/) 26.4.0.0-beta+
+- [Cloth Config](https://modrinth.com/mod/cloth-config) 26.4.173+ ([download the latest release](https://modrinth.com/mod/cloth-config/versions))
 - [Mod Menu](https://modrinth.com/mod/modmenu) (optional on Fabric, adds a config button in the mods list) ([download the latest release](https://modrinth.com/mod/modmenu/versions))
 
 ## Commands/Keybinds

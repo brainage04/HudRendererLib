@@ -1,8 +1,8 @@
 package io.github.brainage04.hudrendererlib.mixin;
 
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import io.github.brainage04.hudrendererlib.hud.core.VanillaHud;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.BossHealthOverlay;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -34,10 +34,10 @@ abstract class BossHealthOverlayMixin {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIIIIIII)V"),
+                                    "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIIIIIII)V"),
             index = 6)
     private int extractBar$bar(
-            final RenderPipeline pipeline,
+            final GuiPipeline pipeline,
             final Identifier sprite,
             final int spriteWidth,
             final int spriteHeight,

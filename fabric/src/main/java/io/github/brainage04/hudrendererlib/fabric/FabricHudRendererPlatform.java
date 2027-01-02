@@ -56,7 +56,7 @@ public final class FabricHudRendererPlatform implements IHudRendererPlatform {
         // Attached elements are drawn where the game draws the anchor, so they share its
         // conditions.
         final HudElement hudElement =
-                (graphics, deltaTracker) -> HudRenderer.extract(element, graphics, deltaTracker);
+                graphics -> HudRenderer.extract(element, graphics, graphics.deltaTracker());
         if (before) {
             HudElementRegistry.attachElementBefore(layerId(anchor), id, hudElement);
         } else {

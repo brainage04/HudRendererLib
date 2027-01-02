@@ -323,7 +323,7 @@ final class ChainSign {
         final float down = Mth.HALF_PI - angle;
         final float turn = down - Mth.TWO_PI * Math.round(down / Mth.TWO_PI);
         final float falling = Math.max(0.0F, millis - FALL_START) / MILLIS_PER_SECOND;
-        final float alpha = Mth.clamp((BROKEN_MILLIS - millis) / FADE_MILLIS, 0.0F, 1.0F);
+        final float alpha = Math.clamp((BROKEN_MILLIS - millis) / FADE_MILLIS, 0.0F, 1.0F);
         float linkX = x;
         float linkY = y + CHAIN_GRAVITY * falling * falling / 2.0F;
         for (int link = 0; link < links; link++) {
